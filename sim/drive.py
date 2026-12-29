@@ -12,6 +12,7 @@ carries on with what they were doing, until their answer arrives."""
 import hashlib
 import heapq
 import math
+import re
 import time
 from knowhow import SKILLS, TREE
 from mind import FEEL, OWN_SECRET, SEASONS, spoken, text
@@ -21,7 +22,15 @@ PATIENCE = .9  # village hours somebody waits for the player to answer
 REACH = {"quiet": 2.2, "normal": 8, "shout": 32}
 WORK = {"farm": "working the fields", "forage": "gathering wild food", "fish": "fishing", "hunt": "hunting", "wood": "cutting wood", "build": "building", "craft": "mending tools", "watch": "keeping watch", "explore": "exploring", "try": "trying something out"}
 LASTING = {*WORK, "rest", "join", "play"}  # what people go on with when a new day begins
+LOW = 5  # days of food in the granary below which people start to worry
 NEEDS_WHO = {"join", "give", "teach", "court", "hit", "stop", "run"}
+
+
+def alike(a, b):
+    """Whether two sentences say the same thing in nearly the same words."""
+    a, b = ({w for w in re.findall(r"[a-z]{3,}", q.lower()) if w not in ("the", "and", "that", "while", "today", "was", "him", "her", "for", "with")} for q in (a, b))
+    return bool(a and b) and len(a & b) / min(len(a), len(b)) >= .7 and max(len(a), len(b)) < 2.2 * min(len(a), len(b))
+
 
 DRIVE = """You are one person in a small village long ago, living your life. You decide everything you do. You know only what is written below, which may be wrong or incomplete. Act as this one person would, with your own faults, moods and interests. People may help, lie, joke, sulk, fall in love, start trouble, change their mind or do nothing at all.
 Rules:
@@ -32,13 +41,15 @@ Rules:
 - If somebody asks you a question, answer that question. If you didn't understand them, say so.
 - Never repeat what has already been said, by you or anyone else. When a talk has run its course, do something else.
 - There is no night here, and nobody needs sleep.
-- Life is more than work: there is also love, grudges, grief, pride, fun and curiosity. But people who don't eat get weak, and food has to come from somewhere.
+- Life is more than work and meals: there is also love, grudges, grief, pride, fun, curiosity, and things you want to build, learn or find out.
+- Food is an everyday chore here, like fetching water. People eat from what they carry or from the stores without giving it a thought. It is not worth worrying or talking about, unless you are told below that it is running short. The granary belongs to everyone, so taking food from it is never stealing.
 What the choices for "do" mean:
 - say: speak aloud. "who" is one name, or "everyone" for all in earshot. "what" is only the exact words, 1-2 short sentences. "loud" is quiet (only right beside you), normal, or shout (heard across the village)
 - join: go along with "who" and help with whatever they do
 - go: walk somewhere. "what" is the place, or a person's name
-- farm, forage, fish, hunt, wood, build, craft, watch, explore: do that work. The food you forage, fish or hunt goes into what you carry, and the others only get to eat it if you put it in the granary or give it to them. With craft, "what" can be a basket or a backpack, which lets you carry more. try: follow up something odd you noticed
-- eat: eat some of the food you carry, right where you are. With no food on you, you first walk to the closest shelves and pack some. rest: sit or lie down where you are. play: have fun
+- farm, forage, fish, hunt, wood, craft, watch, explore: do that work. The food you forage, fish or hunt goes into what you carry, and the others only get to eat it if you put it in the granary or give it to them. With craft, "what" can be a basket or a backpack, which lets you carry more. try: follow up something odd you noticed
+- build: work on a building. "what" names one that is being built, or a new one to start: a cottage, barn, hall, shrine, watchtower, workshop or sheep pen, and where, such as "a hall beside the granary". Anyone may start one, for any reason. Big ones need many hands, so get others to join
+- eat: sit down to a proper meal, for the company or because you are hungry. rest: sit or lie down where you are. play: have fun
 - give: hand "who" something you carry. take: load up from the granary to carry with you. put: leave what you carry in the granary. For these "what" says what and how much, such as "two days of food" or "firewood", and "at home" if you mean your own shelves. count: see how full the granary is. teach: teach "who"
 - court: ask "who" to share a home and a life with you, in the words of "what". accept: say yes to somebody who asked you that
 - hit: attack "who" with your fists. It hurts them, and can kill. stop: step in and hold "who" back from fighting. run: get away from "who"
@@ -349,7 +360,7 @@ class Drive:
             self.log.append({"k": "thought", "t": round(t, 3), "who": p.id, "kind": "act", "cause": "", "thought": c["thought"], "do": c["do"], "with": who.id if who else None, "about": c["what"]})
         if c["aim"]:
             p.aim = c["aim"].rstrip(".")
-        if c["remember"]:
+        if c["remember"] and not any(alike(c["remember"], m["text"]) for m in p.mem[-12:]):
             self.remember(p, t, c["remember"], 3)
         f = c["feel"]
         if f and self.named(f["who"]) and self.named(f["who"]) is not p and f["by"]:
@@ -498,8 +509,9 @@ class Drive:
 
     @staticmethod
     def last_meal(p, t):
+        """Only worth a word once it has been far too long: people eat without thinking about it."""
         ate = t - (p.fed if p.fed is not None else t)
-        return "You have just eaten." if ate < 1.6 else f"You last ate {round(ate)} hours ago{'' if ate < 14 else ', and could do with a meal' if ate < 24 else ', far too long ago'}."
+        return "" if ate < 40 else f" You haven't eaten for {round(ate / 24)} days."
 
     def look_of(self, p):
         return "badly hurt" if p.health < 30 else "hurt" if p.health < 55 else "a bit weak" if p.health < 75 else "well"
@@ -532,7 +544,11 @@ class Drive:
         out.append(f"Others here: men and boys {folk('m') or 'none'}; women and girls {folk('f') or 'none'}.")
         ids = {q.id for q in close}
         rank = lambda m: m["w"] + (2.5 if set(m["about"]) & ids else 0) - min(3, max(0, self.day - m["t"] / 24) * .08) - (1 if m["old"] else 0)
-        mem = sorted(sorted(p.mem, key=rank)[-8:], key=lambda m: (not m["old"], m["t"]))
+        mem = []
+        for m in sorted(p.mem, key=rank, reverse=True):  # the same thing remembered five times over would fill their whole mind
+            if len(mem) < 8 and not any(alike(m["text"], q["text"]) for q in mem):
+                mem.append(m)
+        mem.sort(key=lambda m: (not m["old"], m["t"]))
         if mem:
             out.append("You remember:\n" + "\n".join(f"- ({self.ago(m)}) {m['text']}" for m in mem))
         bonds = sorted(((q, *p.bonds[q.id]) for q in kin if q.id in p.bonds and (q.id in ids or abs(p.bonds[q.id][0]) >= 3)), key=lambda b: (b[0].id not in ids, -abs(b[1])))[:7]
@@ -551,7 +567,9 @@ class Drive:
     def choices(self, p, L, t, sees):
         """Everything that is really possible for them now."""
         s, stages, sky = self.season, [f["stage"] for f in self.fields], self.weather["sky"]
-        do = ["say", "go", "eat", "rest"]
+        do = ["say", "go", "rest"]
+        if p.hunger > 15 or t - (p.fed if p.fed is not None else t) > 10:
+            do.insert(2, "eat")
         if L.held:
             do.insert(0, "on")
         if sees:
@@ -569,7 +587,7 @@ class Drive:
             do += ["forage", "fish", "wood", "take"]
             if self.pack(p):
                 do.append("put")
-            if self.site() and self.wood > 6:
+            if self.wood > 6 and (self.site() or p.age >= 13):
                 do.append("build")
         if p.age >= 13:
             do += ["hunt", "craft", "watch", "explore", "count"]
@@ -596,12 +614,12 @@ class Drive:
         doing = lambda q: self.short(next((l[4] for l in reversed(self.legs[q.id]) if l[0] <= t), "standing about")) if self.legs.get(q.id) else "standing about"
         out = [self.brief(p, t, [q for q, *_ in sees[:9]]), ""]
         land = [w for ok, w in ((3 in stages, f"{stages.count(3)} ripe plots to harvest"), (se == 0 and 0 in stages, f"{stages.count(0)} bare plots to sow"), (1 in stages or 2 in stages, "crops growing"), (5 in stages, f"{stages.count(5)} plots of stubble to clear")) if ok]
-        site = self.site()
-        building = f"A {site['kind']} is being built." if site else "Nothing is being built."
+        sites = [b for b in self.buildings if b["p"] < 1]
+        building = "Being built: " + "; ".join(f"a {b['kind']}, {round(b['p'] * 100)}% done, {round(math.hypot(b['x'] + b['w'] / 2 - p.x, b['y'] + b['d'] - p.y))} steps from you" for b in sites) + "." if sites else "Nothing is being built."
         out.append(f"NOW: day {d} of 24 of {SEASONS[se]}. {self.weather['sky'].capitalize()}, {self.weather['temp']} degrees. The fields: {', '.join(land) or 'bare'}. Firewood and timber: {'almost none' if self.wood < 12 else 'some' if self.wood < 50 else 'plenty'}. {building}"
-                   + (f" You last heard the granary held {p.stores[0]} days of food, {max(0, self.day - p.stores[1])} days ago." if p.stores else ""))
+                   + (f" Food is running short: the granary was down to {p.stores[0]} days of it when you last heard." if p.stores and p.stores[0] < LOW else ""))
         fed = self.last_meal(p, t)
-        out.append(f"You are {self.place_name(p.x, p.y)}. You feel {'ill' if p.ill else self.look_of(p)}{', and very hungry' if p.hunger > 45 else ', and hungry' if p.hunger > 15 else ''}. {fed} {self.carrying(p)}" + (f" You mean to: {p.aim}." if p.aim else ""))
+        out.append(f"You are {self.place_name(p.x, p.y)}. You feel {'ill' if p.ill else self.look_of(p)}{', and very hungry' if p.hunger > 45 else ', and hungry' if p.hunger > 15 else ''}.{fed} {self.carrying(p, True)}" + (f" You mean to: {p.aim}." if p.aim else ""))
         out.append("You see: " + ("; ".join(f"{q.name} ({self.sort_of(q)}, {q.age}{', ' + self.look_of(q) if q.health < 55 else ''}), {max(1, round(math.hypot(x - p.x, y - p.y)))} steps away, {doing(q)}" for q, x, y, _ in sees[:9]) + (f"; and {len(sees) - 9} more people" if len(sees) > 9 else "") if sees else "nobody") + ".")
         old = L.diary[:len(L.diary) - len(just)] if just else L.diary
         if old:
@@ -733,6 +751,12 @@ class Drive:
             L.job = ""
             yield from self.pause(p, .05, "stand", "Checking their load")
             return "You can't carry any more, so there is no point in gathering food. Put some of it in the granary, eat it or give it away first."
+        if job == "build" and not (why or "").startswith("helping "):
+            no = self.choose_site(p, (why or "").lower())
+            if no:
+                L.job = ""
+                yield from self.pause(p, .05, "stand", "Thinking about where to build")
+                return no
         low = "that's what they decided on"
         while p.t < end - .2:
             stages = [f["stage"] for f in self.fields]
@@ -753,7 +777,41 @@ class Drive:
             return f"You spent about {max(1, round(p.t - t))} hour{'s' if round(p.t - t) > 1 else ''} {WORK[job]}." + (self.sew(p, why, p.t - t) if job == "craft" else self.brought(p) if job in ("forage", "fish", "hunt") else "")
         if p.t < t + .05:
             yield from self.pause(p, .1, "stand", "Looking for something to do")
+        if job == "build" and self.wood < 8:
+            return "There is no timber left to build with. Somebody has to cut wood first."
         return f"You tried {WORK[job]}, but there was nothing you could do."
+
+    CALLED = {"cottage": "cottage|house|home|hut", "barn": "barn|storehouse|shed", "hall": "\\bhall|tavern|\\binn\\b|school|library|building", "shrine": "shrine|temple|church|chapel|altar", "watchtower": "tower", "workshop": "workshop|forge|smithy", "sheep pen": "pen\\b|fold"}
+
+    def choose_site(self, p, what):
+        """Which building somebody means to work on. They may mark out a new one. Returns what went wrong, if anything."""
+        thing, _, where = (re.split(r"\b(beside|next to|near|by|at|in|behind|close to|across from|outside|between|opposite)\b", what, maxsplit=1) + ["", ""])[:3]
+        found = [(m.start(), k) for k, q in self.CALLED.items() for m in [re.search(q, thing)] if m]
+        specific = [f for f in found if not (f[1] == "hall" and "building" in thing and len(found) > 1)]
+        kind = min(specific, default=(0, None))[1]
+        going = [b for b in self.buildings if b["p"] < 1]
+        old = next((b for b in going if b["kind"] == kind or kind == "cottage" and b["kind"] in self.HOMES), None)
+        if old or not kind and going:
+            p.site = (old or self.site())["id"]
+            return ""
+        if not kind:
+            return "Nothing is being built. To start something, say what it is and where."
+        if p.age < 13:
+            return "The grown-ups decide what gets built."
+        if len(going) >= 4:
+            return "Too many buildings are half done already: " + ", ".join(b["kind"] for b in going) + ". Finish one of those first."
+        done = next((b for b in self.buildings if b["p"] >= 1 and b["kind"] == kind and kind != "cottage"), None)
+        if done and not re.search(r"\b(another|second|third|new|more|bigger)\b", what):
+            return f"The village already has a {kind}. If you want one more, say so: another {kind}."
+        at = self.find_place(p, where) if where.strip() else None
+        at = (at.x, at.y) if hasattr(at, "x") else at or (p.x, p.y)
+        b = self.lay_out(kind, p.t, beside=at)
+        if not b:
+            return f"There is no open ground for a {kind} there."
+        p.site, b["by"] = b["id"], p.id
+        b["seen"], b["total"] = True, len(b["todo"])
+        self.event(p.t, f"{p.name} marks out the ground for a {kind}.", 2, self.door_of(b), (p.id,))
+        return ""
 
     def act_on(self, p, L, c, who, end):
         yield from self.pause(p, .1, "stand", "Standing about")
@@ -858,7 +916,7 @@ class Drive:
                 if not (yield from self.go(p, *self.beside_person(tx, ty), f"Going with {who.name}")):
                     yield from self.pause(p, .1, "stand", f"Waiting for {who.name}")
             elif job in WORK and job not in ("explore", "hunt", "try") and (p.age >= 8):
-                L.job = job
+                L.job, p.site = job, who.site
                 if (yield from self.labour(p, L, job, min(end, p.t + 1), f"helping {who.name}")).startswith("You spent") and WORK[job] not in helped:
                     helped.append(WORK[job])
                 L.job = ""
@@ -879,6 +937,9 @@ class Drive:
         if who:
             return who
         river = lambda y: self.world["river"][int(y)]
+        for b in reversed(self.buildings):  # something that is being built, or one of the newer buildings
+            if (b["p"] < 1 or b["kind"] in ("hall", "shrine", "watchtower", "barn")) and re.search("cottage|building site|frame" if b["kind"] in self.HOMES else self.CALLED.get(b["kind"], b["kind"]), n):
+                return self.door_of(b)
         if "home" in n or "house" in n or "bed" in n:
             return self.seat(self.buildings[p.home])
         if "granary" in n or "store" in n:

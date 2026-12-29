@@ -75,6 +75,18 @@ Every person always keeps their own mind and is never simulated in less detail. 
 - The player has buttons for eating, giving, loading up and unloading, under "What you carry".
 - Not yet: tools, weapons and other goods; taking things from somebody by force; a heavy load slowing people down.
 
+## Food stays in the background
+- People eat along the way from their pack, their shelves or the granary, without having to decide it. They only hear about food when the granary is down to a few days, or when they have gone without.
+- Whatever people gather goes 1.6 times as far as with `--rules`, because they spend less of their time on it.
+- A real shortage still hurts: with empty stores hunger climbs day by day.
+- The granary is shared, so taking food is never called stealing. Others only take note of a big load when food is short.
+- The same thing remembered several times over is shown once, so nobody gets stuck on one thought.
+
+## Building
+- Anybody of 13 or older can start a cottage, barn, hall, shrine, watchtower, workshop or sheep pen, and say where. The closest open ground is used. No more than four may be unfinished at once.
+- Whoever builds always brings at least one load of timber and gets to use it, however far the walk.
+- Not yet: bridges, walls, roads, taking something down, building with stone.
+
 ## Style B: the look of the village
 Approved from `samples/style-b.html`, and used by the viewer since 29 December. `viewer/pixel.js` draws everything in code, and no sheets are used any more.
 - The world is painted small, at 16 pixels to a tile, then blown up by a whole number. Zoom therefore goes in steps, and every pixel on screen has the same size.

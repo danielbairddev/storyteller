@@ -55,7 +55,7 @@ Agreed, not started.
 - **Missing pictures** (Art, #22): Later buildings (sheet 10), workshop furniture (sheet 17) and four ruins.
 - **Send positions, weather and animals to the TV** (TV viewer, #23): Offered to the TV viewer's Claude. You decide.
 
-## Waiting for the owner (7)
+## Waiting for the owner (9)
 
 These work, and wait for the owner to try them or decide something.
 
@@ -66,8 +66,10 @@ These work, and wait for the owner to try them or decide something.
 - **Possession: take over a villager** (Player, #20): Works: control them, read their thoughts and memories, ask what they would say, hand them back. Waiting for your feedback.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Compare models side by side** (Qwen, #83): http://localhost:8420/viewer/models.html puts the same 40 moments from your village to whichever model is running. Give it a name and press Test it, for every model you try.
+- **Villagers worry less about food** (World, #89): Food is out of their minds until it really runs short, and gathering goes further. Starts in your world after a restart. Tested with canned minds only.
+- **Villagers can start new buildings** (World, #90): Ask for a hall, shrine, watchtower, barn or cottage and say where. Builders no longer give up when the site is far from the timber. Starts in your world after a restart. Tested with canned minds only.
 
-## Built (46)
+## Built (47)
 
 - **Season with Qwen: alderford3** (Recording, #48)
 - **Season with Qwen: alderford2 (stopped at day 4 of 24)** (Recording, #1)
@@ -115,3 +117,4 @@ These work, and wait for the owner to try them or decide something.
 - **TV viewer told about the new wording** (TV viewer, #85)
 - **Gathered food goes into the pack** (World, #86)
 - **Debug: see where everybody is heading** (Player, #88)
+- **Stop going over the same memory** (Minds, #91)

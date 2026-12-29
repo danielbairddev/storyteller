@@ -82,10 +82,14 @@ def look(prompt, reply):
     return out
 
 
-def ask(url, name, think, tag, prompt):
+def ask(url, name, think, tag, prompt, form="free"):
     # A new first line for every test, so that a model tested twice doesn't get to reuse what it read the last time
     body = {"model": name, "messages": [{"role": "system", "content": DRIVE}, {"role": "user", "content": f"REF: run compare-{tag}\n{prompt}"}], "stream": False}
     body.update({"max_tokens": 700, "chat_template_kwargs": {"enable_thinking": False}} if think == "none" else {"max_tokens": 6000, "reasoning_effort": think})
+    if form != "free":
+        body["response_format"] = model.act_shape(prompt, form == "short")
+    if form == "short":
+        body["messages"][0]["content"] = re.sub(r"Reply with one JSON object and nothing else:.*", 'Reply with one JSON object and nothing else: {"do": one of your choices, "who": a name, "everyone" or null, "what": see above, or null, "loud": "quiet", "normal" or "shout"}', DRIVE, flags=re.S)
     with model.seat():
         t = time.time()
         with urllib.request.urlopen(urllib.request.Request(url + "/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"}), timeout=180) as r:
@@ -114,7 +118,7 @@ def test(a):
     except (OSError, ValueError):
         sys.exit("The model isn't answering. Is the desktop on?")
     slots, tag = model.qwen_slots(), time.strftime("%H%M%S")
-    one = lambda m, extra="": ask(url, a.model, a.think, tag + extra, m["prompt"])
+    one = lambda m, extra="": ask(url, serves or a.model, a.think, tag + extra, m["prompt"], a.form)
     try:
         one(moments[0], "w")  # loads the model and the rules
         alone = [one(m, "a")["sec"] for m in moments[1:4]]
@@ -125,7 +129,7 @@ def test(a):
     except (OSError, ValueError, KeyError) as e:
         sys.exit(f"The model stopped answering halfway: {e}")
     with open(os.path.join(FOLDER, re.sub(r"[^\w.-]+", "_", a.label) + ".result.json"), "w") as f:
-        json.dump({"label": a.label, "serves": os.path.basename(serves), "think": a.think, "slots": slots, "at": time.strftime("%Y-%m-%d %H:%M"), "took": round(took, 1), "alone": sorted(alone)[1], "answers": got}, f)
+        json.dump({"label": a.label, "serves": os.path.basename(serves), "think": a.think, "form": a.form, "slots": slots, "at": time.strftime("%Y-%m-%d %H:%M"), "took": round(took, 1), "alone": sorted(alone)[1], "answers": got}, f)
 
 
 def results():
@@ -150,6 +154,7 @@ def main():
     a.add_argument("--url", default=model.QWEN)
     a.add_argument("--model", default="qwen4", help="the model name the server expects")
     a.add_argument("--think", choices=["none", "low", "medium", "high"], default="none")
+    a.add_argument("--form", choices=["free", "fixed", "short"], default="free", help="fixed: the server only allows answers in the right form. short: the same, but only what they do and say")
     a.add_argument("--run", help="which recording the moments come from, the first time")
     a.add_argument("--fresh", action="store_true")
     a.add_argument("--show", action="store_true")

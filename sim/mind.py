@@ -281,6 +281,8 @@ class Minds:
         body = "ill" if p.ill else "very hungry" if p.hunger > 45 else "hungry" if p.hunger > 15 else "well fed"
         usual = (18, 14, 24, 14)[self.season]
         st = f"You last heard the granary held about {p.stores[0]} days of food, {max(0, self.day - p.stores[1])} days ago. For this time of year that is {'worryingly little' if p.stores[0] < usual * .45 else 'less than usual, but no cause for alarm yet' if p.stores[0] < usual * .75 else 'normal, since people bring in fresh food every day' if p.stores[0] < usual * 1.4 else 'plenty'}." if p.stores else "You don't know how full the granary is."
+        if self.drive:  # food is an everyday thing until it really runs short
+            st = f"Food is running short: the granary was down to {p.stores[0]} days of it when you last heard." if p.stores and p.stores[0] < 5 else "There is enough food in the village."
         se, d = self.season, self.day % 24 + 1
         next_season = f"{SEASONS[(se + 1) % 4]} comes in {25 - d} days"
         out.append(f"NOW: day {d} of 24 of {SEASONS[se]}, {next_season}, {'' if self.nightless is not None else 'morning, ' if t % 24 < 11 else 'midday, ' if t % 24 < 14 else 'afternoon, ' if t % 24 < 18 else 'evening, '}{self.weather['sky']}, {self.weather['temp']} degrees. You are {body}. {st}")

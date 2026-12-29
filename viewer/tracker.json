@@ -791,6 +791,33 @@
    "note": "Press Debug. Dotted lines on the ground show every route, with what they mean to do at the end of it.",
    "stage": 3,
    "updated": "2026-12-29"
+  },
+  {
+   "id": 89,
+   "status": "you",
+   "area": "World",
+   "title": "Villagers worry less about food",
+   "note": "Food is out of their minds until it really runs short, and gathering goes further. Starts in your world after a restart. Tested with canned minds only.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 90,
+   "status": "you",
+   "area": "World",
+   "title": "Villagers can start new buildings",
+   "note": "Ask for a hall, shrine, watchtower, barn or cottage and say where. Builders no longer give up when the site is far from the timber. Starts in your world after a restart. Tested with canned minds only.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 91,
+   "status": "built",
+   "area": "Minds",
+   "title": "Stop going over the same memory",
+   "note": "One event remembered five times over used to fill a villager's mind. Repeats are now left out.",
+   "stage": 3,
+   "updated": "2026-12-29"
   }
  ]
 }

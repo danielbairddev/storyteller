@@ -18,7 +18,8 @@ COST = {DEEP: 0, SHALLOW: 0, ROCK: 2.2, FOREST: 1.6, MARSH: 2.4, FIELD: 1.7, SAN
 PLANS = {"long hut": (13, 7, "wattle", "straw earth", "thatch"), "cottage": (9, 7, "timber", "planks", "thatch"),
          "stone cottage": (9, 7, "stone", "flagstone", "shingle"), "granary": (7, 5, "timber", "planks", "thatch"),
          "workshop": (8, 6, "timber", "packed earth", "shingle"), "barn": (11, 8, "timber", "straw earth", "shingle"),
-         "sheep pen": (9, 7, "fence", None, None), "shelter": (9, 6, "wattle", "straw earth", "thatch")}
+         "sheep pen": (9, 7, "fence", None, None), "shelter": (9, 6, "wattle", "straw earth", "thatch"),
+         "hall": (11, 8, "timber", "flagstone", "shingle"), "shrine": (7, 6, "timber", "flagstone", "shingle"), "watchtower": (5, 5, "timber", "planks", "shingle")}
 HOMES = {"long hut", "cottage", "stone cottage", "shelter"}
 WALKABLE = {"woven rug seen from above", "bench", "stool"}
 SOCIAL = {"talk", "eat", "rest"}
@@ -31,6 +32,7 @@ class Person:
     fed = going = None  # when they last ate, and what they were doing when the day ended
     pack = bag = None  # what they carry, and what they carry it in
     haul = None  # what they have gathered on this trip
+    site = None  # the building they chose to work on
     diary, news = (), ()  # what they did and noticed lately
     player, left = False, None  # someone at the keyboard, and when they left
 
@@ -151,6 +153,10 @@ class Village(Pack, Drive, Sight, Minds, Kin, Knowhow):
             return [at("grain sacks", i, 0) for i in range(5)] + [at("barrel", i, 0) for i in range(6, 9)] + [at("wooden chest", 0, 3)]
         if c == "workshop":
             return [at("smith's forge hearth", 0, 0, 2), at("anvil", 1, 2), at("workbench with tools", 3, 0, 2), at("barrel", 5, 0), at("weapon rack", 5, 2)]
+        if c == "hall":
+            return [at("stone hearth with a fire", 0, 0, 2), at("large carved chair", 4, 0), at("shelf with jars", 7, 0), at("feasting table", 2, 3, 4), at("bench", 2, 4, 2), at("bench", 4, 4, 2)]
+        if c == "shrine":
+            return [at("standing lantern", 0, 0), at("stone altar", 1, 0, 2), at("standing lantern", 4, 0), at("bench", 1, 2, 2)]
         if c not in HOMES:
             return []
         who = [p for p in self.people if p.home == b["id"] and p.alive]
@@ -399,6 +405,11 @@ class Village(Pack, Drive, Sight, Minds, Kin, Knowhow):
 
     def alive(self):
         return [p for p in self.people if p.alive]
+
+    @property
+    def bounty(self):
+        """People who choose for themselves do more than look after food, so what they do bring in goes further."""
+        return 1.6 if self.drive else 1
 
     def total_food(self):
         return sum(self.food.values())
@@ -727,7 +738,7 @@ class Village(Pack, Drive, Sight, Minds, Kin, Knowhow):
         def reap(i, f):
             f["stage"] = 4
             self.change(p.t, "f", i, 4)
-            self.food["grain" if f["crop"] == "wheat" else f["crop"]] += {"wheat": 2.9, "roots": 2.8, "cabbages": 2.3}[f["crop"]] * self.luck * self.r.uniform(.8, 1.15) * (1.1 if self.can("seed") else 1) * (1.12 if self.can("manure") else 1) * (1.1 if self.can("turns") else 1)
+            self.food["grain" if f["crop"] == "wheat" else f["crop"]] += {"wheat": 2.9, "roots": 2.8, "cabbages": 2.3}[f["crop"]] * self.bounty * self.luck * self.r.uniform(.8, 1.15) * (1.1 if self.can("seed") else 1) * (1.12 if self.can("manure") else 1) * (1.1 if self.can("turns") else 1)
             self.once(f"reap{f['crop']}{self.day // YEAR}", p.t, f"{p.name} brings in the first {f['crop']}.", 2, (f["x"], f["y"]), (p.id,))
             if not any(g["stage"] in (1, 2, 3) for g in self.fields):
                 self.once(f"home{self.day // YEAR}", p.t, "The last of the harvest is in.", 3, (f["x"], f["y"]))
@@ -783,12 +794,12 @@ class Village(Pack, Drive, Sight, Minds, Kin, Knowhow):
             else:
                 more = .8 if self.season < 3 else .2
             got += more
-            if self.drive and self.bring(p, "berries", more * self.eff(p, "forage")):  # nothing more fits
+            if self.drive and self.bring(p, "berries", more * self.bounty * self.eff(p, "forage")):  # nothing more fits
                 break
         if "snares" in p.knows:
             more = self.r.uniform(.3, 1.6)
             if self.drive:
-                self.bring(p, "meat", more)
+                self.bring(p, "meat", more * self.bounty)
             else:
                 self.food["meat"] += more
             got += .1
@@ -805,7 +816,7 @@ class Village(Pack, Drive, Sight, Minds, Kin, Knowhow):
         (yield from self.stay(p, end, "fish", f"Fishing, because {low}"))
         got = n * self.eff(p, "fish") * self.r.uniform(.1, .7) * (.4 if self.season == 3 else 1) * (1.6 if "weir" in p.knows else 1)
         if self.drive:
-            self.bring(p, "fish", got)
+            self.bring(p, "fish", got * self.bounty)
         else:
             self.food["fish"] += got
         return True
@@ -832,7 +843,7 @@ class Village(Pack, Drive, Sight, Minds, Kin, Knowhow):
         return min((b for b in self.buildings if b["p"] < 1), key=lambda b: (b["kind"] not in HOMES, not b["seen"], b["id"]), default=None)
 
     def do_build(self, p, end, low):
-        b = self.site()
+        b = next((b for b in self.buildings if b["id"] == p.site and b["p"] < 1), None) or self.site()  # whoever decides for themselves picks what to work on
         if not b:
             return False
         name, total = b["kind"], len(self.blueprint(b)) if not b["seen"] else b["total"]
@@ -846,8 +857,10 @@ class Village(Pack, Drive, Sight, Minds, Kin, Knowhow):
             need = {"wall": 1.0, "floor": .4, "roof": .5, "item": 3.0}[job[0]]
             if load < need:
                 trip = math.hypot(self.buildings[6]["x"] - b["x"], self.buildings[6]["y"] - b["y"]) * 1.3 / SPEED
-                if self.wood < 6 or p.t + trip * (1 if done else 2) > end:
+                if self.wood < 6 or p.t + trip * (1 if done else 2) > end and (done or not self.drive):
                     break
+                if self.drive:  # whoever chose to build brings at least one load and gets to use it, however far the walk
+                    end = max(end, p.t + trip + (0 if done else math.hypot(self.buildings[6]["x"] - p.x, self.buildings[6]["y"] - p.y) * 1.3 / SPEED) + 1.6)
                 haul = min(14, int(self.wood))
                 (yield from self.go(p, *self.pile(), "Fetching timber"))
                 (yield from self.stay(p, p.t + .1, "fetch", "Fetching timber"))
@@ -1024,7 +1037,7 @@ class Village(Pack, Drive, Sight, Minds, Kin, Knowhow):
         for p in self.alive():
             mine = lack.get(p.home, 0)
             if alone(p):
-                mine = 1 if p.fed < t0 and not p.player else 0  # they haven't eaten for a whole day
+                mine = self.everyday_meal(p, t0) if p.fed < t0 and not p.player else 0
             p.hunger = min(100, p.hunger + 16 * mine) if mine > .02 else max(0, p.hunger - 14)
             p.health += -4 if p.hunger > 70 else -1.5 if p.hunger > 40 else 1.5
             if cold and self.wood <= 0:

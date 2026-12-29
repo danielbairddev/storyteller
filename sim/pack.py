@@ -2,6 +2,8 @@
 Food is counted in days: 1 feeds a grown-up for a day. Firewood goes by the load, and a load takes as much room as a day of food."""
 import re
 
+DAY = 24
+
 FOOD = {"berries": "berries", "fish": "fish", "meat": "meat", "cabbages": "cabbages", "roots": "roots", "grain": "bread"}  # what spoils first is eaten first
 BAGS = {"basket": 4, "backpack": 9}  # how much more they hold
 WORDS = {"half": .5, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
@@ -100,15 +102,34 @@ class Pack:
             out.append(f"{n} load{'s' if n > 1 else ''} of firewood")
         return " and ".join(out + [f"a {k}" for k in BAGS if things.get(k)]) or "nothing"
 
-    def carrying(self, p):
-        """What they know about their own load."""
+    def carrying(self, p, short=False):
+        """What they know about their own load. In short, food is only named and not counted, so that it stays an everyday thing."""
         has, room = self.pack(p), self.room(p)
+        if short:
+            food, rest = [FOOD[k] for k in has if k in FOOD], self.in_words({k: v for k, v in has.items() if k not in FOOD})
+            things = [", ".join(food)] * bool(food) + [rest] * (rest != "nothing")
+            return f"You carry {' and '.join(things) or 'nothing'}{f', in a {p.bag}' if p.bag and has else f' in your {p.bag}' if p.bag else ''}.{'' if room >= 1 else ' You cannot carry any more.'}"
         return f"You carry {self.in_words(has)}{f', in a {p.bag}' if p.bag and has else f' in your {p.bag}' if p.bag else ''}. {f'There is room for about {round(room)} more days of food.' if room >= 1 else 'You cannot carry any more.'}"
 
     # ---- what people do with it --------------------------------------------------------------------------------
     def hungry_for(self, p, t):
         """How much somebody eats now: what they would have eaten since their last meal."""
         return (.65 if p.child else 1) * max(.25, min(1.3, (t - (p.fed if p.fed is not None else t - 14)) / 24))
+
+    def everyday_meal(self, p, t0):
+        """Whoever hasn't sat down to a meal today has eaten along the way: from their pack, their shelves or the granary. Returns how much they went without, 0 to 1."""
+        want = got = .65 if p.child else 1
+        got = sum(self.take_out(p, t0 + DAY, FOOD, want).values())
+        b = self.buildings[p.home]
+        use = min(b["pantry"], want - got)
+        b["pantry"] -= use
+        got += use
+        if got < want - .01:
+            p.stores = (round(self.total_food() / max(self.need(), 1)), self.day)
+            got += sum(self.draw(want - got).values())
+        if got >= want * .5:
+            p.fed = max(p.fed, t0 + 12)
+        return 1 - got / want
 
     def act_eat(self, p, L, c, who, end):
         want, shelves = self.hungry_for(p, p.t), self.buildings[p.home]
@@ -173,7 +194,7 @@ class Pack:
         if sum(got.values()) < .1:
             return "There was nothing left to take."
         self.put_in(p, t, got)
-        if not home and not wood and sum(got.values()) >= 5:  # more than anybody needs for a day or two gets noticed
+        if not home and not wood and sum(got.values()) >= 5 and p.stores[0] < 6:  # while there is plenty nobody minds, but once it runs short people notice
             x, y, _ = self.at(p, t)
             saw = [q for q, *_ in self.near(x, y, t, 18, (p.id,))]
             for q in saw:

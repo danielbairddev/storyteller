@@ -125,6 +125,19 @@ def find_seat(folder, spare, my_turn):
         time.sleep(.1 if not spare else 1.5)
 
 
+def act_shape(prompt, short=False):
+    """The exact form an everyday decision has to take, so that a small model can't answer in any other. Only what this person can do right now is allowed."""
+    do = re.search(r"Your choices now: (.*)\.", prompt)
+    if not do:
+        return None
+    text, words = {"type": ["string", "null"]}, {"type": "string"}
+    keys = {"thought": words, "do": {"type": "string", "enum": do[1].split(", ")}, "who": text, "what": text, "loud": {"type": "string", "enum": ["quiet", "normal", "shout"]}, "hours": {"type": "number"}, "aim": text, "remember": text,
+            "feel": {"anyOf": [{"type": "null"}, {"type": "object", "properties": {"who": words, "by": {"type": "integer", "minimum": -2, "maximum": 2}, "why": words}, "required": ["who", "by", "why"]}]}}
+    if short:
+        keys = {k: keys[k] for k in ("do", "who", "what", "loud")}
+    return {"type": "json_schema", "json_schema": {"name": "act", "schema": {"type": "object", "properties": keys, "required": list(keys)}}}
+
+
 def qwen(system, prompt, effort, spare=0):
     body = {"model": "qwen4", "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
             "reasoning_effort": effort, "max_tokens": 12000 if effort != "low" else 6000, "stream": False}
@@ -174,7 +187,7 @@ def fake(system, prompt, effort):
         do = re.search(r"Your choices now: (.*)\.", prompt)[1].split(", ")
         near = re.findall(r"(\w+) \([^)]*\), \d+ steps", prompt)
         k = "say" if n % 3 == 0 and near else do[n // 7 % len(do)]
-        k = "eat" if ("do with a meal" in prompt or "too long ago" in prompt) and n % 4 == 1 else k
+        k = "eat" if "eat" in do and n % 4 == 1 else k
         return json.dumps({"thought": "(canned) Let's see.", "do": k, "who": "everyone" if n % 5 == 0 and k == "say" else near[n % len(near)] if near else "Cob", "what": "(canned) Come with me to the river." if k in ("say", "court") else "river",
                            "loud": ["normal", "normal", "quiet", "shout"][n // 3 % 4], "hours": 1 + n % 3, "aim": None, "remember": "(canned) Something happened." if n % 9 == 0 else None, "feel": {"who": near[0], "by": n % 5 - 2, "why": "(canned)"} if near and n % 6 == 0 else None}), 60
     if kind == "order":

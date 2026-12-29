@@ -259,26 +259,27 @@ class Kin:
         if len(need) > len(ready) + len(planned) and len(planned) < 2:
             self.lay_out("cottage", t)
 
-    def clear_ground(self, w, d, near, far, side=None):
+    def clear_ground(self, w, d, near, far, side=None, beside=None):
         """An open patch big enough to build or plant on, close to the village, with nothing solid in the way."""
         from world import GRASS, EARTH
         solid = {"oak", "birch", "pine", "dead tree", "rocky outcrop", "boulder", "standing stones", "fallen arch", "ruined wall"}
         fields = {(f["x"], f["y"]) for f in self.fields}
+        def fits(x, y, fire=11):
+            return (3 < x and x + w < 172 and 4 < y and y + d < 126
+                    and not any(self.terrain[j][i] not in (GRASS, EARTH) or (i, j) in fields for j in range(y - 1, y + d + 2) for i in range(x - 1, x + w + 1))
+                    and not any(b["x"] - 3 < x + w and x < b["x"] + b["w"] + 3 and b["y"] - 4 < y + d and y < b["y"] + b["d"] + 4 for b in self.buildings)
+                    and math.hypot(x + w / 2 - self.fire[0], y + d / 2 - self.fire[1]) >= fire
+                    and not any(self.objects[i]["k"] in solid and self.changed.get(i) != "tree stump" for j in range(y - 1, y + d + 2) for i in [n for c in range(x - 1, x + w + 1) for n in self.obj_at.get(j * 176 + c, ())])
+                    and self.route((int(self.fire[0]), int(self.fire[1]) + 2), (x + w // 2, y + d + 1)) is not None)
+        if beside:  # as close as possible to a place somebody named, but never on top of the fire or the well
+            apart = lambda x, y: not any(i["x"] < x + w + 1 and x - 1 < i["x"] + i["w"] and i["y"] < y + d + 2 and y - 1 < i["y"] + i["d"] for i in self.items if i["k"] in ("campfire", "stone well"))
+            around = sorted((math.hypot(i, j), i, j) for i in range(-26, 27) for j in range(-24, 25))
+            return next(((x, y) for _, i, j in around for x, y in [(int(beside[0] - w / 2) + i, int(beside[1] - d / 2) + j)] if apart(x, y) and fits(x, y, 7.5)), None)
         best = None
         for _ in range(500):
             a, m = self.r.uniform(0, math.tau), self.r.uniform(near, far)
             x, y = int(self.fire[0] + math.cos(a) * m - w / 2), int(self.fire[1] + math.sin(a) * m * .85 - d / 2)
-            if not (3 < x and x + w < 172 and 4 < y and y + d < 126) or side and not side(x, y):
-                continue
-            if any(self.terrain[j][i] not in (GRASS, EARTH) or (i, j) in fields for j in range(y - 1, y + d + 2) for i in range(x - 1, x + w + 1)):
-                continue
-            if any(b["x"] - 3 < x + w and x < b["x"] + b["w"] + 3 and b["y"] - 4 < y + d and y < b["y"] + b["d"] + 4 for b in self.buildings):
-                continue
-            if math.hypot(x + w / 2 - self.fire[0], y + d / 2 - self.fire[1]) < 11:
-                continue
-            if any(self.objects[i]["k"] in solid and self.changed.get(i) != "tree stump" for j in range(y - 1, y + d + 2) for i in [n for c in range(x - 1, x + w + 1) for n in self.obj_at.get(j * 176 + c, ())]):
-                continue
-            if self.route((int(self.fire[0]), int(self.fire[1]) + 2), (x + w // 2, y + d + 1)) is None:
+            if side and not side(x, y) or not fits(x, y):
                 continue
             if best is None or m < best[0]:
                 best = (m, x, y)
@@ -294,9 +295,9 @@ class Kin:
                     if self.changed.get(n) != "gone":
                         self.change(t, "o", n, "gone")
 
-    def lay_out(self, kind, t, side=None):
+    def lay_out(self, kind, t, side=None, beside=None):
         w, d = self.PLANS[kind][:2]
-        at = self.clear_ground(w, d, 14, 44, side)
+        at = self.clear_ground(w, d, 14, 44, side, beside)
         if not at:
             return None
         b = {"id": len(self.buildings), "kind": kind, "x": at[0], "y": at[1], "w": w, "d": d, "p": 0, "todo": [], "seen": False, "pantry": 0.0, "from": round(t, 2)}
