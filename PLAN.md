@@ -105,16 +105,26 @@ Every person always keeps their own mind and is never simulated in less detail. 
 - Everybody keeps up to four goals of their own (`sim/goals.py`). With any decision they can add one, change it, mark it done or drop it with a reason. The list is in every request, so a chat or an interruption doesn't wipe out what they meant to do.
 - Somebody who was just asked for something is reminded to write it down if they mean to do it. Goals older than eight hours come with the question whether they still want them.
 - In the answer the goal comes before the action. When it came at the end, the small model almost never set one.
-- People are only told about unfinished buildings and fields that are close by, or their own. Before, every request named the cottage and the bare plots, and everybody dropped what they were doing for them.
+- People are only told about unfinished buildings that are close by or their own, and about the fields only when they stand next to them. Before, every request named the cottage and the bare plots, and everybody dropped what they were doing for them.
 
-## Overpowering somebody (a proposal, nothing built yet)
-Today a villager can hold somebody back for a few seconds (`stop`), and can already beat somebody to death with `hit`. Nothing lies in between.
-- **Pinned:** everybody holding on adds their strength. It only lasts while they keep hold, and the one held can struggle. Against somebody healthy it takes two or three people; one is enough once they are badly hurt.
-- **Tied up:** only somebody who is pinned and worn down (health under about a third), or held by three or more. It takes rope and a moment in which others can step in.
-- **Locked up:** a jail is one more entry in `structures.py`. Whoever is tied up can be walked there. Anybody can open the door from outside, so letting somebody out is a decision too.
-- **Killing:** a decision of its own against somebody who is down, never an accident of one punch too many. Everybody who sees it remembers.
-- The same rules hold for the player and for villagers. What people think of each other decides who helps to hold, and who objects.
-- Being held must never leave a player stuck without anything to do: they can struggle, talk, plead, or leave the character.
+## Overpowering somebody
+The rules are in `sim/force.py`, and are the same for the player and for villagers.
+- **Held:** a hold lasts only while somebody keeps hold, and the one held can struggle. Against somebody healthy it takes several people.
+- **Tied up:** only somebody who is beaten down, badly hurt and held, hurt and held by two, or held by three. No rope is needed yet. Whoever is tied up can be taken along. Whoever starts tying too early keeps hold and waits for others to help.
+- **Locked up:** a jail has to be built first (it is in `structures.py`). Anybody can open its door from outside, so letting somebody out is a decision too.
+- **Killing:** fists alone only knock somebody down. Killing somebody who is helpless is a decision of its own, and everybody who sees it remembers.
+- **Never stuck:** whoever is held can always struggle, talk or leave the character. Ropes and the jail door give way after a number of tries.
+- Joining somebody who is holding a person means helping to hold.
+- People are told the facts that decide it: that a hold does not last, how many more hands it takes, and that there is a jail. They are not told to use it.
+
+## What people see of the land
+- `sim/lay.py` describes the land from where each person stands: the ground in eight directions, buildings, things worth noticing and animals with direction and distance, and the way to places out of sight that they know. It only uses what they can really see or have seen before.
+- They can walk to any of it: "the forest to the north", "30 steps east", "the berry bush", "Cob's cottage". There is no fixed list of places, so this carries over to a bigger map.
+
+## Lasting memory
+- The last 14 things that happened to somebody are told word for word. Older ones wait until there are 12, and are then boiled down by Qwen into two short lists: what has happened to them, and what they have learned (`sim/digest.py`). Each list has at most five lines, and every new round rewrites them, so they stay short however long somebody lives.
+- This runs beside everything else, so nobody stops for it. Until it is done, the older things are still told word for word.
+- Separate from this, people still keep single memories with a weight, and are told those that fit the moment.
 
 ## Looking inside a villager
 - In the test cases, **Debug** (on by default) puts this beside the scene: click anybody.

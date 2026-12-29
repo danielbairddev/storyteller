@@ -35,9 +35,11 @@ class Person:
     haul = None  # what they have gathered on this trip
     met = {}  # whom they last spent time with, and on which day
     site = None  # the building they chose to work on
+    struck = -99  # when they last hit out at somebody
     lunge = {}  # who tried to grab them lately
     grip, tied, cell, led, down = {}, None, None, None, -1.0  # who has hold of them, tied up, which jail, who is leading them away, and until when they are beaten
     goals, goal_n = (), 0  # what they have set out to do, and how many goals they have ever had
+    past, digest = (), None  # what they no longer know word for word, and what it was boiled down to
     diary, news = (), ()  # what they did and noticed lately
     player, left = False, None  # someone at the keyboard, and when they left
 

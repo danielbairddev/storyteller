@@ -851,7 +851,7 @@
    "status": "now",
    "area": "Minds",
    "title": "Villagers forget what they were just asked",
-   "note": "With Qwen, people asked for a hall or a bench often answer that the cottage comes first. Somebody sent to fetch another person finds them, then gets lost in talk about old worries. In the latest runs the test cases for fetching and for fighting back failed every time, and the ones for the bench and the hall only some of the time.",
+   "note": "Goals, a reminder why they came, and lasting memory help. Passing on a message now mostly works. Bringing somebody back to the square still often fails, because the one who was sent stays to help instead.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -875,10 +875,10 @@
   },
   {
    "id": 98,
-   "status": "weak",
+   "status": "built",
    "area": "Minds",
-   "title": "Qwen is told only 8 of up to 60 memories",
-   "note": "The rest stay out of sight, picked by weight and by who is close, not by what is going on. This may be a large part of why villagers seem thoughtless.",
+   "title": "Qwen was told only 8 of up to 60 memories",
+   "note": "Which memories they are told now depends on what is going on around them, and older things reach them boiled down to a few lines.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -902,10 +902,46 @@
   },
   {
    "id": 101,
-   "status": "you",
+   "status": "now",
    "area": "Player",
    "title": "Overpowering, tying up, locking up or killing somebody",
-   "note": "Now people can only hold somebody back for a few seconds. Proposed rules are in PLAN.md: several people pin you, only somebody badly hurt or outnumbered can be tied up, a jail can be built, and killing is a decision of its own.",
+   "note": "Somebody hurt or outnumbered can be held, tied up, led away and locked in a jail, or killed as a decision of its own. The same rules hold for you, with buttons above the chat, and nobody is stuck for ever. In the last three tries, Qwen's villagers locked up the attacker twice.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 102,
+   "status": "now",
+   "area": "Minds",
+   "title": "Villagers see the real land around them",
+   "note": "They are told what lies in each direction, which buildings, plants and animals they can see and how far away, and which places they know. They can walk to any of it. Try it in your world.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 103,
+   "status": "now",
+   "area": "Minds",
+   "title": "Lasting memory: what happened and what they learned",
+   "note": "When a dozen older things have piled up, Qwen boils them down to a few lines that stay with that person. Click somebody and open Mind to read them. In the test case, all three tries refused bread to somebody who had stolen it two days before.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 104,
+   "status": "next",
+   "area": "Minds",
+   "title": "Reputations: what people say about each other",
+   "note": "Whoever hits people or breaks promises should become known for it, also to those who weren't there.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 105,
+   "status": "built",
+   "area": "Minds",
+   "title": "Everybody was told about the bare fields",
+   "note": "Farmers read about 180 bare plots wherever they were, and dropped other plans for them. Now only people standing at the fields are told.",
    "stage": 3,
    "updated": "2026-12-29"
   }

@@ -7,6 +7,7 @@ import re
 import time
 from drive import DRIVE, Life
 from force import GRIP
+from lay import way
 from mind import FEEL, OWN_SECRET, SYSTEM, text
 from peoples import RACES, hears
 from village import Person, Village, DAY, YEAR
@@ -292,7 +293,7 @@ class LiveVillage(Village):
         """The player hits somebody."""
         me, q = self.player, self.by_id(to)
         if me and self.captive(me, t):
-            return f"You can't fight: you are {self.plight(me, t).split(' and could')[0]}."
+            return f"You can't fight: you are {self.plight(me, t)}."
         if not self.lives or not q or not q.alive or q is me:
             return "There's nobody there."
         x, y, _ = self.at(q, t)
@@ -483,7 +484,7 @@ class LiveVillage(Village):
             knows = list(spots)
         out = ["\n".join(lines), "", f"NOW: {self.weather['sky']}. You are {self.place_name(x, y)}." + (f" You last heard the granary held {p.stores[0]} days of food." if p.stores else "") + f" {self.carrying(p)}",
                f"Places you know in the village: {', '.join(knows + ['your home'])}.",
-               "You see: " + (", ".join(f"{q.name} ({self.sort_of(q)}, {max(1, round(math.hypot(a - x, b - y)))} steps away)" for q, a, b, _ in sees[:9]) or "nobody") + "."]
+               "You see: " + (", ".join(f"{q.name} ({self.sort_of(q)}, {max(1, round(math.hypot(a - x, b - y)))} steps {way(a - x, b - y)})" for q, a, b, _ in sees[:9]) or "nobody") + ".", *self.around(p, t)]
         if lately:
             out.append("LATELY:\n" + "\n".join(f"- {w}" for w in lately))
         out.append(f"WHAT THEY WANT DONE: {s['text']}")
@@ -617,6 +618,7 @@ class LiveVillage(Village):
         do = {"talk": "talk to", "court": "ask to share a life with", "give": "bring food to", "teach": "teach", "gather": "call everyone to the fire", "hoard": "take extra food in secret", "count": "count the granary", "try": "follow up something odd", "wood": "cut timber", "farm": "work the fields", "craft": "mend tools", "watch": "keep watch", "forage": "gather wild food", "fish": "go fishing", "hunt": "go hunting", "build": "help with the building", "explore": "go exploring"}
         return {"id": p.id, "nature": p.nature, "want": p.want, "fear": p.fear, "secret": OWN_SECRET.get(p.name, p.secret) if p.secret else None, "story": p.story,
                 "plan": f"{do.get(p.plan['do'], p.plan['do'])} {names.get(p.plan.get('who'), '')}".strip() + (f", about {p.plan['about'].rstrip('.')}" if p.plan.get("about") else "") if p.plan else p.aim or None,
+                "digest": p.digest and {k: p.digest[k] for k in ("story", "learned")},
                 "goals": [g["what"] + (f" (for {g['for']})" if g["for"] else "") for g in p.goals],
                 "body": "ill" if p.ill else "very hungry" if p.hunger > 45 else "hungry" if p.hunger > 15 else "weak" if p.health < 50 else "well", "think": self.thinking,
                 "bonds": [[q.id, q.name, FEEL[f], why] for q, f, why in sorted(((q, *p.bonds[q.id]) for q in self.alive() if q.id in p.bonds), key=lambda b: -abs(b[1]))[:12] if f],

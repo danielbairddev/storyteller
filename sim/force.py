@@ -1,7 +1,7 @@
 """What people can do to each other by force, with the same rules for villagers and for the player.
 
 Held:   somebody has hold of them. Every pair of hands counts, and it only lasts while those hands are there. They can struggle free.
-Tied:   only somebody who is held or beaten, and either worn down or held by three or more. The ropes give in the end.
+Tied:   only somebody who is held or beaten, and either worn down, held by two and hurt, or held by three or more. The ropes give in the end.
 Jailed: only somebody who is tied, and only once a jail has been built. Anybody can open the door from outside.
 Down:   beaten so badly that they can't get up for a while. Fists alone don't kill. Killing somebody who can't defend themselves is a decision of its own.
 Nobody who is held, tied, jailed or down can walk or fight, but they can always talk and, unless they are down, try to get loose."""
@@ -9,6 +9,7 @@ import math
 
 GRIP = .35    # village hours a hold lasts without being renewed, so that people can think or speak while holding on
 WORN = 40     # below this health somebody can be tied up by whoever has hold of them
+HURT = 70     # below this, two are enough
 CROWD = 3     # this many hold anybody, however strong
 FLOOR = 18    # fists don't take anybody below this
 FORCE = ("hit", "run", "stop", "tie", "lock", "free", "kill", "struggle")  # these can't wait
@@ -34,17 +35,29 @@ class Force:
     def can_tie(self, q, t):
         """Worn down and held or beaten, or simply outnumbered."""
         how = self.captive(q, t)
-        return how == "down" or how == "held" and (q.health < WORN or len(self.holders(q, t)) >= CROWD)
+        return how == "down" or how == "held" and self.hands_short(q, t) <= 0
+
+    def hands_short(self, q, t):
+        """How many more people have to hold on before somebody can be tied up."""
+        return (1 if q.health < WORN else CROWD - 1 if q.health < HURT else CROWD) - len(self.holders(q, t))
+
+    def tying(self, q, t):
+        """The same in words."""
+        n = self.hands_short(q, t)
+        return "can be tied up now" if n <= 0 else f"can be tied up once {['', 'one', 'two', 'three'][n]} more {'person holds' if n == 1 else 'people hold'} on"
 
     def helpless(self, q, t):
         return self.captive(q, t) in ("tied", "down") or self.can_tie(q, t)
 
     def plight(self, q, t):
-        """The same in words."""
+        """The state somebody is in, in words."""
         how = self.captive(q, t)
-        if how == "held":
-            return "held by " + self.names(self.holders(q, t)) + (" and could be tied up now" if self.can_tie(q, t) else "")
-        return {"jail": "locked in the jail", "tied": "tied up", "down": "lying beaten on the ground"}.get(how, "")
+        return {"held": "held by " + self.names(self.holders(q, t)), "jail": "locked in the jail", "tied": "tied up", "down": "lying beaten on the ground"}.get(how, "")
+
+    def plight_seen(self, q, t):
+        """The same for whoever is watching, with what could be done about it."""
+        how, said = self.captive(q, t), self.plight(q, t)
+        return said + (f" after hitting people, {self.tying(q, t)}" if how == "held" and t - q.struck < 3 else ", can be locked in the jail" if how == "tied" and self.jail() else "")
 
     def jail(self):
         return next((b for b in self.buildings if b["kind"] == "jail" and b["p"] >= 1), None)
@@ -52,7 +65,7 @@ class Force:
     def force_choices(self, p, t, sees):
         """What the state of the people around makes possible."""
         out, rest = [], [q for q, *_ in sees]
-        if any(self.can_tie(q, t) for q in rest):
+        if any(self.can_tie(q, t) or self.captive(q, t) == "held" for q in rest):
             out.append("tie")
         if any(q.tied and q.cell is None for q in rest) and self.jail():
             out.append("lock")
@@ -66,10 +79,10 @@ class Force:
         """What they are told about it: their own state, and who is locked up."""
         out, how = [], self.captive(p, t)
         if how:
-            out.append(f"You are {self.plight(p, t).split(' and could')[0]}. You can't walk or fight{'' if how == 'down' else ', but you can talk, or struggle to get loose'}.")
-        mine = [q.name for q in self.alive() if p.id in q.grip and q.grip[p.id] > t]
-        if mine:
-            out.append(f"You have hold of {' and '.join(mine)}. You let go if you do anything but talk, stop, tie, lock, hit or kill.")
+            out.append(f"You are {self.plight(p, t)}. You can't walk or fight{'' if how == 'down' else ', but you can talk, or struggle to get loose'}.")
+        for q in self.alive():
+            if q.grip.get(p.id, 0) > t:
+                out.append(f"You have hold of {q.name}, who {self.tying(q, t)}. A hold doesn't last: sooner or later they get loose. You let go if you do anything but talk, stop, tie, lock, hit or kill.")
         shut = [f"{q.name} (for {max(1, round(t - q.tied['t'])) if q.tied else 1} hours, by {self.by_id(q.tied['by']).name})" for q in self.alive() if q.cell is not None and q is not p]
         if shut and p.age >= 8:
             out.append("Locked in the jail: " + ", ".join(shut) + ".")
@@ -152,14 +165,14 @@ class Force:
         if q.tied or q.cell is not None:
             return f"{q.name} is {self.plight(q, t)} already."
         if not self.can_tie(q, t):
-            return f"You can't tie up {q.name} yet. {q.name} has to be badly hurt and held, or held by {CROWD} people."
+            return f"You can't tie up {q.name} yet. {q.name} has to be badly hurt and held, hurt and held by two people, or held by {CROWD}."
         q.tied, q.grip = {"by": p.id, "t": round(t, 2), "tries": 0}, {}
         self.event(t, f"{p.name} ties up {q.name}.", 3, (q.x, q.y), (p.id, q.id))
         self.placed(q)
         self.remember(q, t, f"{p.name} tied {q.name} up.", 4)
         self.strike(q, t, f"{p.name} ties you up. You can't walk or fight, but you can talk, and work at the ropes.")
         self.seen_fight(p, q, t, f"{p.name} tie up {q.name}", first=True)
-        return f"You tied up {q.name}."
+        return f"You tied up {q.name}." + (" They can be locked in the jail now." if self.jail() else "")
 
     def shut_in(self, p, q, t):
         """Into the jail, and the door is barred."""
@@ -249,7 +262,7 @@ class Force:
 
     # ---- blows ------------------------------------------------------------------------------------------------
     def blow(self, p, q, t):
-        M, r = self.lives.get(q.id) if self.lives else None, self.r
+        M, r, p.struck = self.lives.get(q.id) if self.lives else None, self.r, t
         fighting = M is not None and M.doing in ("hit", "run")
         if not self.captive(q, t) and r.random() < (.32 if fighting else .12) * min(1.5, self.brawn(q) / max(.2, self.brawn(p))):
             self.strike(q, t, f"{p.name} swings at you and misses.")
@@ -321,6 +334,18 @@ class Force:
     def act_tie(self, p, L, c, who, end):
         if not (yield from self.close_in(p, L, who, f"Going to tie up {who.name}")):
             return f"You couldn't get to {who.name}."
+        if not self.can_tie(who, p.t) and not who.tied and who.cell is None and not self.captive(p, p.t):  # keep hold until enough others lend a hand
+            said, ok = self.grab(p, who, p.t)
+            if not ok:
+                return said
+            self.seen_fight(p, who, p.t, f"{p.name} trying to tie up {who.name}, who {self.tying(who, p.t)}", first=True)
+            until = p.t + .8
+            while p.t < until and p.id in who.grip and not self.captive(p, p.t) and not self.can_tie(who, p.t):
+                yield from self.pause(p, .08, "fight", f"Trying to tie up {who.name}")
+                if p.id in who.grip:
+                    who.grip = {**who.grip, p.id: p.t + GRIP}
+            if p.id not in who.grip:
+                return f"{who.name} got loose before you could tie them up."
         if self.can_tie(who, p.t):
             for _ in range(2):  # the others need to hold on for that long, and anybody can still step in
                 if p.id in who.grip:

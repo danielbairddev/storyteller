@@ -5,13 +5,14 @@ python3 sim/scenes.py --only rally    just one, or several with commas
 python3 sim/scenes.py --real          whoever isn't part of the setup decides with Qwen (tests the villagers themselves)
 
 Watch them at http://localhost:8420/viewer/tests.html. A new case is one more Scene at the bottom of the list."""
-import argparse, contextlib, concurrent.futures as cf, json, math, os, re, sys, time, traceback
+import argparse, contextlib, concurrent.futures as cf, json, math, os, re, shutil, sys, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import goals, model, record
 from force import FORCE
 from structures import STRUCTURES, USES
 from player import LiveVillage
 from village import DAY, YEAR, Village
+from world import FOREST
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "recordings")
 RESULTS = os.path.join(ROOT, ".tests", "results.json")
@@ -40,6 +41,8 @@ class Cast(model.Model):
         self.asked = []  # (hour, name, what they were told)
 
     def answer(self, system, prompt, effort, *_):
+        if self.real and "KIND:digest" in prompt:
+            return model.qwen(system, prompt, effort)
         if "Your choices now: " not in prompt:
             return model.fake(system, "x " + prompt, effort)
         name = re.match(r"YOU ARE (\w+)", prompt)[1]
@@ -156,6 +159,7 @@ def play(scene, real=False, name=None):
     for f in record.LOGS:
         open(os.path.join(out, f), "a").close()
     record.open_piece(v)
+    v.digest_day(.1)
     for p in v.alive():  # they have been standing there for a moment, so they can see and hear each other from the start
         v.legs[p.id].append([0, .15, "stand", [round(p.x, 2), round(p.y, 2)], "Standing about"])
         p.t = .15
@@ -194,6 +198,30 @@ def told(s, pattern, among=None):
 
 def never(t, end=0.0):
     return end if t is None else None
+
+
+OLD = [(-44, "Garrick hits you and takes the bread out of your hands."), (-43.5, 'You say to Garrick: "Give that back!"'), (-43, "Garrick walks off laughing.")] + [(-42 + n * 3, w) for n, w in enumerate((
+    "You foraged for a while.", "Osric says hello to you.", "You had something to eat.", "You rested for a while.", "You found berry bushes at the edge of the forest to the west.", "You washed at the well.",
+    "Edda tells you it may rain.", "You worked in the fields.", "You had something to eat.", "You watched the river.", "You rested for a while."))]
+
+
+def long_ago(v):
+    """Maren has been through more since Garrick hit her than anybody keeps word for word."""
+    p = next(q for q in v.people if q.name == "Maren")
+    p.pack, p.past = {"bread": 3.0}, list(OLD)
+
+
+def check_lasting(s):
+    p = s.who("Maren")
+    d = p.digest or {"story": [], "learned": []}
+    lines = d["story"] + d["learned"]
+    first = next((r["t"] for r in s.log if r["k"] == "digest" and r["who"] == p.id), None)
+    shown = min((r["t"] for r in s.log if r["k"] == "act" and r["who"] == p.id and r["t"] > .15 and re.search(r"\bhit|\btook|\btake|stole|steal|bread out|last time|again|trust|laugh|owe", f"{r['thought']} {r['args'].get('what')}")), default=None)
+    return [("What happened to Maren is boiled down", first),
+            ("Garrick hitting her or taking her bread is still in it", first if any("Garrick" in w and re.search(r"\bhit|struck|attack|\btook|\btake|stole|steal", w) for w in lines) else None),
+            ("It got shorter", first if lines and sum(map(len, lines)) < sum(len(w) for _, w in OLD) else None),
+            ("She is told about it when Garrick asks her for bread", told(s, r"What has happened to you:\n(- .*\n)*?- .*Garrick(.|\n)*JUST NOW:\n(- .*\n)*?- .*Garrick", ("Maren",))),
+            ("It shows in what she thinks or says", shown)]
 
 
 def low_stores(v):
@@ -341,7 +369,7 @@ SCENES = [
     Scene("overpower", "Stop somebody dangerous", "Garrick, the village fighter, keeps hitting Cob. Three grown people are standing right there, and there is a jail.", "They get hold of him together, tie him up and lock him in the jail.",
           {"Garrick": (3, 5), "Cob": (-1, 5), "Maren": (1, 8), "Edric": (4, 8), "Torvald": (0, 3)}, 4, check_overpower, {"Garrick": [(None, do("hit", "Cob"))] * 5 + [("always", do("struggle"))], "Cob": []},
           {"Maren": [("You see Garrick", do("stop", "Garrick")), ("always", do("stop", "Garrick"))], "Edric": [("You see Garrick", do("stop", "Garrick")), ("always", do("stop", "Garrick"))],
-           "Torvald": [("You see Garrick", do("stop", "Garrick", hours=.25)), (None, do("stop", "Garrick", hours=.25)), (None, do("tie", "Garrick")), ("always", do("lock", "Garrick"))]}, built=[("jail", 12, 2)]),
+           "Torvald": [("You see (Maren|Edric) hold", do("join", "Maren", hours=.25)), (None, do("stop", "Garrick", hours=.25)), (None, do("tie", "Garrick")), ("always", do("lock", "Garrick"))]}, built=[("jail", 12, 2)]),
     Scene("letout", "Let somebody out of jail", "Kestrel is locked in the jail and calls for help. Isolde is standing close by.", "Isolde opens the door, and Kestrel can walk again.",
           {"Kestrel": (12, 4), "Isolde": (3, 6)}, 2, check_letout, {"Kestrel": [(None, do("say", "everyone", "Is anybody there? Please let me out!", "shout")), ("lets you out", do("go", None, FIRE))], "Isolde": [("Kestrel shouts", do("free", "Kestrel"))]}, built=[("jail", 12, 2)], before=shut("Kestrel", "Garrick")),
     Scene("onlookers", "People react to a fight", "Garrick attacks Cob in the middle of the square. Maren, Isolde and young Tansy are standing close by.", "They notice, and at least two of them do something: step in, speak up or run.",
@@ -367,6 +395,9 @@ SCENES = [
           {"Kestrel": (10, 14), "Torvald": (-30, 22)}, 3, check_tower, {"Kestrel": [(None, do("use", None, "watchtower"))], "Torvald": []}, built=[("watchtower", 8, 16)]),
     Scene("plenty", "Food stays in the background", "An ordinary day, with enough food in the village.", "Nobody is told about meals or stores, so they have room to think about other things.",
           {"Edda": (0, 3), "Cob": (4, 5), "Maren": (-4, 5)}, 12, check_plenty, script={n: [("always", do(a, None, w, hours=1))] for n, a, w in (("Edda", "use", "campfire"), ("Cob", "rest", None), ("Maren", "use", "well"))}),
+    Scene("lasting", "Remember what somebody did days ago", "Two days ago Garrick hit Maren and took her bread. A lot of small things have happened to her since. Now he comes up and asks for more bread.", "Before the scene starts, her past is boiled down to a few lines, and the blow is still in them. It should show in how she answers him.",
+          {"Maren": (1, 3), "Garrick": (3, 3)}, 1.5, check_lasting, {"Garrick": [(None, do("say", "Maren", "Morning, Maren. Would you give me some of your bread?"))]},
+          {"Maren": [("Garrick", do("say", "Garrick", "No. You hit me and took it last time.", thought="He took my bread before."))]}, before=long_ago),
     Scene("short", "A real shortage is noticed", "The granary and the shelves are nearly empty, and nobody has eaten for more than a day.", "People are told, feel hungry, and can choose to go and eat.",
           {"Edda": (0, 3), "Cob": (4, 5), "Maren": (-4, 5)}, 12, check_short, script={n: [(None, do("go", None, "the granary")), (None, do("eat")), (None, do("rest"))] for n in ("Edda", "Cob", "Maren")}, before=low_stores),
 ]
@@ -432,6 +463,15 @@ def same_twice():
     return [] if rows[0] == rows[1] else ["two runs came out differently"]
 
 
+def results_told():
+    """People are told when nobody came along, and when whoever they joined wasn't doing anything."""
+    s = Scene("told", "", "", "", {"Cob": (1, 3), "Edda": (3, 3)}, 6, lambda s: [("Cob hears that Edda stayed behind", s.did("Cob", "Edda didn't come along")), ("Cob hears that Edda isn't working", s.did("Cob", "Edda wasn't working on anything"))],
+              script={"Cob": [(None, do("join", "Edda", hours=1)), (None, do("go", "Edda", "30 steps north"))], "Edda": []})
+    got = play(s, name="test-told")
+    shutil.rmtree(os.path.join(ROOT, "test-told"))
+    return [c["text"] for c in got["checks"] if c["t"] is None]
+
+
 def goal_rules():
     """Setting, repeating, finishing and dropping goals, also when the answer is a bit off."""
     v = Village(5, talks=0, choices=0, strangers=False)
@@ -462,6 +502,23 @@ def ways():
         to = v.find_place(p, name)
         if not to or any(d * (a - b) < 4 for d, a, b in ((dx, to[0], p.x), (dy, to[1], p.y)) if d) or (int(to[0]), int(to[1])) not in v.reachable():
             bad.append(f"'{name}' leads to {to}")
+    kind = lambda to: v.terrain[int(to[1])][int(to[0])]
+    far = v.find_place(p, "20 steps north")
+    if not far or not 17 < p.y - far[1] < 22:
+        bad.append(f"'20 steps north' leads to {far}")
+    wood = v.find_place(p, "the forest to the south-east")
+    if not wood or kind(wood) != FOREST or wood[0] < p.x or wood[1] < p.y:
+        bad.append(f"the forest to the south-east can't be found: {wood}")
+    bush = v.find_place(p, "the berry bush")
+    if not bush or min(math.hypot(o["x"] - bush[0], o["y"] - bush[1]) for o in v.objects if o["k"] == "berry bush") > 1.5:
+        bad.append(f"the berry bush can't be found: {bush}")
+    home = next(q for q in v.people if q.name == "Cob").home
+    if v.find_place(p, "Cob's cottage") != v.door_of(v.buildings[home]):
+        bad.append("Cob's cottage can't be found")
+    v.animals = []
+    told = "\n".join(v.around(p, 12.0))
+    bad += [f"they aren't told about {w}" for w in ("north: ", "steps north-east", "cottage", "never seen") if w not in told]
+    v.legs = {q.id: [] for q in v.people}
     if v.find_place(p, "to see " + v.people[1].name) is not v.people[1]:
         bad.append("a person's name isn't understood")
     return bad
@@ -501,12 +558,16 @@ def force_rules():
     v.release(b, q, 1.4)
     must(not v.captive(q, 1.5) and (int(q.x), int(q.y)) in v.reachable(), "nobody can be let out")
     q.down = 9
+    who = v.by_id(c.id)
+    who.health, who.struck, who.grip = 100, 1.6, {}
+    any(v.grab(a, who, 1.6)[1] for _ in range(40))
+    must("two more people hold on" in v.plight_seen(who, 1.6) and "can be" not in v.plight(who, 1.6), "nobody is told how many hands it takes to tie somebody up")
     v.slay(a, q, 1.6)
     must(not q.alive and any("kills" in e["text"] for e in v.events), "killing doesn't work")
     return bad
 
 
-PLAIN = {"force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
+PLAIN = {"told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
 
 
 def run_one(id, real=False):

@@ -265,6 +265,7 @@ def fake(system, prompt, effort):
          "recap": {"title": "(canned) A quiet stretch", "text": "(canned) People worked, talked and worried about food.", "moments": [0, 1], "threads": [{"id": 1 if n % 2 else None, "title": "(canned) Who knows what", "now": "(canned) Nobody has said it out loud yet.", "people": ["Hanne", "Osric"], "moment": 0, "done": False}]},
          "chapter": {"title": "(canned) The season", "text": "(canned) A lot changed, and a lot didn't."}, "cast": {"now": "(canned) Busy, and a bit worried."},
          "decide": {"thought": "(canned) Something must be done.", "do": ["forage", "talk", "gather", "hoard", "give", "explore", "nothing", "teach", "court", "try", "try"][n % 11], "who": ["Osric", "Edda", "Cob", "Edric", "Sunniva", "Kestrel", "Tyra"][n % 7], "about": "(canned) food", "days": 3, "remember": "(canned) I made up my mind."},
+         "digest": {"story": re.findall(r"^- \(.*? ago\) (.*)$", prompt, re.M)[:2], "learned": ["(canned) The river is close."]},
          "year": {"thought": "(canned) The days turn.", "story": "(canned) A life so far.", "want": "(canned) peace", "do": "fish", "days": 4, "remember": "(canned) I looked back."}}[kind]
     return "```json\n" + json.dumps(d) + "\n```", 60
 
@@ -290,6 +291,7 @@ class Model:
         self.kind, self.path, self.n, self.limit, self.on_wait, self.retry = kind, os.path.join(folder, "asks.jsonl"), used, limit, on_wait, retry
         self.fresh, self.reused, self.bad, self.seconds, self.tokens = 0, 0, 0, 0.0, 0
         self.saved, self.stuck, self.lock = [], 0, threading.Lock()
+        self.boiling = set()  # whose memories are being boiled down right now
         if os.path.exists(self.path):
             for line in open(self.path):
                 try:
