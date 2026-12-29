@@ -15,6 +15,21 @@ def address():
 QWEN = address()
 
 
+def way():
+    """How to use the model: words from QWEN_WAY, or the second line of qwen.txt. Nothing means one big model that writes freely.
+    fixed: everyday decisions must follow act_shape, for small models. plans: whatever needs thinking goes to a second model at /plan/v1."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "qwen.txt")) as f:
+            local = (f.read().split("\n") + [""])[1]
+    except OSError:
+        local = ""
+    return set((os.environ["QWEN_WAY"] if "QWEN_WAY" in os.environ else local).split())
+
+
+WAY = way()
+PLAN = QWEN.removesuffix("/v1") + "/plan/v1"
+
+
 class Offline(Exception):
     pass
 
@@ -138,23 +153,72 @@ def act_shape(prompt, short=False):
     return {"type": "json_schema", "json_schema": {"name": "act", "schema": {"type": "object", "properties": keys, "required": list(keys)}}}
 
 
+PLAN_SEATS = {"n": 0, "at": 0.0}
+
+
+@contextlib.contextmanager
+def plan_seat():
+    """The second model has seats of its own. Recordings leave it alone while somebody is playing, because it slows the quick one down."""
+    folder = os.path.join(FOLDER, "plan")
+    os.makedirs(folder, exist_ok=True)
+    while True:
+        if not PLAN_SEATS["n"] or time.time() - PLAN_SEATS["at"] > 300:
+            try:
+                with urllib.request.urlopen(PLAN.removesuffix("/v1") + "/slots", timeout=6) as r:
+                    PLAN_SEATS.update(n=max(1, len(json.load(r))), at=time.time())
+            except (OSError, ValueError, TypeError) as e:
+                raise Offline(str(e))
+        for i in range(PLAN_SEATS["n"]) if PLAYING["here"] or not lately("around") else ():
+            f = open(os.path.join(folder, str(i)), "w")
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                f.close()
+                continue
+            try:
+                yield
+            finally:
+                f.close()
+            return
+        time.sleep(.2)
+
+
+def qwen_small(system, prompt, effort, spare=0, way=None, limit=300):
+    """The same request, put the way small models need it."""
+    way = WAY if way is None else way
+    body = {"model": "qwen", "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}], "stream": False, "temperature": .8}
+    if effort == "none":
+        shape = act_shape(prompt) if "fixed" in way else None
+        body.update(max_tokens=limit if shape else 700, chat_template_kwargs={"enable_thinking": False}, **({"response_format": shape} if shape else {}))
+        return post(QWEN, body, seat(spare), 60)
+    body.update(max_tokens=2200, thinking_budget_tokens=600, chat_template_kwargs={"enable_thinking": True})
+    fits = (len(system) + len(prompt)) / 3.5 + 2200 < 8000  # the second model holds 8,192 tokens, its thinking included
+    return post(PLAN, body, plan_seat(), 120) if "plans" in way and fits else post(QWEN, body, seat(spare), 120)
+
+
 def qwen(system, prompt, effort, spare=0):
+    if WAY:
+        return qwen_small(system, prompt, effort, spare)
     body = {"model": "qwen4", "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
             "reasoning_effort": effort, "max_tokens": 12000 if effort != "low" else 6000, "stream": False}
     if effort == "none":  # everyday decisions: the thought in the answer is all the thinking there is
         body.pop("reasoning_effort")
         body.update(max_tokens=700, chat_template_kwargs={"enable_thinking": False})
-    req = urllib.request.Request(QWEN + "/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
+    return post(QWEN, body, seat(spare), 600)
+
+
+def post(host, body, place, timeout):
+    req = urllib.request.Request(host + "/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
     try:
-        with seat(spare), urllib.request.urlopen(req, timeout=600) as r:
+        with place, urllib.request.urlopen(req, timeout=timeout) as r:
             d = json.load(r)
     except urllib.error.HTTPError as e:
-        SEATS["at"] = 0
+        SEATS["at"] = PLAN_SEATS["at"] = 0
         if e.code in (408, 429) or e.code >= 500:
             raise Offline(f"error {e.code}")
         raise RuntimeError(f"Qwen refused the request ({e.code}): {e.read()[:300]!r}")
     except (OSError, ValueError) as e:
-        SEATS["at"] = 0
+        SEATS["at"] = PLAN_SEATS["at"] = 0
         raise Offline(str(e))
     c = d["choices"][0]
     return ("" if c.get("finish_reason") == "length" else c["message"].get("content") or ""), d.get("usage", {}).get("completion_tokens", 0)

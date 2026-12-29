@@ -261,7 +261,7 @@ class Kin:
 
     def clear_ground(self, w, d, near, far, side=None, beside=None):
         """An open patch big enough to build or plant on, close to the village, with nothing solid in the way."""
-        from world import GRASS, EARTH
+        from world import GRASS, EARTH, FIELD
         solid = {"oak", "birch", "pine", "dead tree", "rocky outcrop", "boulder", "standing stones", "fallen arch", "ruined wall"}
         fields = {(f["x"], f["y"]) for f in self.fields}
         def fits(x, y, fire=11):
@@ -273,8 +273,13 @@ class Kin:
                     and self.route((int(self.fire[0]), int(self.fire[1]) + 2), (x + w // 2, y + d + 1)) is not None)
         if beside:  # as close as possible to a place somebody named, but never on top of the fire or the well
             apart = lambda x, y: not any(i["x"] < x + w + 1 and x - 1 < i["x"] + i["w"] and i["y"] < y + d + 2 and y - 1 < i["y"] + i["d"] for i in self.items if i["k"] in ("campfire", "stone well"))
-            around = sorted((math.hypot(i, j), i, j) for i in range(-26, 27) for j in range(-24, 25))
-            return next(((x, y) for _, i, j in around for x, y in [(int(beside[0] - w / 2) + i, int(beside[1] - d / 2) + j)] if apart(x, y) and fits(x, y, 7.5)), None)
+            fx, fy, near_well = int(self.fire[0]), int(self.fire[1]), apart
+            apart = lambda x, y: near_well(x, y) and not (x < fx + 4 and fx - 3 < x + w and y < fy + 5 and fy - 2 < y + d)  # everybody meets around the fire, so that stays open
+            around = sorted((math.hypot(i, j), i, j) for i in range(-44, 45) for j in range(-40, 41))
+            small = w * d < 12
+            loose = lambda x, y: (3 < x and x + w < 172 and 4 < y and y + d < 126 and all(self.cost[j][i] and self.terrain[j][i] != FIELD and (i, j) not in fields for j in range(y - 1, y + d + 1) for i in range(x - 1, x + w + 1))
+                                  and not any(b["x"] - 1 < x + w and x < b["x"] + b["w"] + 1 and b["y"] - 2 < y + d and y < b["y"] + b["d"] + (3 if b["w"] > 4 else 1) for b in self.buildings))  # small things fit almost anywhere, but not in front of a door
+            return next(((x, y) for _, i, j in around for x, y in [(int(beside[0] - w / 2) + i, int(beside[1] - d / 2) + j)] if apart(x, y) and (loose(x, y) if small else fits(x, y, 7.5))), None)
         best = None
         for _ in range(500):
             a, m = self.r.uniform(0, math.tau), self.r.uniform(near, far)
@@ -300,11 +305,7 @@ class Kin:
         at = self.clear_ground(w, d, 14, 44, side, beside)
         if not at:
             return None
-        b = {"id": len(self.buildings), "kind": kind, "x": at[0], "y": at[1], "w": w, "d": d, "p": 0, "todo": [], "seen": False, "pantry": 0.0, "from": round(t, 2)}
-        self.buildings.append(b)
-        self.sweep(*at, w, d, t)
-        b["todo"] = self.blueprint(b)
-        return b
+        return self.found(kind, *at, w, d, t)
 
     def more_fields(self, t):
         """Before each spring, new ground is marked for clearing if there are more mouths than the fields can feed."""

@@ -205,7 +205,9 @@ class Minds:
     # ---- what the model is told ------------------------------------------------------
     def place_name(self, x, y):
         for b in self.buildings:
-            if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["d"]:
+            if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["d"] and (b["kind"] == "bridge" or b["w"] * b["d"] > 12):
+                if b["kind"] == "bridge":
+                    return "on the bridge"
                 who = [q.name for q in self.alive() if q.home == b["id"] and not q.child]
                 return f"in the {b['kind']}" + (f" where {' and '.join(who[:2])} live{'s' if len(who) == 1 else ''}" if who else "")
         if math.hypot(x - self.fire[0], y - self.fire[1]) < 9:

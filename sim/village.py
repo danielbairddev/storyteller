@@ -5,6 +5,7 @@ from kin import Kin
 from knowhow import Knowhow
 from mind import Minds, JOBS
 from pack import Pack
+from structures import STRUCTURES, Structures
 from peoples import RACES
 from sight import Sight
 from world import make_world, W, H, DEEP, SHALLOW, ROCK, FOREST, SAND, GRASS, MARSH, ROAD, EARTH, FIELD, BRIDGE
@@ -18,8 +19,8 @@ COST = {DEEP: 0, SHALLOW: 0, ROCK: 2.2, FOREST: 1.6, MARSH: 2.4, FIELD: 1.7, SAN
 PLANS = {"long hut": (13, 7, "wattle", "straw earth", "thatch"), "cottage": (9, 7, "timber", "planks", "thatch"),
          "stone cottage": (9, 7, "stone", "flagstone", "shingle"), "granary": (7, 5, "timber", "planks", "thatch"),
          "workshop": (8, 6, "timber", "packed earth", "shingle"), "barn": (11, 8, "timber", "straw earth", "shingle"),
-         "sheep pen": (9, 7, "fence", None, None), "shelter": (9, 6, "wattle", "straw earth", "thatch"),
-         "hall": (11, 8, "timber", "flagstone", "shingle"), "shrine": (7, 6, "timber", "flagstone", "shingle"), "watchtower": (5, 5, "timber", "planks", "shingle")}
+         "sheep pen": (9, 7, "fence", None, None), "shelter": (9, 6, "wattle", "straw earth", "thatch")}
+PLANS = {**{k: (*q["size"], *q.get("made", (None, None, None))) for k, q in STRUCTURES.items()}, **PLANS}
 HOMES = {"long hut", "cottage", "stone cottage", "shelter"}
 WALKABLE = {"woven rug seen from above", "bench", "stool"}
 SOCIAL = {"talk", "eat", "rest"}
@@ -32,6 +33,7 @@ class Person:
     fed = going = None  # when they last ate, and what they were doing when the day ended
     pack = bag = None  # what they carry, and what they carry it in
     haul = None  # what they have gathered on this trip
+    met = {}  # whom they last spent time with, and on which day
     site = None  # the building they chose to work on
     diary, news = (), ()  # what they did and noticed lately
     player, left = False, None  # someone at the keyboard, and when they left
@@ -50,7 +52,7 @@ class Person:
     infant = property(lambda s: s.age < 3)
 
 
-class Village(Pack, Drive, Sight, Minds, Kin, Knowhow):
+class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
     PLANS, HOMES = PLANS, HOMES
     real_time, host, piece, today = False, None, None, None
     nightless = None  # the day from which on there is no day and night any more
@@ -137,7 +139,10 @@ class Village(Pack, Drive, Sight, Minds, Kin, Knowhow):
         b["door"] = gate
         windows = {(gate[0] - 2, gate[1]), (gate[0] + 2, gate[1])} if b["kind"] in HOMES else set()
         jobs = [("floor", x, y, floor) for x, y in inner] if floor else []
-        jobs += [("wall", x, y, wall + (":door" if (x, y) == gate else ":window" if (x, y) in windows else "")) for x, y in ring]
+        if b["kind"] == "bridge":  # plank by plank from the near bank
+            b["door"] = (x0 - 2, y0 - 1)
+            return [("floor", x, y, floor) for x in range(x0, x0 + wd) for y in range(y0, y0 + d)]
+        jobs += [] if not wall else [("wall", x, y, wall + (":door" if (x, y) == gate else ":window" if (x, y) in windows else "")) for x, y in ring]
         jobs += [("item", *j) for j in self.furniture(b)]
         if roof:
             jobs += [("roof", x, y, roof) for y in range(y0, y0 + d) for x in range(x0, x0 + wd)]
@@ -153,10 +158,10 @@ class Village(Pack, Drive, Sight, Minds, Kin, Knowhow):
             return [at("grain sacks", i, 0) for i in range(5)] + [at("barrel", i, 0) for i in range(6, 9)] + [at("wooden chest", 0, 3)]
         if c == "workshop":
             return [at("smith's forge hearth", 0, 0, 2), at("anvil", 1, 2), at("workbench with tools", 3, 0, 2), at("barrel", 5, 0), at("weapon rack", 5, 2)]
-        if c == "hall":
-            return [at("stone hearth with a fire", 0, 0, 2), at("large carved chair", 4, 0), at("shelf with jars", 7, 0), at("feasting table", 2, 3, 4), at("bench", 2, 4, 2), at("bench", 4, 4, 2)]
-        if c == "shrine":
-            return [at("standing lantern", 0, 0), at("stone altar", 1, 0, 2), at("standing lantern", 4, 0), at("bench", 1, 2, 2)]
+        if "thing" in STRUCTURES.get(c, ()):
+            return [(STRUCTURES[c]["thing"], b["x"], b["y"], b["w"], b["d"])]
+        if "inside" in STRUCTURES.get(c, ()):
+            return [at(*j) for j in STRUCTURES[c]["inside"]]
         if c not in HOMES:
             return []
         who = [p for p in self.people if p.home == b["id"] and p.alive]
@@ -198,6 +203,10 @@ class Village(Pack, Drive, Sight, Minds, Kin, Knowhow):
         {"floor": self.floor, "wall": self.wall, "roof": self.roof}[kind][(x, y)] = v
         self.changes.append([round(t, 2), kind, f"{x},{y}", v])
         if kind == "floor":
+            if not self.cost[y][x]:  # a way across where there was none
+                self.reach = None
+                self.paths.clear()
+                self.tiles_of.clear()
             self.cost[y][x] = 1
         elif kind == "wall":
             if v.endswith(":door"):

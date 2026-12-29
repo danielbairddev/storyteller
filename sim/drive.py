@@ -16,6 +16,7 @@ import re
 import time
 from knowhow import SKILLS, TREE
 from mind import FEEL, OWN_SECRET, SEASONS, spoken, text
+from structures import NAMES, STRUCTURES
 from peoples import RACES, TONGUES, hears
 
 PATIENCE = .9  # village hours somebody waits for the player to answer
@@ -48,14 +49,15 @@ What the choices for "do" mean:
 - join: go along with "who" and help with whatever they do
 - go: walk somewhere. "what" is the place, or a person's name
 - farm, forage, fish, hunt, wood, craft, watch, explore: do that work. The food you forage, fish or hunt goes into what you carry, and the others only get to eat it if you put it in the granary or give it to them. With craft, "what" can be a basket or a backpack, which lets you carry more. try: follow up something odd you noticed
-- build: work on a building. "what" names one that is being built, or a new one to start: a cottage, barn, hall, shrine, watchtower, workshop or sheep pen, and where, such as "a hall beside the granary". Anyone may start one, for any reason. Big ones need many hands, so get others to join
+- build: work on something that is being built, or start something new. "what" names it and where it goes, such as "a hall beside the granary" or "a bench by the well". You can build: @BUILD@. Anyone may start one, for any reason. Big ones need many hands, so get others to join
+- use: do something with a thing close to you, or one you name in "what". To write something down for others to read, put it after a colon: "notice board: meeting at the fire"
 - eat: sit down to a proper meal, for the company or because you are hungry. rest: sit or lie down where you are. play: have fun
 - give: hand "who" something you carry. take: load up from the granary to carry with you. put: leave what you carry in the granary. For these "what" says what and how much, such as "two days of food" or "firewood", and "at home" if you mean your own shelves. count: see how full the granary is. teach: teach "who"
 - court: ask "who" to share a home and a life with you, in the words of "what". accept: say yes to somebody who asked you that
 - hit: attack "who" with your fists. It hurts them, and can kill. stop: step in and hold "who" back from fighting. run: get away from "who"
 - on: carry on with what you were in the middle of
 Reply with one JSON object and nothing else:
-{"thought": what goes through your mind, 1 short sentence, "do": one of your choices, "who": a name, "everyone" or null, "what": see above, or null, "loud": "quiet", "normal" or "shout", "hours": how long, 0.25 to 4, "aim": what you mean to do after this, with all the steps still to come if there are several, or null if unchanged, "remember": null, or one plain sentence in the third person with names if something happened that you will still think about in days, "feel": null, or {"who": name, "by": -2 to 2, "why": a few words} if your feeling about somebody just changed}"""
+{"thought": what goes through your mind, 1 short sentence, "do": one of your choices, "who": a name, "everyone" or null, "what": see above, or null, "loud": "quiet", "normal" or "shout", "hours": how long, 0.25 to 4, "aim": what you mean to do after this, with all the steps still to come if there are several, or null if unchanged, "remember": null, or one plain sentence in the third person with names if something happened that you will still think about in days, "feel": null, or {"who": name, "by": -2 to 2, "why": a few words} if your feeling about somebody just changed}""".replace("@BUILD@", NAMES)
 
 
 class Life:
@@ -572,6 +574,8 @@ class Drive:
             do.insert(2, "eat")
         if L.held:
             do.insert(0, "on")
+        if self.close_by(p, 16, 1):
+            do.append("use")
         if sees:
             do += ["join", "hit", "run"]
             brawl = getattr(self, "brawl", None)
@@ -621,6 +625,9 @@ class Drive:
         fed = self.last_meal(p, t)
         out.append(f"You are {self.place_name(p.x, p.y)}. You feel {'ill' if p.ill else self.look_of(p)}{', and very hungry' if p.hunger > 45 else ', and hungry' if p.hunger > 15 else ''}.{fed} {self.carrying(p, True)}" + (f" You mean to: {p.aim}." if p.aim else ""))
         out.append("You see: " + ("; ".join(f"{q.name} ({self.sort_of(q)}, {q.age}{', ' + self.look_of(q) if q.health < 55 else ''}), {max(1, round(math.hypot(x - p.x, y - p.y)))} steps away, {doing(q)}" for q, x, y, _ in sees[:9]) + (f"; and {len(sees) - 9} more people" if len(sees) > 9 else "") if sees else "nobody") + ".")
+        near = self.close_by(p)
+        if near:
+            out.append("Close to you: " + "; ".join(f"{k} ({v})" for k, v in near.items()) + ".")
         old = L.diary[:len(L.diary) - len(just)] if just else L.diary
         if old:
             out.append("TODAY SO FAR:\n" + "\n".join(f"- ({self.back(t - a)}) {w}" for a, w in old))
@@ -781,38 +788,6 @@ class Drive:
             return "There is no timber left to build with. Somebody has to cut wood first."
         return f"You tried {WORK[job]}, but there was nothing you could do."
 
-    CALLED = {"cottage": "cottage|house|home|hut", "barn": "barn|storehouse|shed", "hall": "\\bhall|tavern|\\binn\\b|school|library|building", "shrine": "shrine|temple|church|chapel|altar", "watchtower": "tower", "workshop": "workshop|forge|smithy", "sheep pen": "pen\\b|fold"}
-
-    def choose_site(self, p, what):
-        """Which building somebody means to work on. They may mark out a new one. Returns what went wrong, if anything."""
-        thing, _, where = (re.split(r"\b(beside|next to|near|by|at|in|behind|close to|across from|outside|between|opposite)\b", what, maxsplit=1) + ["", ""])[:3]
-        found = [(m.start(), k) for k, q in self.CALLED.items() for m in [re.search(q, thing)] if m]
-        specific = [f for f in found if not (f[1] == "hall" and "building" in thing and len(found) > 1)]
-        kind = min(specific, default=(0, None))[1]
-        going = [b for b in self.buildings if b["p"] < 1]
-        old = next((b for b in going if b["kind"] == kind or kind == "cottage" and b["kind"] in self.HOMES), None)
-        if old or not kind and going:
-            p.site = (old or self.site())["id"]
-            return ""
-        if not kind:
-            return "Nothing is being built. To start something, say what it is and where."
-        if p.age < 13:
-            return "The grown-ups decide what gets built."
-        if len(going) >= 4:
-            return "Too many buildings are half done already: " + ", ".join(b["kind"] for b in going) + ". Finish one of those first."
-        done = next((b for b in self.buildings if b["p"] >= 1 and b["kind"] == kind and kind != "cottage"), None)
-        if done and not re.search(r"\b(another|second|third|new|more|bigger)\b", what):
-            return f"The village already has a {kind}. If you want one more, say so: another {kind}."
-        at = self.find_place(p, where) if where.strip() else None
-        at = (at.x, at.y) if hasattr(at, "x") else at or (p.x, p.y)
-        b = self.lay_out(kind, p.t, beside=at)
-        if not b:
-            return f"There is no open ground for a {kind} there."
-        p.site, b["by"] = b["id"], p.id
-        b["seen"], b["total"] = True, len(b["todo"])
-        self.event(p.t, f"{p.name} marks out the ground for a {kind}.", 2, self.door_of(b), (p.id,))
-        return ""
-
     def act_on(self, p, L, c, who, end):
         yield from self.pause(p, .1, "stand", "Standing about")
 
@@ -938,7 +913,7 @@ class Drive:
             return who
         river = lambda y: self.world["river"][int(y)]
         for b in reversed(self.buildings):  # something that is being built, or one of the newer buildings
-            if (b["p"] < 1 or b["kind"] in ("hall", "shrine", "watchtower", "barn")) and re.search("cottage|building site|frame" if b["kind"] in self.HOMES else self.CALLED.get(b["kind"], b["kind"]), n):
+            if (b["p"] < 1 or b["kind"] not in self.HOMES and b["id"] > 9) and re.search("cottage|building site|frame" if b["kind"] in self.HOMES else STRUCTURES[b["kind"]]["words"] if b["kind"] in STRUCTURES else b["kind"], n):
                 return self.door_of(b)
         if "home" in n or "house" in n or "bed" in n:
             return self.seat(self.buildings[p.home])
@@ -950,7 +925,7 @@ class Drive:
             f = self.fields[len(self.fields) // 2]
             return f["x"] + .5, f["y"] + .95
         if "well" in n:
-            w = next((o for o in self.items if o["k"] == "well"), None)
+            w = next((o for o in self.items if o["k"] == "stone well"), None)
             return (w["x"] + 1, w["y"] + 2.4) if w else (self.fire[0] + 4, self.fire[1] + 3)
         if any(k in n for k in ("across", "ruin", "far side", "other side", "over the river", "bridge")):
             y = min((y for y in range(4, len(self.cost) - 4) if self.cost[y][int(river(y))]), key=lambda y: abs(y - self.fire[1]), default=None)
