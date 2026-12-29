@@ -526,8 +526,8 @@
    "id": 54,
    "status": "weak",
    "area": "Player",
-   "title": "You can't do anything by hand but walk, look, talk and hit yet",
-   "note": "Work, eating, giving and carrying only happen through \"Do it\" (see: Tell your character what to do).",
+   "title": "You can do little by hand yet",
+   "note": "You can walk, look, talk, shout, lead people, hit, eat, give, load up and unload. Work such as fishing or building only happens through \"Do it\".",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -536,7 +536,7 @@
    "status": "next",
    "area": "Player",
    "title": "Give your character things to do",
-   "note": "First version: write it and press Do it, which now includes loading up, giving and unloading. Still missing: doing these things by hand, and getting hungry.",
+   "note": "Buttons under \"What you carry\" let you eat, give, load up and unload. \"Do it\" handles the rest. Still missing: working by hand, and getting hungry.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -733,8 +733,8 @@
    "id": 82,
    "status": "next",
    "area": "World",
-   "title": "More to carry: tools, goods, and what people gather",
-   "note": "Gathered food still goes straight to the granary. Tools, weapons, robbing somebody, slow walking under a heavy load, and drawing the bags on people are missing too.",
+   "title": "More to carry: tools, weapons and trade goods",
+   "note": "Also missing: robbing somebody, walking slower under a heavy load, and drawing the bags on people.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -762,6 +762,24 @@
    "area": "TV viewer",
    "title": "TV viewer told about the new wording",
    "note": "No hours, bedtime or sleep any more, a line on what people carry, and new choices take, put and give. Sent; no answer yet.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 86,
+   "status": "built",
+   "area": "World",
+   "title": "Gathered food goes into the pack",
+   "note": "What people forage, fish or hunt stays with them until they eat it, hand it over or put it in the granary. Not yet tried with Qwen: watch whether they still share.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 87,
+   "status": "next",
+   "area": "World",
+   "title": "Combat beyond fists",
+   "note": "Today people can hit, hold each other back and run away. Missing: weapons, armour, blocking, wounds that heal slowly, and fighting side by side. Not yet tried with Qwen.",
    "stage": 3,
    "updated": "2026-12-29"
   }

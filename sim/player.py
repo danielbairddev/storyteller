@@ -225,6 +225,68 @@ class LiveVillage(Village):
         if not asked:
             return "Nobody is close enough to hear you."
 
+    def beside_building(self, p, b):
+        return b["x"] - 1.5 < p.x < b["x"] + b["w"] + 1.5 and b["y"] - 1.5 < p.y < b["y"] + b["d"] + 2.5
+
+    def hands(self, t):
+        """What the player can do with their pack here and now: what, with what words, for whom, and how to say it on a button."""
+        me = self.player
+        if not me or not self.lives or self.led(me):
+            return []
+        has, out = self.pack(me), []
+        food, wood = self.fed_for(me), has.get("wood", 0)
+        if food:
+            out.append(["eat", "", None, "Eat something"])
+        q = min(((math.hypot(x - me.x, y - me.y), q) for q, x, y, _ in self.near(me.x, me.y, t, 3.4, (me.id,)) if q.age >= 4), key=lambda c: c[0], default=(0, None))[1]
+        if q:
+            if food:
+                out.append(["give", "one day of food", q.id, f"Give {q.name} food for {'a day' if food >= 1 else 'less than a day'}"])
+            if wood:
+                out.append(["give", "one load of firewood", q.id, f"Give {q.name} firewood"])
+            spare = next((k for k in ("backpack", "basket") if has.get(k)), me.bag)
+            if spare:
+                out.append(["give", spare, q.id, f"Give {q.name} your {'spare ' if has.get(spare) else ''}{spare}"])
+        at = "granary" if self.beside_building(me, self.buildings[6]) else "home" if self.beside_building(me, self.buildings[me.home]) else ""
+        if at:
+            where = "the granary" if at == "granary" else "your shelves"
+            if self.room(me) >= .3:
+                out.append(["load", f"two days of food {at}", None, f"Take food for 2 days from {where}"])
+                if at == "granary" and self.wood >= 1:
+                    out.append(["load", "one load of firewood", None, "Take a load of firewood"])
+            if food or wood:
+                out.append(["unload", at, None, f"Leave {'all of it' if food and wood else 'your food' if food else 'your firewood'} in {where}" if at == "granary" or not wood else "Leave your food on your shelves"])
+        return out
+
+    def by_hand(self, do, what, to, t):
+        """The player does something with their pack. Returns why not, if it can't be done."""
+        me = self.player
+        if do not in ("eat", "give", "load", "unload"):
+            return "You can't do that."
+        if not self.lives:
+            return "The village is only just waking up. Try again in a moment."
+        at = "granary" if self.beside_building(me, self.buildings[6]) else "home" if self.beside_building(me, self.buildings[me.home]) else ""
+        me.t = t
+        if do == "eat":
+            how = self.bite(me, t)
+        elif do == "give":
+            q = self.by_id(to)
+            if not q or not q.alive or q is me:
+                return "There's nobody there."
+            x, y, _ = self.at(q, t)
+            if math.hypot(x - me.x, y - me.y) > 4 or not self.clear(me.x, me.y, x, y):
+                return f"{q.name} is too far away. Go closer."
+            how = self.cannot_give(me, what) or self.hand_over(me, q, t, what)
+        elif not at:
+            return "You need to be at the granary or at home for that."
+        elif do == "load":
+            how = self.load_up(me, t, what, at == "home")
+        else:
+            how = self.unload(me, t, "food" if at == "home" else "", at == "home")
+        self.note_down({"t": round(t, 3), "text": how, "big": False})
+        L = self.lives.get(me.id)
+        if L:
+            self.jot(L, t, how)
+
     def swing(self, to, t):
         """The player hits somebody."""
         me, q = self.player, self.by_id(to)

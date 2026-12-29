@@ -30,6 +30,7 @@ class Person:
     haste, aim, ate = 1, "", -1  # when they decide for themselves: running, what they mean to do, and the last day they ate
     fed = going = None  # when they last ate, and what they were doing when the day ended
     pack = bag = None  # what they carry, and what they carry it in
+    haul = None  # what they have gathered on this trip
     diary, news = (), ()  # what they did and noticed lately
     player, left = False, None  # someone at the keyboard, and when they left
 
@@ -778,13 +779,20 @@ class Village(Pack, Drive, Sight, Minds, Kin, Knowhow):
             (yield from self.stay(p, p.t + .9, "forage", why))
             if o["k"] == "berry bush":
                 self.change(p.t, "o", i, "picked")
-                got += 2.3
+                more = 2.3
             else:
-                got += .8 if self.season < 3 else .2
+                more = .8 if self.season < 3 else .2
+            got += more
+            if self.drive and self.bring(p, "berries", more * self.eff(p, "forage")):  # nothing more fits
+                break
         if "snares" in p.knows:
-            self.food["meat"] += self.r.uniform(.3, 1.6)
+            more = self.r.uniform(.3, 1.6)
+            if self.drive:
+                self.bring(p, "meat", more)
+            else:
+                self.food["meat"] += more
             got += .1
-        if got:
+        if got and not self.drive:
             self.food["berries"] += got * self.eff(p, "forage")
         return got > 0
 
@@ -795,7 +803,11 @@ class Village(Pack, Drive, Sight, Minds, Kin, Knowhow):
             return False
         n = max(0, end - p.t)
         (yield from self.stay(p, end, "fish", f"Fishing, because {low}"))
-        self.food["fish"] += n * self.eff(p, "fish") * self.r.uniform(.1, .7) * (.4 if self.season == 3 else 1) * (1.6 if "weir" in p.knows else 1)
+        got = n * self.eff(p, "fish") * self.r.uniform(.1, .7) * (.4 if self.season == 3 else 1) * (1.6 if "weir" in p.knows else 1)
+        if self.drive:
+            self.bring(p, "fish", got)
+        else:
+            self.food["fish"] += got
         return True
 
     def do_wood(self, p, end, low):
@@ -926,8 +938,19 @@ class Village(Pack, Drive, Sight, Minds, Kin, Knowhow):
         yield from self.stay(p, p.t + 1.2, "hunt", why)
         if a["alive"] and self.r.random() < (.5 if "sinew" in p.knows else .38) * self.eff(p, "hunt"):
             self.kill_animal(a, p.t)
-            self.food["meat"] += 20
+            rest = 20
+            if self.drive:
+                rest = self.bring(p, "meat", 20)
+            else:
+                self.food["meat"] += 20
             self.once(f"deer{self.day // 24}", p.t, f"{p.name} brings down a deer.", 1, (p.x, p.y), (p.id,))
+            if self.drive:
+                try:
+                    yield from self.go(p, *self.door_of(self.buildings[6]), "Dragging a deer to the granary")
+                finally:  # called away: somebody else drags it the last stretch
+                    self.food["meat"] += rest
+                p.haul["dragged"] = rest
+                return True
             yield from self.go(p, self.fire[0] + 2, self.fire[1] + 1, "Carrying meat home")
         else:
             yield from self.go(p, self.fire[0] + 2, self.fire[1] + 1, "Coming home with nothing")

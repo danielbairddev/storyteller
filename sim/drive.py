@@ -37,7 +37,7 @@ What the choices for "do" mean:
 - say: speak aloud. "who" is one name, or "everyone" for all in earshot. "what" is only the exact words, 1-2 short sentences. "loud" is quiet (only right beside you), normal, or shout (heard across the village)
 - join: go along with "who" and help with whatever they do
 - go: walk somewhere. "what" is the place, or a person's name
-- farm, forage, fish, hunt, wood, build, craft, watch, explore: do that work. With craft, "what" can be a basket or a backpack, which lets you carry more. try: follow up something odd you noticed
+- farm, forage, fish, hunt, wood, build, craft, watch, explore: do that work. The food you forage, fish or hunt goes into what you carry, and the others only get to eat it if you put it in the granary or give it to them. With craft, "what" can be a basket or a backpack, which lets you carry more. try: follow up something odd you noticed
 - eat: eat some of the food you carry, right where you are. With no food on you, you first walk to the closest shelves and pack some. rest: sit or lie down where you are. play: have fun
 - give: hand "who" something you carry. take: load up from the granary to carry with you. put: leave what you carry in the granary. For these "what" says what and how much, such as "two days of food" or "firewood", and "at home" if you mean your own shelves. count: see how full the granary is. teach: teach "who"
 - court: ask "who" to share a home and a life with you, in the words of "what". accept: say yes to somebody who asked you that
@@ -728,7 +728,11 @@ class Drive:
 
     def labour(self, p, L, job, end, why):
         """Work until the time is up or there is nothing left to do."""
-        L.job, t, n = job, p.t, 0
+        L.job, t, n, p.haul = job, p.t, 0, {}
+        if job in ("forage", "fish") and self.room(p) < .3:
+            L.job = ""
+            yield from self.pause(p, .05, "stand", "Checking their load")
+            return "You can't carry any more, so there is no point in gathering food. Put some of it in the granary, eat it or give it away first."
         low = "that's what they decided on"
         while p.t < end - .2:
             stages = [f["stage"] for f in self.fields]
@@ -746,7 +750,7 @@ class Drive:
             p.plan = None
         L.job = ""
         if n:
-            return f"You spent about {max(1, round(p.t - t))} hour{'s' if round(p.t - t) > 1 else ''} {WORK[job]}." + (self.sew(p, why, p.t - t) if job == "craft" else "")
+            return f"You spent about {max(1, round(p.t - t))} hour{'s' if round(p.t - t) > 1 else ''} {WORK[job]}." + (self.sew(p, why, p.t - t) if job == "craft" else self.brought(p) if job in ("forage", "fish", "hunt") else "")
         if p.t < t + .05:
             yield from self.pause(p, .1, "stand", "Looking for something to do")
         return f"You tried {WORK[job]}, but there was nothing you could do."

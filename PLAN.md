@@ -71,7 +71,9 @@ Every person always keeps their own mind and is never simulated in less detail. 
 - Food is counted in days, firewood in loads. A grown-up carries about 6, a child about 3, a basket adds 4 and a backpack 9.
 - People eat what they carry, wherever they are. With nothing on them they go to the closest shelves and pack enough for a few days.
 - They can load up, unload, hand things to each other, and make baskets and backpacks in the workshop. Hunters, traders and travellers start with a backpack, farmers and foragers with a basket.
-- Not yet: tools, weapons and other goods; gathered food goes straight to the granary instead of into the pack; taking things from somebody by force; a heavy load slowing people down; drawing the bags on people.
+- What people forage, fish or hunt goes into their pack. The others only get to eat it once it is in the granary or handed over. A deer is too big for a pack, so the rest is dragged to the granary.
+- The player has buttons for eating, giving, loading up and unloading, under "What you carry".
+- Not yet: tools, weapons and other goods; taking things from somebody by force; a heavy load slowing people down; drawing the bags on people.
 
 ## Recording and playback
 - Everything that happens is saved as it happens, with regular full saves for stopping and resuming.

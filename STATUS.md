@@ -25,11 +25,11 @@ Good places to help.
 - **Slots aren't full** (Qwen, #11): About 3.5 of 8 busy with two seasons recording. With one season it will be fewer.
 - **Some old-fashioned phrases still slip through** (Wording, #42): "Don't fret", and private thoughts can get poetic. Rule tightened for the next recording; not checked yet.
 - **Newcomers not yet seen talking with Qwen** (Races, #46): Tested only with canned replies so far. The dwarves arrive on day 6 of alderford3.
-- **You can't do anything by hand but walk, look, talk and hit yet** (Player, #54): Work, eating, giving and carrying only happen through "Do it" (see: Tell your character what to do).
+- **You can do little by hand yet** (Player, #54): You can walk, look, talk, shout, lead people, hit, eat, give, load up and unload. Work such as fishing or building only happens through "Do it".
 - **Crowds take 10 to 40 seconds to decide** (Qwen, #64): Still about 20 seconds in a busy village: people share 8 slots, and each person's card is read afresh every time. More prompt cache on the server might help.
 - **People talk more than they do** (Minds, #78): In a busy day with Qwen, 276 of 519 decisions were to say something. Groups can say "let's go" several times before anybody walks. People now keep walking when they overhear something, which should help. Not yet checked with Qwen.
 
-## Next (11)
+## Next (12)
 
 Agreed, not started.
 
@@ -38,12 +38,13 @@ Agreed, not started.
 - **Magic, ruins and key moments** (Magic, #14): The rest of the 80 to 100 discoveries.
 - **A long run, then branching history** (Recording, #15)
 - **A bigger map with two isolated settlements** (World, #50): After jump-in works. Needs a fresh world. Measure the speed before committing.
-- **Give your character things to do** (Player, #55): First version: write it and press Do it, which now includes loading up, giving and unloading. Still missing: doing these things by hand, and getting hungry.
+- **Give your character things to do** (Player, #55): Buttons under "What you carry" let you eat, give, load up and unload. "Do it" handles the rest. Still missing: working by hand, and getting hungry.
 - **Compare thinking levels for decisions** (Qwen, #61): Off, low and medium on the same moments: quality and waiting time. Runs when nobody is playing.
 - **Short recordings of the baseline tests** (Viewer, #63): Rally, fetch others, fight, onlookers. The first tries got in the way of your own game, so they run once Qwen is free.
 - **Should the world live on while you're away?** (Player, #65): Today it stands still. It could run at full speed until you come back.
-- **More to carry: tools, goods, and what people gather** (World, #82): Gathered food still goes straight to the granary. Tools, weapons, robbing somebody, slow walking under a heavy load, and drawing the bags on people are missing too.
+- **More to carry: tools, weapons and trade goods** (World, #82): Also missing: robbing somebody, walking slower under a heavy load, and drawing the bags on people.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
+- **Combat beyond fists** (World, #87): Today people can hit, hold each other back and run away. Missing: weapons, armour, blocking, wounds that heal slowly, and fighting side by side. Not yet tried with Qwen.
 
 ## Later (7)
 
@@ -67,7 +68,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Compare models side by side** (Qwen, #83): http://localhost:8420/viewer/models.html puts the same 40 moments from your village to whichever model is running. Give it a name and press Test it, for every model you try.
 
-## Built (43)
+## Built (44)
 
 - **Season with Qwen: alderford3** (Recording, #48)
 - **Season with Qwen: alderford2 (stopped at day 4 of 24)** (Recording, #1)
@@ -112,3 +113,4 @@ These work, and wait for the owner to try them or decide something.
 - **No day and night, and nobody sleeps** (World, #80)
 - **Everyone carries things: food, firewood, baskets and backpacks** (World, #81)
 - **TV viewer told about the new wording** (TV viewer, #85)
+- **Gathered food goes into the pack** (World, #86)

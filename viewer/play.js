@@ -76,6 +76,13 @@ let shown = []; // the list keeps its rows while the mouse is over it, so nobody
 const still = () => { const all = folk(); if (shown.length && A.$("panel").matches(":hover")) return shown.map(id => all.find(q => q.p.id === id) || { p: M.byId[id], a: { act: "gone" }, d: 99 }); const l = all.slice(0, 12).sort((a, b) => a.p.name < b.p.name ? -1 : 1); shown = l.map(q => q.p.id); return l; };
 const nearest = () => folk().find(q => q.d < 3.4 && q.a.act !== "sleep" && A.ageOf(q.p, A.now()) >= 4);
 
+// ---- what you carry, and what you can do with it here ---------------------------------------------------------
+let grip = []; // like the list of people, the buttons stay put while the mouse is over them
+function pockets() {
+  if (!S.carry) return ""; if (!A.$("panel").matches(":hover") || !grip.length) grip = S.hands || [];
+  return `<h3>What you carry</h3><p>${A.esc(S.carry.replace(/^You carry (.)/, (_, c) => c.toUpperCase()))}</p><div class="hands">${grip.map(([d, what, to, label]) => `<button data-hand="${d}" data-what="${A.esc(what)}" data-to="${to || ""}">${A.esc(label)}</button>`).join("")}</div>`;
+}
+
 // ---- the box with what is said --------------------------------------------------------------------------------
 // It follows the newest line. Scroll up to read and it holds still, and a bubble counts what is new further down.
 const lines = { reading: false, first: 0, last: 0, read: 0, from: [] };
@@ -201,12 +208,12 @@ const live = {
   },
   ask: mark => post("ask", { mark }),
   key() { return [me, S.state, S.mindver, allMem, Math.floor(performance.now() / 900), overheard.length].join(); },
-  click(b) { if ("think" in b.dataset) { act("think"); return true; } if ("mem" in b.dataset) { allMem = !allMem; A.panel(true); return true; } if (b.dataset.walk) { live.tap(b.dataset.walk); return true; } if (b.dataset.p || b.dataset.k || b.dataset.t || "follow" in b.dataset || "eyes" in b.dataset) { if (b.dataset.p) A.select(b.dataset.p); return true; } return false; },
+  click(b) { if (b.dataset.hand) { deed("hand", { do: b.dataset.hand, what: b.dataset.what, to: b.dataset.to || null }).then?.(() => { grip = []; A.panel(true); }); return true; } if ("think" in b.dataset) { act("think"); return true; } if ("mem" in b.dataset) { allMem = !allMem; A.panel(true); return true; } if (b.dataset.walk) { live.tap(b.dataset.walk); return true; } if (b.dataset.p || b.dataset.k || b.dataset.t || "follow" in b.dataset || "eyes" in b.dataset) { if (b.dataset.p) A.select(b.dataset.p); return true; } return false; },
   html() {
     if (!me || !M.byId[me]) return `<h2>${S.state === "open" ? "Not in the village yet" : "Closing"}</h2><p class="soft">${S.state === "open" ? "Choose a name and walk in." : "The world carries on without you."}</p>`;
     const p = M.byId[me], m = A.mind.mindAt(me, 1e9), f = still(), house = M.people.filter(q => q.home === p.home && q.id !== me && A.isAlive(q, A.now())).map(q => q.name), told = m.mem.filter(r => r.src || / showed | overheard |talked with/.test(r.text)).slice(-14).reverse(), places = Object.entries(m.places), who = id => name(id);
     if (own()) return inside(p, f, house, who);
-    return `<h2>${A.esc(p.name)}</h2><p class="soft">${A.ageOf(p, A.now())}, ${p.role === "god" ? "a god in human form" : `${p.race}, a traveller`}. ${house.length ? `You have a bed with ${A.esc(house.slice(0, 3).join(", "))}.` : ""}</p>${S.carry ? `<p>${A.esc(S.carry)}</p>` : ""}` +
+    return `<h2>${A.esc(p.name)}</h2><p class="soft">${A.ageOf(p, A.now())}, ${p.role === "god" ? "a god in human form" : `${p.race}, a traveller`}. ${house.length ? `You have a bed with ${A.esc(house.slice(0, 3).join(", "))}.` : ""}</p>${pockets()}` +
       `<h3>Close by</h3>${f.map(q => `<button class="who" data-walk="${q.p.id}"><span>${A.esc(q.p.name)}</span><span>${q.a.act === "gone" ? "out of sight" : q.a.act === "sleep" ? "asleep" : q.d < 3.4 ? "talk" : `${Math.round(q.d)} m, walk over`}</span></button>`).join("") || `<p class="soft">Nobody in sight.</p>`}` +
       (overheard.length && !S.drive ? `<h3>You heard</h3>` + overheard.slice(-10).reverse().map(l => `<div class="mem"><small>${A.clock(l.t)}</small><b>${who(l.who)}:</b> ${A.esc(l.say)}</div>`).join("") : "") +
       (told.length ? `<h3>What you know</h3>` + told.map(r => `<div class="mem"><small>${r.src ? `From ${who(r.src)}` : A.dateOf(r.t)}</small>${A.esc(r.text)}</div>`).join("") : "") +
