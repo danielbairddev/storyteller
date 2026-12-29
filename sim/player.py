@@ -509,6 +509,7 @@ class LiveVillage(Village):
         do = {"talk": "talk to", "court": "ask to share a life with", "give": "bring food to", "teach": "teach", "gather": "call everyone to the fire", "hoard": "take extra food in secret", "count": "count the granary", "try": "follow up something odd", "wood": "cut timber", "farm": "work the fields", "craft": "mend tools", "watch": "keep watch", "forage": "gather wild food", "fish": "go fishing", "hunt": "go hunting", "build": "help with the building", "explore": "go exploring"}
         return {"id": p.id, "nature": p.nature, "want": p.want, "fear": p.fear, "secret": OWN_SECRET.get(p.name, p.secret) if p.secret else None, "story": p.story,
                 "plan": f"{do.get(p.plan['do'], p.plan['do'])} {names.get(p.plan.get('who'), '')}".strip() + (f", about {p.plan['about'].rstrip('.')}" if p.plan.get("about") else "") if p.plan else p.aim or None,
+                "goals": [g["what"] + (f" (for {g['for']})" if g["for"] else "") for g in p.goals],
                 "body": "ill" if p.ill else "very hungry" if p.hunger > 45 else "hungry" if p.hunger > 15 else "weak" if p.health < 50 else "well", "think": self.thinking,
                 "bonds": [[q.id, q.name, FEEL[f], why] for q, f, why in sorted(((q, *p.bonds[q.id]) for q in self.alive() if q.id in p.bonds), key=lambda b: -abs(b[1]))[:12] if f],
                 "mem": [[self.ago(m), m["text"], names.get(m["src"]) if m["src"] else None, m["w"]] for m in sorted(p.mem, key=lambda m: (m["old"], -m["t"]))]}

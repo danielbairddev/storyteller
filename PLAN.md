@@ -101,6 +101,26 @@ Every person always keeps their own mind and is never simulated in less detail. 
 - Whoever builds always brings at least one load of timber and gets to use it, however far the walk.
 - Not yet: walls that join up into an enclosure, roads, taking something down.
 
+## Goals
+- Everybody keeps up to four goals of their own (`sim/goals.py`). With any decision they can add one, change it, mark it done or drop it with a reason. The list is in every request, so a chat or an interruption doesn't wipe out what they meant to do.
+- Somebody who was just asked for something is reminded to write it down if they mean to do it. Goals older than eight hours come with the question whether they still want them.
+- In the answer the goal comes before the action. When it came at the end, the small model almost never set one.
+- People are only told about unfinished buildings and fields that are close by, or their own. Before, every request named the cottage and the bare plots, and everybody dropped what they were doing for them.
+
+## Overpowering somebody (a proposal, nothing built yet)
+Today a villager can hold somebody back for a few seconds (`stop`), and can already beat somebody to death with `hit`. Nothing lies in between.
+- **Pinned:** everybody holding on adds their strength. It only lasts while they keep hold, and the one held can struggle. Against somebody healthy it takes two or three people; one is enough once they are badly hurt.
+- **Tied up:** only somebody who is pinned and worn down (health under about a third), or held by three or more. It takes rope and a moment in which others can step in.
+- **Locked up:** a jail is one more entry in `structures.py`. Whoever is tied up can be walked there. Anybody can open the door from outside, so letting somebody out is a decision too.
+- **Killing:** a decision of its own against somebody who is down, never an accident of one punch too many. Everybody who sees it remembers.
+- The same rules hold for the player and for villagers. What people think of each other decides who helps to hold, and who objects.
+- Being held must never leave a player stuck without anything to do: they can struggle, talk, plead, or leave the character.
+
+## Looking inside a villager
+- In the test cases, **Debug** (on by default) puts this beside the scene: click anybody.
+- Click somebody, then **What Qwen sees**: their latest decision, the goals, memories and feelings they had stored, which of those Qwen was told, and the whole request and reply. **Earlier** and **Later** step through their decisions. Test cases link to it.
+- **Debug** lists everybody's decisions and draws where they are heading.
+
 ## Test cases
 - `sim/scenes.py` holds short scenes: a few villagers in a place, what happens, and what should follow. `python3 sim/scenes.py` runs them all in a few seconds and fails if one does. `--only rally,fight` picks some.
 - With `--real`, Qwen decides for everybody except whoever sets the scene going. Those results vary from run to run, so they show how villagers tend to behave and are not a pass mark for the code.

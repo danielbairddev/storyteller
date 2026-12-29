@@ -28,9 +28,8 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 </head>
 <body>
 <nav id="list" aria-label="Test cases">
-  <h1>Test cases</h1><p id="sum" role="status">Loading</p>
+  <h1>Test cases</h1><p><a href="/viewer/tracker.html">Tracker</a> &nbsp; <a href="/">The village</a></p><p id="sum" role="status">Loading</p>
   <div id="cases"></div>
-  <p style="margin-top:14px"><a href="/viewer/tracker.html">Tracker</a> &nbsp; <a href="/">The village</a></p>
 </nav>
 <main>
   <section id="tell"><div><h2 id="title"></h2><p id="nowtext"></p><p id="should"></p></div><ul id="checks" aria-label="What is checked"></ul></section>
@@ -41,7 +40,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
     <label style="white-space:nowrap"><input type="checkbox" id="flow" style="display:inline;width:auto;margin:0 4px 0 0"> Play them all</label>
     <span class="grow" aria-hidden="true"><i id="how"></i></span>
     <label>Decisions <select id="who" autocomplete="off"><option value="real" selected>by Qwen</option><option value="script">scripted</option></select></label>
-    <button id="run">Run this one again</button><button id="all">Run all</button>
+    <button id="run">Run this one again</button><button id="all">Run all</button><button id="debug" aria-pressed="true" title="Click anybody in the scene to see their thoughts, goals and memories, and exactly what Qwen was told">Debug: on</button>
   </footer>
 </main>
 <script type="module">
@@ -69,22 +68,25 @@ function show() {
   else if (!on && !shown && (!r || r.stale && !real()) && Date.now() - asked > 4000 && !(data.running && !data.running.only)) run(id);
   const say = shown ? "" : refused || (r?.error ? `This one broke: ${r.error}` : real() ? "Starting. Qwen is thinking about the first moves." : "Starting."); $("none").textContent = say; $("none").hidden = !!shown; $("stage").hidden = !shown;
 }
-const key = r => `${r.run} ${r.ts}`, stage = run => $("stage").src = `/viewer/index.html?scene&run=${encodeURIComponent(run)}&t=0&v=${Date.now()}`;
+const key = r => `${r.run} ${r.ts}`, stage = run => { $("stage").src = `/viewer/index.html?scene&run=${encodeURIComponent(run)}&t=0&v=${Date.now()}`; };
 function ticks() {
   const c = now(), r = got(c), e = shown && eye(), live = swap || mine(), rows = live ? e?.M?.checks || [] : r?.checks || [], t = e ? e.t : 0, end = !live && (over || c && t >= c.hours), wait = live && e?.M?.upto != null && t >= e.M.upto - .002;
   const html = rows.map(q => { const yes = q.t !== null && (live ? t >= q.t && q.t > 0 : t >= q.t || end), no = q.t === null && end; return `<li class="${yes ? "yes" : no ? "no" : ""}">${esc(q.text)}${no ? " (did not happen)" : ""}</li>`; }).join("") + (wait ? `<li class="wait">Qwen is deciding what they do next</li>` : ""); if ($("checks").dataset.h !== html) { $("checks").innerHTML = html; $("checks").dataset.h = html; }
   $("how").style.width = (c ? Math.min(100, 100 * t / c.hours) : 0) + "%"; $("pause").textContent = playing && !over ? "Pause" : "Play"; $("pause").disabled = over;
 }
 function tick() {
-  const c = now(), e = shown && eye(); if (c && e?.M) { if (!over) { e.setSpeed(+$("speed").value); e.setPlay(playing); } if (!over && e.t >= c.hours) { over = true; e.setPlay(false); if ($("flow").checked) setTimeout(() => over && $("flow").checked && step(1), 2500); } } ticks();
+  const c = now(), e = shown && eye(); if (c && e?.M) { if (!over) { e.setSpeed(+$("speed").value); e.setPlay(playing); e.inner(debug); } if (!over && e.t >= c.hours) { over = true; e.setPlay(false); if ($("flow").checked) setTimeout(() => over && $("flow").checked && step(1), 2500); } } ticks();
 }
 const step = n => { const l = scenes(), i = l.findIndex(c => c.id === id); open(l[(i + n + l.length) % l.length].id); };
 async function load() { data = await (await fetch("/api/tests")).json(); if (!data.running && data.error && !shown) refused = data.error + (/village/.test(data.error) ? " It starts by itself once you leave." : ""); if (!scenes().some(c => c.id === id)) return open(scenes()[0].id); if (!$("title").textContent) return open(id); list(); show(); }
 async function run(only) { asked = Date.now(); const r = await (await fetch("/api/tests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ only, real: only ? byQwen(data.cases.find(c => c.id === only)) : $("who").value === "real" }) })).json(); if (r.cases) { data = r; list(); } else refused = r.error; setTimeout(() => load().catch(() => { }), 500); }
 $("cases").onclick = e => { const b = e.target.closest("button"); if (b && !b.classList.contains("plain")) open(b.dataset.id); };
 $("prev").onclick = () => step(-1); $("next").onclick = () => step(1); $("again").onclick = () => { eye()?.set(0); over = false; playing = true; ticks(); }; $("pause").onclick = () => { playing = !playing; tick(); };
+$("debug").onclick = () => { debug = !debug; try { localStorage.testDebug = debug ? "on" : "off"; } catch { } paint(); };
 $("run").onclick = () => run(id); $("all").onclick = () => run(""); $("who").onchange = () => open(id);
-load(); setInterval(() => load().catch(() => { }), 1200); setInterval(tick, 200);
+let debug = true; try { debug = localStorage.testDebug !== "off"; } catch { }
+function paint() { $("debug").textContent = `Debug: ${debug ? "on" : "off"}`; $("debug").setAttribute("aria-pressed", debug); try { eye()?.inner(debug); } catch { } }
+paint(); load(); setInterval(() => load().catch(() => { }), 1200); setInterval(tick, 200);
 </script>
 </body>
 </html>

@@ -14,6 +14,8 @@ import heapq
 import math
 import re
 import time
+import goals
+from goals import Goals
 from knowhow import SKILLS, TREE
 from mind import FEEL, OWN_SECRET, SEASONS, spoken, text
 from pack import ABOUT_FOOD
@@ -41,14 +43,15 @@ Rules:
 - React to what has just happened before anything else. If somebody spoke to you, you may answer, ignore them, do what they ask or refuse. Don't agree to things this person wouldn't want.
 - Saying you will do something does nothing. To go with someone, choose join. To do a job, choose the job.
 - If somebody asks you a question, answer that question. If you didn't understand them, say so.
+@GOALS@
 - Never repeat what has already been said, by you or anyone else. When a talk has run its course, do something else.
 - There is no night here, and nobody needs sleep.
 - Life is more than work and meals: there is also love, grudges, grief, pride, fun, curiosity, and things you want to build, learn or find out.
 - Food is an everyday chore here, like fetching water. People eat from what they carry or from the stores without giving it a thought. It is not worth worrying or talking about, unless you are told below that it is running short. The granary belongs to everyone, so taking food from it is never stealing.
 What the choices for "do" mean:
 - say: speak aloud. "who" is one name, or "everyone" for all in earshot. "what" is only the exact words, 1-2 short sentences. "loud" is quiet (only right beside you), normal, or shout (heard across the village)
-- join: go along with "who" and help with whatever they do
-- go: walk somewhere. "what" is the place, or a person's name
+- join: stay with "who" and help with whatever they do
+- go: walk somewhere, or look for somebody. "what" is the place or direction, "who" the person you are looking for
 - farm, forage, fish, hunt, wood, craft, watch, explore: do that work. The food you forage, fish or hunt goes into what you carry, and the others only get to eat it if you put it in the granary or give it to them. With craft, "what" can be a basket or a backpack, which lets you carry more. try: follow up something odd you noticed
 - build: work on something that is being built, or start something new. "what" names it and where it goes, such as "a hall beside the granary" or "a bench by the well". You can build: @BUILD@. Anyone may start one, for any reason. Big ones need many hands, so get others to join
 - use: do something with a thing close to you, or one you name in "what". To write something down for others to read, put it after a colon: "notice board: meeting at the fire"
@@ -58,7 +61,7 @@ What the choices for "do" mean:
 - hit: attack "who" with your fists. It hurts them, and can kill. stop: step in and hold "who" back from fighting. run: get away from "who"
 - on: carry on with what you were in the middle of
 Reply with one JSON object and nothing else:
-{"thought": what goes through your mind, 1 short sentence, "do": one of your choices, "who": a name, "everyone" or null, "what": see above, or null, "loud": "quiet", "normal" or "shout", "hours": how long, 0.25 to 4, "aim": what you mean to do after this, with all the steps still to come if there are several, or null if unchanged, "remember": null, or one plain sentence in the third person with names if something happened that you will still think about in days, "feel": null, or {"who": name, "by": -2 to 2, "why": a few words} if your feeling about somebody just changed}""".replace("@BUILD@", NAMES)
+{"thought": what goes through your mind, 1 short sentence, @GOAL@, "do": one of your choices, "who": a name, "everyone" or null, "what": see above, or null, "loud": "quiet", "normal" or "shout", "hours": how long, 0.25 to 4, "aim": your next step after this, or null if unchanged, "remember": null, or one plain sentence in the third person with names if something happened that you will still think about in days, "feel": null, or {"who": name, "by": -2 to 2, "why": a few words} if your feeling about somebody just changed}""".replace("@BUILD@", NAMES).replace("@GOALS@", goals.RULE).replace("@GOAL@", goals.FORM)
 
 
 class Life:
@@ -84,7 +87,7 @@ class Life:
         self.choice, self.until = None, 0.0  # what they chose to do, and until when
 
 
-class Drive:
+class Drive(Goals):
     drive, lives, line, convs = False, None, None, None
     window = .5  # village hours the others may run ahead of someone who is still making up their mind
 
@@ -358,11 +361,12 @@ class Drive:
     def settle(self, p, L, c, t):
         """Whatever they decide, what went through their mind stays with them."""
         who = self.named(c["who"])
-        self.log.append({"k": "act", "t": round(t, 3), "who": p.id, "ask": L.mark, "do": c["do"], "thought": c["thought"], "args": {k: c[k] for k in ("who", "what", "loud", "hours", "aim", "remember", "feel") if c[k]}})
+        self.log.append({"k": "act", "t": round(t, 3), "who": p.id, "ask": L.mark, "do": c["do"], "thought": c["thought"], "args": {k: c[k] for k in ("who", "what", "loud", "hours", "aim", "goal", "remember", "feel") if c.get(k)}})
         if c["thought"]:
             self.log.append({"k": "thought", "t": round(t, 3), "who": p.id, "kind": "act", "cause": "", "thought": c["thought"], "do": c["do"], "with": who.id if who else None, "about": c["what"]})
         if c["aim"]:
             p.aim = c["aim"].rstrip(".")
+        self.set_goal(p, c.get("goal"), t)
         if c["remember"] and not any(alike(c["remember"], m["text"]) for m in p.mem[-12:]):
             self.remember(p, t, c["remember"], 3)
         f = c["feel"]
@@ -628,12 +632,16 @@ class Drive:
         doing = lambda q: self.short(next((l[4] for l in reversed(self.legs[q.id]) if l[0] <= t), "standing about")) if self.legs.get(q.id) else "standing about"
         out = [self.brief(p, t, [q for q, *_ in sees[:9]]), ""]
         land = [w for ok, w in ((3 in stages, f"{stages.count(3)} ripe plots to harvest"), (se == 0 and 0 in stages, f"{stages.count(0)} bare plots to sow"), (1 in stages or 2 in stages, "crops growing"), (5 in stages, f"{stages.count(5)} plots of stubble to clear")) if ok]
-        sites = [b for b in self.buildings if b["p"] < 1]
-        building = "Being built: " + "; ".join(f"a {b['kind']}, {round(b['p'] * 100)}% done, {round(math.hypot(b['x'] + b['w'] / 2 - p.x, b['y'] + b['d'] - p.y))} steps from you" for b in sites) + "." if sites else "Nothing is being built."
-        out.append(f"NOW: day {d} of 24 of {SEASONS[se]}. {self.weather['sky'].capitalize()}, {self.weather['temp']} degrees. The fields: {', '.join(land) or 'bare'}. Firewood and timber: {'almost none' if self.wood < 12 else 'some' if self.wood < 50 else 'plenty'}. {building}"
+        # Only the work right in front of them, or their own, or it reads like an order and everybody drops what they are doing for it
+        off = lambda b: math.hypot(b["x"] + b["w"] / 2 - p.x, b["y"] + b["d"] - p.y)
+        sites = [b for b in self.buildings if b["p"] < 1 and (b["id"] == p.site or off(b) < 14)]
+        if p.role != "farmer" and all(math.hypot(f["x"] - p.x, f["y"] - p.y) > 14 for f in self.fields):
+            land = []
+        building = "Being built: " + "; ".join(f"a {b['kind']}, {round(b['p'] * 100)}% done, {round(off(b))} steps from you" for b in sites) + "." if sites else ""
+        out.append(f"NOW: day {d} of 24 of {SEASONS[se]}. {self.weather['sky'].capitalize()}, {self.weather['temp']} degrees. {'The fields: ' + ', '.join(land) + '. ' if land else ''}Firewood and timber: {'almost none' if self.wood < 12 else 'some' if self.wood < 50 else 'plenty'}. {building}"
                    + (f" Food is running short: the granary was down to {p.stores[0]} days of it when you last heard." if p.stores and p.stores[0] < LOW else ""))
         fed = self.last_meal(p, t)
-        out.append(f"You are {self.place_name(p.x, p.y)}. You feel {'ill' if p.ill else self.look_of(p)}{', and very hungry' if p.hunger > 45 else ', and hungry' if p.hunger > 15 else ''}.{fed} {self.carrying(p, True)}" + (f" You mean to: {p.aim}." if p.aim else ""))
+        out.append(f"You are {self.place_name(p.x, p.y)}. You feel {'ill' if p.ill else self.look_of(p)}{', and very hungry' if p.hunger > 45 else ', and hungry' if p.hunger > 15 else ''}.{fed} {self.carrying(p, True)}" + (f" Your next step was going to be: {p.aim}." if p.aim else ""))
         out.append("You see: " + ("; ".join(f"{q.name} ({self.sort_of(q)}, {q.age}{', ' + self.look_of(q) if q.health < 55 else ''}), {max(1, round(math.hypot(x - p.x, y - p.y)))} steps away, {doing(q)}" for q, x, y, _ in sees[:9]) + (f"; and {len(sees) - 9} more people" if len(sees) > 9 else "") if sees else "nobody") + ".")
         near = self.close_by(p)
         if near:
@@ -647,6 +655,7 @@ class Drive:
             out.append(f"You were in the middle of {self.short(L.held['why'])}.")
         if L.offer:
             out.append(f"{self.by_id(L.offer).name} has asked you to share a home and a life, and is waiting for an answer.")
+        out.append(self.aims_of(p, t, list(dict.fromkeys(m[1] for w in just if (m := re.match(r"(\w+) (?:quietly )?(?:says|shouts) to (?:you|everyone):", w))))))
         out.append("Your choices now: " + ", ".join(do) + "." + self.ref() + "\nKIND:act")
         return DRIVE, "\n".join(out), "none", lambda d: self.check_act(d, do)
 
@@ -670,7 +679,7 @@ class Drive:
         except (TypeError, ValueError, KeyError):
             feel = None
         return {"do": d["do"], "who": who, "what": what, "loud": d.get("loud") if d.get("loud") in REACH else "normal", "hours": hours, "thought": text(d.get("thought"), 300),
-                "aim": text(d.get("aim"), 120), "remember": text(d.get("remember"), 240), "feel": feel}
+                "aim": text(d.get("aim"), 120), "goal": goals.read(d.get("goal")), "remember": text(d.get("remember"), 240), "feel": feel}
 
     # ---- carrying it out ------------------------------------------------------------------------------------------
     def pause(self, p, hours, act, why):
@@ -962,18 +971,29 @@ class Drive:
             return self.spot(FOREST, self.fire, 45)
         if any(k in n for k in ("fire", "village", "middle", "center", "centre", "square", "gathering")):
             return self.fire[0] + self.r.uniform(-2.4, 2.4), self.fire[1] + self.r.choice((-1.9, 1.9))
+        dx, dy = ("east" in n) - ("west" in n), ("south" in n) - ("north" in n)
+        if dx or dy:  # a direction: a good stretch that way, as far as the ground allows
+            can, size = self.reachable(), math.hypot(dx, dy)
+            for far in range(24, 5, -2):
+                x, y = p.x + dx / size * far, p.y + dy / size * far
+                if (int(x), int(y)) in can:
+                    return int(x) + .5, int(y) + .6
         return None
 
     def act_go(self, p, L, c, who, end):
-        name = re.sub(r"^to (?=\w)", "", c["what"] or c["who"] or "home")
+        name = re.sub(r"^(to|at|by|in) (?=\w)", "", c["what"] or c["who"] or "home")
         errand = who and who is not p and who.alive  # "go to Torvald, bring him back to the fire": the person is what matters
-        to = who if errand and re.search(r"\b(bring|fetch|find|get|look for|call|ask|tell|him|her|them)\b", name.lower()) else self.find_place(p, name) or (who if errand else None)
+        if errand:  # whoever names somebody wants that person, unless they are standing together already and are off to a place
+            x, y, _ = self.at(who, p.t)
+            errand = math.hypot(x - p.x, y - p.y) > 7 or not c["what"] or re.search(r"\b(bring|fetch|find|get|look for|call|ask|tell|him|her|them)\b", name.lower())
+        to = who if errand else self.find_place(p, name) or who
+        to = None if to is p or to is not None and hasattr(to, "alive") and not to.alive else to
         if to is None:
             yield from self.pause(p, .05, "stand", "Looking around")
             return f"You don't know how to get to {name}."
         if hasattr(to, "name"):
             how = yield from self.walk_up(p, to, 3, f"Going to {to.name}")
-            return f"You went to {to.name}." if how else f"You couldn't find {to.name}."
+            return f"You went to {to.name}. You are standing next to each other now." if how else f"You couldn't find {to.name}."
         label = name[4:] if name.lower().startswith("the ") else name
         if not (yield from self.go(p, *to, f"Walking to {('the ' + label) if label.islower() and label not in ('home',) and chr(39) not in label else label}")):
             yield from self.pause(p, .05, "stand", "Looking around")

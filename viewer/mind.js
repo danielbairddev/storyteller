@@ -25,11 +25,11 @@ export const lineEnd = (k, n) => n + 1 < k.lines.length ? k.lines[n + 1].t : k.t
 
 // Everything in one person's head at a moment.
 export function mindAt(id, t) {
-  const m = { mem: [], bonds: {}, thought: null, plan: null, story: null, want: null, places: {}, talks: [] }, gone = new Set();
+  const m = { mem: [], bonds: {}, thought: null, plan: null, story: null, want: null, places: {}, talks: [], goals: [], past: [] }, gone = new Set();
   for (const r of rows) {
     if (r.t > t) break;
     if (r.k === "talk" ? !(r.who.includes(id) || r.heard.includes(id)) : r.who !== id) continue;
-    if (r.k === "mem") m.mem.push(r); else if (r.k === "fade") gone.add(r.id); else if (r.k === "bond") m.bonds[r.to] = r; else if (r.k === "thought") m.thought = r; else if (r.k === "plan") m.plan = r;
+    if (r.k === "mem") m.mem.push(r); else if (r.k === "fade") gone.add(r.id); else if (r.k === "bond") m.bonds[r.to] = r; else if (r.k === "thought") m.thought = r; else if (r.k === "plan") m.plan = r; else if (r.k === "goal") { const was = m.goals.find(g => g.id === r.id); m.goals = m.goals.filter(g => g !== was); if (r.change === "new" || r.change === "update") m.goals.push({ ...r, since: was?.since ?? r.t }); else m.past.push({ ...r, since: was?.since ?? r.t }); }
     else if (r.k === "story") { m.story = r.story; m.want = r.want; } else if (r.k === "place") { if (r.by === null || !m.places[r.name]) m.places[r.name] = r; } else if (r.k === "talk") m.talks.push(r);
   }
   m.lost = m.mem.filter(r => gone.has(r.id)).length; m.mem = m.mem.filter(r => !gone.has(r.id)); return m;

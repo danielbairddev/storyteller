@@ -2,7 +2,7 @@
 
 Made from `viewer/tracker.json` by `python3 status.py`, so change the tracker and not this file. "You" means whoever is playing.
 
-## Being worked on (4)
+## Being worked on (6)
 
 Built or half built, and not proven yet.
 
@@ -10,6 +10,8 @@ Built or half built, and not proven yet.
 - **Pick a fight with someone who fights back** (Minds, #58): Works in the scripted test case. In the first tries with Qwen, one villager begged and held the attacker back but never hit back.
 - **Fork the timeline: jump into a recording at any moment, hop out, and carry on from there** (Player, #49): Works: jump in from a recording's latest save, leave, and let the season carry on from there. Missing: picking any moment in seasons started before today, and switching timelines in the viewer.
 - **Tell your character what to do, and Qwen plans it** (Player, #74): Write "get food from the granary" and press Do it. Steps show as they happen, using only what your character knows. Walking takes back control. Works with canned replies; not yet tried with Qwen, which was offline.
+- **Villagers forget what they were just asked** (Minds, #95): With Qwen, people asked for a hall or a bench often answer that the cottage comes first. Somebody sent to fetch another person finds them, then gets lost in talk about old worries. In the latest runs the test cases for fetching and for fighting back failed every time, and the ones for the bench and the hall only some of the time.
+- **Goals that villagers set, change and give up** (Minds, #96): Everybody keeps up to four goals and sees them with every decision, so a chat no longer makes them forget an errand. They can finish or drop a goal whenever they like. Starts in your world after a restart.
 
 ## Known problems (13)
 
@@ -27,7 +29,7 @@ Good places to help.
 - **You can do little by hand yet** (Player, #54): You can walk, look, talk, shout, lead people, hit, eat, give, load up and unload. Work such as fishing or building only happens through "Do it".
 - **Crowds take 10 to 40 seconds to decide** (Qwen, #64): Still about 20 seconds in a busy village: people share 8 slots, and each person's card is read afresh every time. More prompt cache on the server might help.
 - **People talk more than they do** (Minds, #78): Still true with Qwen: 54 of 90 decisions in a one-minute test were to say something. When somebody shouts, others pile on and repeat each other.
-- **Villagers forget what they were just asked** (Minds, #95): With Qwen, people asked for a hall or a bench often answer that the cottage comes first. Somebody sent to fetch another person finds them, then gets lost in talk about old worries. In the latest runs the test cases for fetching and for fighting back failed every time, and the ones for the bench and the hall only some of the time.
+- **Qwen is told only 8 of up to 60 memories** (Minds, #98): The rest stay out of sight, picked by weight and by who is close, not by what is going on. This may be a large part of why villagers seem thoughtless.
 
 ## Next (11)
 
@@ -54,7 +56,7 @@ Agreed, not started.
 - **Missing pictures** (Art, #22): Later buildings (sheet 10), workshop furniture (sheet 17) and four ruins.
 - **Send positions, weather and animals to the TV** (TV viewer, #23): Offered to the TV viewer's Claude. You decide.
 
-## Waiting for the owner (7)
+## Waiting for the owner (8)
 
 These work, and wait for the owner to try them or decide something.
 
@@ -65,8 +67,9 @@ These work, and wait for the owner to try them or decide something.
 - **Possession: take over a villager** (Player, #20): Works: control them, read their thoughts and memories, ask what they would say, hand them back. Waiting for your feedback.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
+- **Overpowering, tying up, locking up or killing somebody** (Player, #101): Now people can only hold somebody back for a few seconds. Proposed rules are in PLAN.md: several people pin you, only somebody badly hurt or outnumbered can be tied up, a jail can be built, and killing is a decision of its own.
 
-## Built (54)
+## Built (57)
 
 - **People who see something react on the spot** (Minds, #59)
 - **Season with Qwen: alderford3** (Recording, #48)
@@ -122,3 +125,6 @@ These work, and wait for the owner to try them or decide something.
 - **Stop going over the same memory** (Minds, #91)
 - **Everybody showed as asleep in Qwen test cases** (Tests, #92)
 - **People gave up on somebody who was walking towards them** (Engine, #93)
+- **See what Qwen was told, and what it wasn't** (Viewer, #97)
+- **Everybody ran off to build** (Minds, #99)
+- **Going to look for somebody led back to the square** (Minds, #100)

@@ -7,7 +7,7 @@ python3 sim/scenes.py --real          whoever isn't part of the setup decides wi
 Watch them at http://localhost:8420/viewer/tests.html. A new case is one more Scene at the bottom of the list."""
 import argparse, contextlib, concurrent.futures as cf, json, math, os, re, sys, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import model, record
+import goals, model, record
 from structures import STRUCTURES, USES
 from player import LiveVillage
 from village import DAY, YEAR, Village
@@ -16,8 +16,8 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "recording
 RESULTS = os.path.join(ROOT, ".tests", "results.json")
 
 
-def do(what, who=None, words=None, loud="normal", hours=1.0, thought=""):
-    return {"thought": thought, "do": what, "who": who, "what": words, "loud": loud, "hours": hours, "aim": None, "remember": None, "feel": None}
+def do(what, who=None, words=None, loud="normal", hours=1.0, thought="", goal=None):
+    return {"thought": thought, "do": what, "who": who, "what": words, "loud": loud, "hours": hours, "aim": None, "goal": goal and dict(zip(("change", "number", "what", "for"), goal)), "remember": None, "feel": None}
 
 
 class Scene:
@@ -78,6 +78,11 @@ class Seen:
 
     def noticed_by(self, name, pattern):
         return min((t for t, n, what in self.noticed if n == name and re.search(pattern, what)), default=None)
+
+    def goal(self, name, *how, after=0, about=""):
+        """When they set, changed, finished or dropped a goal."""
+        i = self.who(name).id
+        return min((r["t"] for r in self.log if r["k"] == "goal" and r["who"] == i and r["change"] in how and r["t"] >= after - .01 and re.search(about, f"{r['what']} {r['for']}".lower())), default=None)
 
     def event(self, pattern):
         return min((e["t"] for e in self.events if re.search(pattern, e["text"])), default=None)
@@ -217,6 +222,18 @@ def check_meet(s):
     return [("Alder reaches Rowan and says it", a), ("Rowan gets to answer", b)]
 
 
+def check_promise(s):
+    ask, stop, told_her = s.noticed_by("Cob", "Edda says to you"), s.noticed_by("Cob", "Hanne (quietly )?says to you"), s.noticed_by("Kestrel", "Cob (quietly )?(says|shouts)")
+    after = [t for t, n, p in s.asked if n == "Cob" and stop and t > stop + .01 and re.search(r"YOUR GOALS:\n(\d.*\n)*\d\. .*Kestrel", p)]
+    return [("Edda asks Cob to pass something on", ask), ("Cob makes it a goal of his own", ask and s.goal("Cob", "new", "update", after=ask, about="kestrel")), ("Hanne stops him for a chat", stop), ("He still has the goal afterwards", after[0] if after else None),
+            ("He finds Kestrel and talks to her", told_her), ("He crosses it off his list", told_her and s.goal("Cob", "done", "drop", after=told_her, about="kestrel"))]
+
+
+def check_letgo(s):
+    ask, off = s.noticed_by("Alder", "berries for the baby"), s.noticed_by("Alder", "Never mind")
+    return [("Rowan asks Alder for berries", ask), ("Alder makes it a goal of his own", ask and s.goal("Alder", "new", "update", after=ask, about="berr|rowan|baby")), ("Rowan no longer needs them", off), ("Alder lets go of the goal", off and s.goal("Alder", "drop", "done", "update", after=off, about="berr|rowan|baby"))]
+
+
 def check_fight(s):
     hit = s.noticed_by("Garrick", "Cob (hits|swings)")
     return [("Cob attacks Garrick", hit), ("Garrick notices and answers", hit and s.chose("Garrick", "hit", "run", "say", "stop", after=hit)), ("Garrick hits back", hit and s.noticed_by("Cob", "Garrick (hits|swings)"))]
@@ -284,10 +301,17 @@ SCENES = [
           {"Edda": (0, 3), **FAR}, 3, check_rally, {"Edda": [(None, do("say", "everyone", "Everyone, come to the fire now! I have important news for all of us.", "shout"))]},
           {n: [("Edda shouts", do("go", None, FIRE))] for n in FAR}),
     Scene("fetch", "Fetch somebody and bring them back", "Edda asks Cob to find Torvald, who is far off and can't hear them.", "Cob walks over to Torvald, passes it on, and both come back to the fire.",
-          {"Edda": (0, 3), "Cob": (3, 4), "Torvald": (-34, 24)}, 5, check_fetch, {"Edda": [(None, do("say", "Cob", "Cob, please find Torvald and bring him back here to the fire. I need you both."))]},
-          {"Cob": [("Edda says to you", do("say", "Torvald", "Torvald, Edda wants us both at the fire. Come with me.")), (None, do("go", None, FIRE))], "Torvald": [("Cob says to you", do("go", None, FIRE))]}),
+          {"Edda": (0, 3), "Cob": (3, 4), "Torvald": (-34, 24)}, 8, check_fetch, {"Edda": [(None, do("say", "Cob", "Cob, please find Torvald and bring him back here to the fire. I need you both."))]},
+          {"Cob": [("Edda says to you", do("go", "Torvald", "the edge of the village")), (None, do("say", "Torvald", "Torvald, Edda wants us both at the fire. Come with me.")), (None, do("go", None, FIRE))], "Torvald": [("Cob says to you", do("go", None, FIRE))]}),
     Scene("meet", "Walk towards each other", "Alder and Rowan set off to talk to each other at the same moment, from either side of the square.", "They meet and both get to speak. Neither gives up because the other one is moving.",
           {"Alder": (-14, 6), "Rowan": (14, 6)}, 2, check_meet, {"Alder": [(None, do("say", "Rowan", "There you are. I was looking for you.")), ("Rowan says", do("say", "Rowan", "There you are. I was looking for you."))], "Rowan": [(None, do("say", "Alder", "And I was looking for you."))]}),
+    Scene("promise", "Keep a goal in spite of a chat", "Edda asks Cob to find Kestrel, far off, and tell her something. On the way Hanne stops Cob for a chat.", "Cob makes it a goal, chats or not, and afterwards still finds Kestrel. Then he crosses it off his list.",
+          {"Edda": (0, 3), "Cob": (3, 4), "Hanne": (0, 6), "Kestrel": (-22, 16)}, 5, check_promise,
+          {"Edda": [(None, do("say", "Cob", "Cob, please find Kestrel and tell her that I need her at the fire. She is out to the south-west."))], "Hanne": [(.22, do("say", "Cob", "Cob, wait a moment! How are you these days? My back is killing me, and nobody ever comes to see me."))], "Kestrel": []},
+          {"Cob": [("Edda says to you", do("go", None, "Kestrel", goal=("new", None, "Tell Kestrel that Edda needs her at the fire", "Edda"))), ("Hanne says", do("say", "Hanne", "I'm sorry to hear that. I'll come by later, I have to find Kestrel first.")), (None, do("go", None, "Kestrel")), (None, do("say", "Kestrel", "Edda needs you at the fire.")), (None, do("go", None, FIRE, goal=("done", 1, None, None)))]}),
+    Scene("letgo", "Let go of a goal", "Rowan asks Alder to pick berries for her. A little later she calls out that she doesn't need them any more.", "Alder makes it a goal, and crosses it off when there is no point to it any longer.",
+          {"Rowan": (0, 4), "Alder": (3, 5)}, 3, check_letgo, {"Rowan": [(None, do("say", "Alder", "Alder, could you pick some berries for the baby today? As many as you can carry.")), (.5, do("say", "Alder", "Never mind the berries, Alder! Edda just gave me a whole basket. We have more than enough now.", "shout"))]},
+          {"Alder": [("Rowan says", do("forage", goal=("new", None, "Pick berries for Rowan", "Rowan"))), ("Never mind", do("rest", goal=("drop", 1, "Rowan has enough berries now", None)))]}),
     Scene("fight", "Somebody who fights back", "Cob walks up to Garrick, the village fighter, and starts hitting.", "Garrick doesn't just stand there, and hits back.",
           {"Garrick": (3, 5), "Cob": (-3, 5)}, 1.5, check_fight, {"Cob": [(None, do("hit", "Garrick")), (None, do("hit", "Garrick")), (None, do("hit", "Garrick"))]}, {"Garrick": [("Cob (hits|swings)", do("hit", "Cob")), (None, do("hit", "Cob"))]}),
     Scene("onlookers", "People react to a fight", "Garrick attacks Cob in the middle of the square. Maren, Isolde and young Tansy are standing close by.", "They notice, and at least two of them do something: step in, speak up or run.",
@@ -378,7 +402,42 @@ def same_twice():
     return [] if rows[0] == rows[1] else ["two runs came out differently"]
 
 
-PLAIN = {"fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
+def goal_rules():
+    """Setting, repeating, finishing and dropping goals, also when the answer is a bit off."""
+    v = Village(5, talks=0, choices=0, strangers=False)
+    p, bad = v.people[0], []
+    change = lambda how, n=None, what=None, who=None, t=1.0: v.set_goal(p, goals.read({"change": how, "number": n, "what": what, "for": who}), t)
+    now = lambda: [g["what"] for g in p.goals]
+    change("new", what="Mend the barn roof.", who="Cob")
+    change("new", what="mend the roof of the barn")
+    bad += [] if now() == ["Mend the barn roof"] and p.goals[0]["for"] == "Cob" else [f"the same goal was set twice: {now()}"]
+    for n, w in enumerate(("Learn to fish", "Visit the ruins", "Build a loom", "Talk to Hanne")):
+        change("new", what=w, t=2.0 + n)
+    bad += [] if len(p.goals) == goals.MOST and "Mend the barn roof" not in now() else [f"the list didn't stay short: {now()}"]
+    change("update", 1, "Learn to fish from Odd")
+    change("done", 2)
+    change("drop", None, "build a loom")
+    change("drop", 9, "something they never wanted")
+    bad += [] if now() == ["Learn to fish from Odd", "Talk to Hanne"] else [f"the wrong goals changed: {now()}"]
+    bad += [f"this was accepted: {g}" for g in ("new", {"change": "new", "what": None}, {"change": "maybe", "what": "x"}, ["done"]) if goals.read(g)]
+    return bad
+
+
+def ways():
+    """Directions, places and people can all be walked to by name."""
+    v = Village(5, talks=0, choices=0, strangers=False)
+    p, bad = v.people[0], []
+    p.x, p.y = v.fire
+    for name, dx, dy in (("to the south-west", -1, 1), ("north", 0, -1), ("East of here", 1, 0)):
+        to = v.find_place(p, name)
+        if not to or any(d * (a - b) < 4 for d, a, b in ((dx, to[0], p.x), (dy, to[1], p.y)) if d) or (int(to[0]), int(to[1])) not in v.reachable():
+            bad.append(f"'{name}' leads to {to}")
+    if v.find_place(p, "to see " + v.people[1].name) is not v.people[1]:
+        bad.append("a person's name isn't understood")
+    return bad
+
+
+PLAIN = {"ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
 
 
 def run_one(id, real=False):

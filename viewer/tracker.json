@@ -848,10 +848,64 @@
   },
   {
    "id": 95,
-   "status": "weak",
+   "status": "now",
    "area": "Minds",
    "title": "Villagers forget what they were just asked",
    "note": "With Qwen, people asked for a hall or a bench often answer that the cottage comes first. Somebody sent to fetch another person finds them, then gets lost in talk about old worries. In the latest runs the test cases for fetching and for fighting back failed every time, and the ones for the bench and the hall only some of the time.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 96,
+   "status": "now",
+   "area": "Minds",
+   "title": "Goals that villagers set, change and give up",
+   "note": "Everybody keeps up to four goals and sees them with every decision, so a chat no longer makes them forget an errand. They can finish or drop a goal whenever they like. Starts in your world after a restart.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 97,
+   "status": "built",
+   "area": "Viewer",
+   "title": "See what Qwen was told, and what it wasn't",
+   "note": "Click a villager and choose \"What Qwen sees\" for the exact request and reply of every decision, next to all the goals, memories and feelings they have stored. In the test cases it opens beside the scene, with Debug on.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 98,
+   "status": "weak",
+   "area": "Minds",
+   "title": "Qwen is told only 8 of up to 60 memories",
+   "note": "The rest stay out of sight, picked by weight and by who is close, not by what is going on. This may be a large part of why villagers seem thoughtless.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 99,
+   "status": "built",
+   "area": "Minds",
+   "title": "Everybody ran off to build",
+   "note": "Every request used to name the unfinished cottage and the bare fields, and the small model took that as an order. Now only people close by, or already working on it, are told.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 100,
+   "status": "built",
+   "area": "Minds",
+   "title": "Going to look for somebody led back to the square",
+   "note": "When a villager chose to look for a person \"at the edge of the village\", the person was ignored and they walked to the fire. Directions such as \"south-west\" weren't understood either. Both work now.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 101,
+   "status": "you",
+   "area": "Player",
+   "title": "Overpowering, tying up, locking up or killing somebody",
+   "note": "Now people can only hold somebody back for a few seconds. Proposed rules are in PLAN.md: several people pin you, only somebody badly hurt or outnumbered can be tied up, a jail can be built, and killing is a decision of its own.",
    "stage": 3,
    "updated": "2026-12-29"
   }

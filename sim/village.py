@@ -35,6 +35,7 @@ class Person:
     haul = None  # what they have gathered on this trip
     met = {}  # whom they last spent time with, and on which day
     site = None  # the building they chose to work on
+    goals, goal_n = (), 0  # what they have set out to do, and how many goals they have ever had
     diary, news = (), ()  # what they did and noticed lately
     player, left = False, None  # someone at the keyboard, and when they left
 

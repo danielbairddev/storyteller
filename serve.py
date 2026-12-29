@@ -4,6 +4,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, "sim"))
+from drive import DRIVE
 import compare
 import scenes
 KINDS = {b"\x89PNG": "png", b"\xff\xd8\xff": "jpeg", b"RIFF": "webp"}
@@ -120,6 +121,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply({**compare.results(), **tester(), "available": compare.available()})
         if path == "/api/tests":
             return self.reply(cases())
+        if path == "/api/rules":  # the part of every request that is the same for everybody
+            return self.reply({"rules": DRIVE})
         if path == "/":
             self.path = "/viewer/index.html" if "run=" in self.path else "/viewer/enter.html"
         elif not re.match(r"/(viewer|recordings|sprites|samples)/[^.]", path) or path.endswith((".pickle", ".gz")):
