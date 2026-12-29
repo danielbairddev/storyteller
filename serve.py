@@ -1,0 +1,161 @@
+"""Serves the viewer on this Mac only.  python3 serve.py  then open http://localhost:8420"""
+import json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+KINDS = {b"\x89PNG": "png", b"\xff\xd8\xff": "jpeg", b"RIFF": "webp"}
+
+
+def sheets():
+    out = {}
+    for f in sorted(os.listdir(os.path.join(ROOT, "sprites"))):
+        m = re.fullmatch(r"(\d{1,2})\.(png|jpe?g|webp)", f)
+        if m:
+            out[int(m[1])] = f"/sprites/{f}?v={int(os.path.getmtime(os.path.join(ROOT, 'sprites', f)))}"
+    return out
+
+
+def live_world():
+    """The live world that is open now, if there is one."""
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8421/live/info", timeout=1) as r:
+            return json.load(r)
+    except (OSError, ValueError):
+        return None
+
+
+def my_world():
+    """The world the player lives in: the last one that was opened."""
+    base = os.path.join(ROOT, "recordings")
+    good = lambda d: re.fullmatch(r"[\w-]+", d) and all(os.path.exists(os.path.join(base, d, f)) for f in ("save.pickle", "lore.json"))
+    try:
+        name = open(os.path.join(base, ".world")).read().strip()
+        if good(name):
+            return name
+    except OSError:
+        pass
+    return max((d for d in os.listdir(base) if good(d) and "-visit" in d and not d.startswith("test-")), key=lambda d: os.path.getmtime(os.path.join(base, d, "save.pickle")), default=None)
+
+
+TELLERS = {}  # the storytellers started from the page, by recording
+
+
+def teller(run):
+    """Whether a storyteller is busy with this recording, and what went wrong if it stopped early."""
+    p = TELLERS.get(run)
+    if not p:
+        return {"running": False}
+    code = p.poll()
+    return {"running": True} if code is None else {"running": False, **({"error": "The storyteller stopped early. See recordings/.story.log."} if code else {})}
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=ROOT, **k)
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
+    def log_message(self, *a):
+        pass
+
+    def reply(self, data, code=200):
+        body = json.dumps(data).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        path = urllib.parse.unquote(self.path.split("?")[0])
+        if path == "/api/sprites":
+            return self.reply(sheets())
+        if path == "/api/recordings":
+            base = os.path.join(ROOT, "recordings")
+            return self.reply([d for d in sorted(os.listdir(base)) if os.path.exists(os.path.join(base, d, "manifest.json"))])
+        if path == "/api/story":
+            return self.reply(teller(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("run", [""])[0]))
+        if path == "/":
+            self.path = "/viewer/index.html" if "run=" in self.path else "/viewer/enter.html"
+        elif not re.match(r"/(viewer|recordings|sprites|samples)/[^.]", path) or path.endswith((".pickle", ".gz")):
+            return self.reply({"error": "not found"}, 404)
+        super().do_GET()
+
+    def from_here(self):
+        """Only this server's own pages may change anything, not some other site open in the browser."""
+        ours = {f"{h}:{self.server.server_port}" for h in ("localhost", "127.0.0.1")}
+        return self.headers.get("Host") in ours and self.headers.get("Origin", "http://" + self.headers["Host"]).removeprefix("http://") in ours
+
+    def do_POST(self):
+        """Open the world you live in, or start a new one that branches off a recording."""
+        if self.path not in ("/api/world", "/api/jump", "/api/story") or not self.from_here():
+            return self.reply({"error": "not found"}, 404)
+        try:
+            d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 10_000)) or b"{}")
+            run, day = str(d.get("run", "")), int(d.get("day", 0))
+        except (ValueError, TypeError, AttributeError):
+            return self.reply({"error": "That request couldn't be read."}, 400)
+        base = os.path.join(ROOT, "recordings")
+        if self.path == "/api/story":
+            if not re.fullmatch(r"[\w-]+", run) or not os.path.exists(os.path.join(base, run, "minds.json")):
+                return self.reply({"error": "There is nothing to tell about this recording."}, 400)
+            if not teller(run)["running"]:
+                with open(os.path.join(base, ".story.log"), "a") as log:
+                    TELLERS[run] = subprocess.Popen([sys.executable, os.path.join(ROOT, "sim", "story.py"), "--name", run, "--once"], stdout=log, stderr=log)
+            return self.reply(teller(run))
+        live = live_world()
+        if self.path == "/api/world":
+            run = my_world()
+            if not run and not live:
+                return self.reply({"error": "There is no world yet. Start one with: python3 sim/run.py --days 2 --minds qwen --name first"}, 400)
+            args = ["--name", run]
+        else:
+            if not re.fullmatch(r"[\w-]+", run) or not os.path.exists(os.path.join(base, run, "save.pickle")):
+                return self.reply({"error": "This recording has no save to start from."}, 400)
+            if not os.path.exists(os.path.join(base, run, "lore.json")):
+                return self.reply({"error": "This recording is from before people had minds, so there's nobody to talk to. Pick a newer one."}, 400)
+            if live and not d.get("switch"):
+                return self.reply({"open": live.get("name"), "error": "Another world is open. It goes back to its last midnight if you switch now."}, 409)
+            if live:
+                try:
+                    urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8421/live/quit", b"{}"), timeout=3).read()
+                except OSError:
+                    pass
+                time.sleep(1)
+                live = live_world()
+            args = ["--copy", run, "--day", str(day)]
+        if not live:
+            log = open(os.path.join(base, ".live.log"), "w")
+            subprocess.Popen([sys.executable, os.path.join(ROOT, "sim", "live.py"), *args], stdout=log, stderr=log, start_new_session=True)
+            for _ in range(80):
+                time.sleep(.25)
+                live = live_world()
+                if live:
+                    break
+        self.reply(live or {"error": "The world didn't open. See recordings/.live.log."}, 200 if live else 500)
+
+    def do_PUT(self):
+        if not self.from_here():
+            return self.reply({"error": "not found"}, 404)
+        m = re.fullmatch(r"/api/sprites/(\d{1,2})", self.path)
+        size = int(self.headers.get("Content-Length") or 0)
+        if not m or not 1 <= int(m[1]) <= 18 or not 0 < size < 40_000_000:
+            return self.reply({"error": "That isn't one of the 18 sheets."}, 400)
+        data = self.rfile.read(size)
+        ext = next((e for k, e in KINDS.items() if data.startswith(k)), None)
+        if not ext:
+            return self.reply({"error": "Use a PNG, JPEG or WebP picture."}, 400)
+        folder = os.path.join(ROOT, "sprites")
+        for f in os.listdir(folder):  # keep the old one, so a bad sheet can be undone
+            if re.fullmatch(rf"0?{int(m[1])}\.(png|jpe?g|webp)", f):
+                os.replace(os.path.join(folder, f), os.path.join(folder, "previous-" + f))
+        with open(os.path.join(folder, f"{int(m[1]):02d}.{ext}"), "wb") as f:
+            f.write(data)
+        self.reply(sheets())
+
+
+if __name__ == "__main__":
+    print("Open http://localhost:8420")
+    ThreadingHTTPServer(("127.0.0.1", 8420), Handler).serve_forever()

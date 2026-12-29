@@ -1,0 +1,107 @@
+# World simulation: draft plan 1
+
+Status: approved. Stages 1 to 3 are built. Stage 3 is waiting for feedback; stage 4 has not been started.
+
+## Decided
+- Agents have private thoughts and can speak to each other.
+- Separate minds: every speaker gets their own Qwen request and never sees another's thoughts.
+- Top-down 2D map.
+- Harsh but recoverable world.
+- A hidden tree of about 80 to 100 discoveries, including magic.
+- No built-in empires. Agents organise themselves and nothing is official.
+- A few small bands grow to a few hundred people over about 150 years.
+- Humans, elves, dwarves and orcs, each with a simple language of their own.
+- The world starts among the ruins of a forgotten empire.
+- Knowledge can be lost.
+- Fantasy pixel art (changed from storybook atlas). The user approves a sample look before any full set is generated.
+- Watch only at first; branching history later.
+
+## The world
+- One continuous region with seasons, weather, soil, forests, ore, wild animals and ruins.
+- People farm, forage, hunt, build, trade, learn trades, marry, age and die.
+- Hunger, winter, disease, childbirth, beasts and war can all kill. A settlement can die out. Nobody is secretly rescued.
+- Discoveries have real effects. People don't know what is on the tree; they experiment and name what they find.
+- Skills live in people's heads until writing is discovered.
+- Beliefs, laws, titles, songs and religions are open-ended and made up by the agents.
+- The code tracks only people, promises, property, force and loyalty. The map shades areas by who people actually follow; that is a description, not a rule.
+
+## How agents think and remember
+- Ordinary code runs routine life: work, food, travel, health and ageing.
+- Qwen is called when something matters: a crisis, an opportunity, a relationship, an ambition, or a yearly look back.
+- Each answer holds a private thought, what they say, what they do, and what they will remember.
+- Qwen chooses what a person attempts. The code decides whether it works.
+- Each person keeps vivid memories, opinions of people they know, beliefs, goals and a life story that is rewritten as they age. Small memories fade.
+- Memories record who told them. Stories passed to children and strangers can drift.
+- Only people in earshot hear speech. News has to travel.
+- People only see what is near them. Walls and corners block their view. Each person builds a mental map by walking around, and can learn of places from others or from drawn maps, which may be wrong or out of date. (Built.)
+- How far they see: about 70 metres over open ground by day. Walls block sight, woods let them see roughly 10 to 15 metres in, and tall ruins can be spotted from further off. Rain, snow, storms, dusk and night all shorten it. Doors and windows can be seen through.
+- Nobody stops, sits or sleeps on a spot someone else is using. Walkers can still squeeze past each other, so doorways and the bridge never jam.
+
+## How Qwen is used
+- Each request holds only what that person knows. Requests go out side by side, never more than Qwen has slots: a day's conversations are worked out together that evening, with the lines inside each one still taking turns.
+- A storyteller reads the recording as it grows and writes recaps and running storylines. It never affects the villagers, and only uses slots they leave free.
+- No separate thinking for everyday actions, since the thought is part of the answer. Low for private thoughts, high for turning points. To be compared.
+- Answers are checked. A bad answer is retried, then the person falls back to routine behaviour, and this is logged.
+- If Qwen is unreachable, the simulation pauses, keeps checking, and carries on from the same moment.
+
+## Recording and playback
+- Everything that happens is saved as it happens, with regular full saves for stopping and resuming.
+- The viewer runs in a browser on the Mac, reads only the recording, and never needs Qwen.
+- Pause, speed control, timeline, jump to key moments, and follow a person. It can slow down for conversations.
+- It can play what has been recorded so far while the simulation is still running.
+- A written chronicle and a page for every person, with thoughts, conversations and family.
+
+## Art
+- Sprites are made with Gemini. First a few style samples, then the full set from SPRITE_PROMPT.md once a look is approved. The viewer starts with simple drawn placeholders, so art never holds up the build.
+
+- Direction to revisit: the current pictures are too detailed for a world made of blocks, like an HD texture pack in Minecraft. Move to something simpler and more stylized. Settle this before drawing elves, dwarves, orcs and layered equipment.
+
+## Run times
+Measured on Qwen with real villager prompts: about 5.5 seconds a request (5 to say a line, 4 to reflect after a talk, 6 for a daily decision, 11 for the look back at their life).
+
+**Detailed days, as recorded now** (about 22 requests a day for the whole village, set by `--talks` and `--choices`): about 2 minutes a day, so roughly 50 minutes a season and 3 to 3.5 hours a year. Too slow for a long history: 100 years would take about two weeks non-stop.
+
+**Long runs** stay at full detail too. Going faster means getting more out of Qwen, by filling its slots, or giving it more to run on.
+
+## Stages
+0. Measure Qwen's real speed and the quality of its answers. (Done.)
+1. One village: about 20 people, no Qwen, block-built houses, recorded and playable on the map. (Built. Stop and resume came along early.)
+2. Minds: thoughts, separate-mind conversations, memories, limited sight and personal maps, and waiting out Qwen being offline. (Built.)
+3. Generations: families, ageing, the four races, languages, teaching, first discoveries, and the storyteller. (Built.) The other races arrive in Alderford as families in the first season; settlements of their own come in stage 4.
+   - Next, before elevation: a first jump-in mode and possession mode, in a separate live world at normal speed, so the user can play while the rest is built.
+   - Jump-in and recordings are one thing: jumping in copies a recording and starts a new timeline from there, and after hopping out the season can carry on from it. The original is never changed. Still to come: picking any moment (recordings now keep a save for every piece), and switching between timelines in the viewer.
+   - **Qwen in the driver's seat (built, `sim/drive.py`).** Villagers over four choose every action, all day. Each gets only their own view, picks one action with who, what, how loud and how long, and the engine does the footsteps and tells them what came of it.
+     - Speech is an action like any other. Whoever is spoken to, hit, or sees a fight breaks off and decides what to do. Group talk, rallying and fights all come from that. No rule picks an action for them.
+     - The ill, children under five and people on the day they arrive still follow the simple rules.
+     - In seasons, others may go on for half an hour of village time while somebody thinks. In live worlds time slows, and the page says who it waits for.
+     - Measured: about 270 decisions a day for 20 people, 2 to 3 at once on average, 10 to 40 s each when a crowd reacts together. A person's card is read afresh each time; only the shared rules are reused.
+     - **The user's baseline tests:** rally a group (works with Qwen); ask people to fetch others and bring them back (people go, the full round trip still has to be checked); pick a fight with someone who fights back, and onlookers who react (built, not yet tried with Qwen).
+     - Next: compare thinking levels (off, low, medium) on the same moments, for quality and waiting time.
+   - **One ongoing world is the front door.** You step in and out of it. Recordings are for looking back and branching off.
+   - After jump-in works: a bigger map with two isolated settlements, if it doesn't slow the simulation much. Measure first.
+   - Before stage 4: elevation. The world becomes stacked 1-metre layers, as in Dwarf Fortress, with ramps and stairs between them, giving mountains, valleys, cliffs and dug-out mines. Easier to read than theirs: shaded slopes, cliff faces and see-through upper layers instead of flat slices. Hills block sight and slow walking. It touches the map, pathfinding, eyesight and drawing, so it comes before the world grows.
+4. Many settlements: trade, promises, loyalty, war, and whatever they organise.
+5. Magic, ruins, the chronicle and key moments.
+6. A long run, then branching.
+
+## Added while building
+- Block world, in the spirit of Dwarf Fortress: a grid of 1-metre tiles. Walls, floors, doors, roofs and furniture are placed piece by piece from real materials.
+- Interiors are part of the simulation. People walk in through doors, sleep in beds, cook at hearths, eat at tables and fetch food from real stores. Roofs lift away so you can see inside.
+- True scale: an adult is the measuring stick for every building, tree, animal and piece of furniture.
+- Pixel art Style A approved. Single pictures only for things like wells, tents and ruins; houses are assembled from wall, floor, door and roof pieces.
+
+## To do
+Everything built, in progress, planned or known to be weak is in the tracker: `viewer/tracker.json`, shown at http://localhost:8420/viewer/tracker.html
+
+Design goal for every stage:
+- Hundreds of people or more. Keep this in mind in every stage:
+  - Path-finding and line of sight take most of the engine's time (about 30 seconds per village year with 35 people). They need shared routes and cheaper sight for people doing routine work.
+  - Talks and big decisions are capped per day for the whole village. With more people the caps must grow, and Qwen's speed then sets how fast a year goes.
+  - Anything that compares every pair of people (meetings, courtship) has to look only at people nearby.
+
+## Long-term goal
+- Join the world as a character: talk to the other agents, work with them, and do anything they can do. To keep this possible, everyone acts through the same set of actions and speech, so a person can take the place of Qwen for one character. The world would need to slow or pause while others think of a reply.
+- How playing would work: you walk around and chat freely yourself. For anything complicated you say what you want ("build a shed by the river, then trade for iron") and Qwen turns it into a queue of the same actions the agents use, which you can see, reorder or cancel. That avoids needing a button for every possible action.
+- Pace while you're in the world: normal speed whenever you are talking or something is happening near you. When your character is working through the orders you queued, time runs fast, and drops back to normal by itself if someone comes to speak to you, danger turns up, or an order goes wrong. People far from you think less often during the fast parts, so Qwen can keep up.
+- Step into anyone: take over a specific person's body, read their thoughts and memories, steer them or control them fully, then hand them back to Qwen. Open question: do they remember it as their own choice, or feel that something strange came over them?
+- Composable people and equipment: a plain body for each race, with clothes, armour and tools drawn on top as layers, matching what each person actually owns and wears. Hold off on the elf, dwarf and orc people sheets until then, since they would be redone as layers.

@@ -1,0 +1,982 @@
+"""The model in the driver's seat. Everyone over four decides everything they do, one action at a time, all day long.
+
+Each person is told only what they can see, hear, feel and remember, and picks one action. The engine does the footsteps and the work,
+tells them how it went, and asks again. Speech is an action like any other: whoever is spoken to breaks off what they were doing and
+decides how to answer. Group talk, rallying people and fights all come out of that. No rule here ever picks an action for anybody.
+
+Everyone lives through the day together. Whoever is furthest behind moves next, and people who have to make up their mind at about the
+same time are asked side by side."""
+import hashlib
+import heapq
+import math
+from knowhow import SKILLS, TREE
+from mind import FEEL, OWN_SECRET, SEASONS, spoken, text
+from peoples import RACES, TONGUES, hears
+
+PATIENCE = .35  # village hours somebody waits for the player to answer
+REACH = {"quiet": 2.2, "normal": 8, "shout": 32}
+WORK = {"farm": "working the fields", "forage": "gathering wild food", "fish": "fishing", "hunt": "hunting", "wood": "cutting wood", "build": "building", "craft": "mending tools", "watch": "keeping watch", "explore": "exploring", "try": "trying something out"}
+NEEDS_WHO = {"join", "give", "teach", "court", "hit", "stop", "run"}
+
+DRIVE = """You are one person in a small village long ago, living through your day. You decide everything you do. You know only what is written below, which may be wrong or incomplete. Act as this one person would, with your own faults, moods and interests. People may help, lie, joke, sulk, fall in love, start trouble, change their mind or do nothing at all.
+Rules:
+- Plain, everyday modern English, short and direct, in thoughts too. Nothing old-fashioned or poetic. The words are modern but the world is not: nobody knows of anything invented later.
+- Never invent facts, people, places or past events that are not written below.
+- React to what has just happened before anything else. If somebody spoke to you, you may answer, ignore them, do what they ask or refuse. Don't agree to things this person wouldn't want.
+- Saying you will do something does nothing. To go with someone, choose join. To do a job, choose the job.
+- If somebody asks you a question, answer that question. If you didn't understand them, say so.
+- Never repeat what has already been said, by you or anyone else. When a talk has run its course, do something else.
+- Life is more than work: there is also love, grudges, grief, pride, fun and curiosity. But people who don't eat get weak, and food has to come from somewhere.
+What the choices for "do" mean:
+- say: speak aloud. "who" is one name, or "everyone" for all in earshot. "what" is only the exact words, 1-2 short sentences. "loud" is quiet (only right beside you), normal, or shout (heard across the village)
+- join: go along with "who" and help with whatever they do
+- go: walk somewhere. "what" is the place, or a person's name
+- farm, forage, fish, hunt, wood, build, craft, watch, explore: do that work. try: follow up something odd you noticed
+- eat: go home for a meal, fetching food from the granary if the shelves are bare. rest: sit down where you are. sleep: go to bed. play: have fun
+- give: bring food from home to "who". take: take extra food from the granary for your own house. count: see how full the granary is. teach: teach "who"
+- court: ask "who" to share a home and a life with you, in the words of "what". accept: say yes to somebody who asked you that
+- hit: attack "who" with your fists. It hurts them, and can kill. stop: step in and hold "who" back from fighting. run: get away from "who"
+- on: carry on with what you were in the middle of
+Reply with one JSON object and nothing else:
+{"thought": what goes through your mind, 1 short sentence, "do": one of your choices, "who": a name, "everyone" or null, "what": see above, or null, "loud": "quiet", "normal" or "shout", "hours": how long, 0.25 to 4, "aim": what you mean to do after this, with all the steps still to come if there are several, or null if unchanged, "remember": null, or one plain sentence in the third person with names if something happened that you will still think about in days, "feel": null, or {"who": name, "by": -2 to 2, "why": a few words} if your feeling about somebody just changed}"""
+
+
+class Life:
+    """What somebody is in the middle of today."""
+    def __init__(self, auto):
+        self.auto = auto          # too small, too ill or too new here to decide for themselves
+        self.gen = None           # the action being carried out
+        self.held = None          # the action that was broken off when something happened
+        self.mull = False         # making up their mind
+        self.late = False         # something happened after they were asked, and when
+        self.asked = None         # the question that is out
+        self.mark = self.act = None  # which request to the model that was, and the one behind what they are doing now
+        self.quick = False        # in the middle of speaking or fighting, which nothing interrupts
+        self.urgent = False       # something needs an answer
+        self.listen = None        # waiting for these people to answer
+        self.done = False         # nothing more to do today
+        self.token = 0            # older turns in the line no longer count
+        self.job = self.doing = ""
+        self.news, self.diary, self.spoken, self.offer, self.stuck = [], [], [], None, -1
+        self.gone = False         # they died today, and nobody waits for them any more
+
+
+class Drive:
+    drive, lives, line, convs = False, None, None, None
+    window = .5  # village hours the others may run ahead of someone who is still making up their mind
+
+    # ---- the day --------------------------------------------------------------------------------------------
+    def swarm(self, t0, sky):
+        self.lives, self.line, self.convs, self.order, self.sunrise = {}, [], [], 0, t0
+        for p in self.alive():
+            p.t = max(p.t, t0)
+            new = p.came is not None and p.came // 24 == self.day
+            L = self.lives[p.id] = Life(p.age < 5 or bool(p.ill) or p.health < 25 or new)
+            L.gen = self.live(p, t0, sky) if L.auto else self.waking(p, t0)
+            self.turn_at(p, L)
+        while True:
+            while self.line and self.line[0][3] != self.lives[self.line[0][2]].token:
+                heapq.heappop(self.line)
+            self.let_dead_go()
+            mulling = [i for i, L in self.lives.items() if L.mull]
+            first = min((self.by_id(i).t for i in mulling), default=None)
+            if not self.host:
+                for i in mulling:
+                    if self.lives[i].asked is None:
+                        self.lives[i].asked = self.model.start(self.question(self.by_id(i), self.lives[i]))
+            if mulling and (not self.line or self.line[0][0] > first + self.window):
+                if self.host:
+                    yield first + self.window
+                else:
+                    self.make_up_mind(min((self.by_id(i) for i in mulling), key=lambda p: (p.t, p.id)))
+                continue
+            if not self.line:
+                waiting = [i for i, L in self.lives.items() if L.listen]
+                if not waiting:
+                    break
+                for i in waiting:
+                    self.wake(self.by_id(i), self.lives[i], self.by_id(i).t)
+                continue
+            when = self.line[0][0]
+            yield when
+            if not self.line or self.line[0][0] != when:
+                continue
+            _, _, pid, token = heapq.heappop(self.line)
+            p, L = self.by_id(pid), self.lives[pid]
+            if L.token != token or not p.alive:
+                continue
+            self.close_talks(when)
+            if L.listen and self.answering(L):  # they can see the player is about to say something
+                heapq.heappush(self.line, (when + .02, self.count(), pid, token))
+                continue
+            if L.listen:  # nobody waits for an answer for ever
+                self.wake(p, L, max(when, p.t))
+                continue
+            if self.driven(p):  # the player decides for them
+                L.token += 1
+                heapq.heappush(self.line, (when + .25, self.count(), pid, L.token)) if when < t0 + 24 else None
+            elif p.t > when + 1e-6:
+                self.turn_at(p, L)
+            else:
+                self.turn(p, L)
+        self.close_talks(1e9)
+        self.lives = self.line = self.convs = None
+
+    def let_dead_go(self):
+        """Whoever died while deciding or listening has nothing left to decide, and nobody waits for their answer."""
+        for i, L in list((self.lives or {}).items()):
+            q = self.by_id(i)
+            if q.alive or L.gone:
+                continue
+            L.gone = L.done = True
+            if L.asked is not None:  # take the answer, so that a stopped season still picks up in the same order
+                self.model.collect(L.asked)
+            L.asked, L.listen, L.mull, L.urgent, L.late = None, None, False, False, False
+            L.token += 1
+            self.answered(q, q.died if q.died is not None else q.t)
+
+    def driven(self, p):
+        return False
+
+    def answering(self, L):
+        return False
+
+    def count(self):
+        self.order += 1
+        return self.order
+
+    def turn_at(self, p, L):
+        L.token += 1
+        heapq.heappush(self.line, (p.t, self.count(), p.id, L.token))
+
+    def turn(self, p, L):
+        """The next step of whatever they are doing."""
+        try:
+            next(L.gen)
+            if L.listen is None:
+                self.turn_at(p, L)
+            elif any(self.yours_now(self.by_id(i)) for i in L.listen):  # the player answers when they like, or not at all
+                L.token += 1
+                heapq.heappush(self.line, (p.t + PATIENCE, self.count(), p.id, L.token))
+        except StopIteration as e:
+            self.finish(p, L, e.value)
+
+    def finish(self, p, L, how):
+        L.gen, L.quick, L.job = None, False, ""
+        if how:
+            self.jot(L, p.t, how)
+        self.came_of(p, L, p.t, how or "done")
+        if L.auto or p.t >= self.sunrise + 23.9:
+            L.done = True
+        elif L.held and not L.urgent:
+            self.resume(p, L)
+        else:
+            self.mull(p, L)
+
+    def jot(self, L, t, what):
+        L.diary.append((t, what))
+        L.diary = L.diary[-14:]
+
+    def mull(self, p, L):
+        L.mull, L.token = True, L.token + 1
+        if self.host:
+            self.host.spawn(self.ask_one, p, L)
+
+    def make_up_mind(self, p):
+        """The world has gone as far as it can without p's answer. The others who are still thinking were asked in the meantime."""
+        L = self.lives[p.id]
+        got = self.model.collect(L.asked)
+        if L.late and not (got and got["do"] in ("say", "hit", "run", "stop")):  # something else happened while they were thinking
+            if L.late > p.t + .005:
+                self.legs[p.id].append([round(p.t, 3), round(L.late, 3), "stand", [round(p.x, 2), round(p.y, 2)], "Making up their mind"])
+                p.t = L.late
+            L.asked, L.late = None, False
+            return
+        self.apply(p, L, got)
+
+    def question(self, p, L):
+        job = self.act_job(p, L)
+        L.mark = hashlib.md5((job[0] + job[1]).encode()).hexdigest()[:12]
+        return job
+
+    def came_of(self, p, L, t, what):
+        """For the debug view: what became of the action they chose."""
+        if L.act:
+            self.log.append({"k": "did", "t": round(t, 3), "who": p.id, "ask": L.act, "text": what})
+            L.act = None
+
+    def ask_one(self, p, L):
+        if self.lives is None or not L.mull or self.driven(p):
+            return
+        near_player = self.player is not None and math.hypot(p.x - self.player.x, p.y - self.player.y) < 14
+        got = self.model.ask([self.question(p, L)], urgent=near_player)[0]
+        if not self.host or self.lives is None or self.lives.get(p.id) is not L or not L.mull or not p.alive or self.driven(p):
+            return
+        if self.host.now > p.t + .005:
+            self.legs[p.id].append([round(p.t, 3), round(self.host.now, 3), "stand", [round(p.x, 2), round(p.y, 2)], "Making up their mind"])
+            p.t = self.host.now
+        if L.late and not (got and got["do"] in ("say", "hit", "run", "stop")):  # something else happened in the meantime
+            L.late = False
+            self.host.spawn(self.ask_one, p, L)
+            return
+        self.apply(p, L, got)
+
+    def apply(self, p, L, c):
+        """They have made up their mind."""
+        L.asked = None
+        L.mull = L.urgent = L.late = False
+        if not c:
+            self.log.append({"k": "miss", "t": round(p.t, 2), "who": p.id})
+            c = {"do": "on" if L.held else "rest", "hours": .5, "who": None, "what": "", "loud": "normal", "thought": "", "aim": "", "remember": "", "feel": None}
+        who = self.named(c["who"])
+        if c["do"] == "on" and L.held:
+            self.came_of(p, L, p.t, "carried on with what they were doing")
+        elif L.held and c["do"] != "say":
+            self.came_of(p, L, p.t, "left it unfinished")
+        self.log.append({"k": "act", "t": round(p.t, 3), "who": p.id, "ask": L.mark, "do": c["do"], "thought": c["thought"], "args": {k: c[k] for k in ("who", "what", "loud", "hours", "aim", "remember", "feel") if c[k]}})
+        L.act = L.mark
+        if c["thought"]:
+            self.log.append({"k": "thought", "t": round(p.t, 3), "who": p.id, "kind": "act", "cause": "", "thought": c["thought"], "do": c["do"], "with": who.id if who else None, "about": c["what"]})
+        if c["aim"]:
+            p.aim = c["aim"].rstrip(".")
+        if c["remember"]:
+            self.remember(p, p.t, c["remember"], 3)
+        f = c["feel"]
+        if f and self.named(f["who"]) and self.named(f["who"]) is not p and f["by"]:
+            self.warm(p, self.named(f["who"]), f["by"], f["why"], p.t)
+        if c["do"] == "on" and L.held:
+            self.answered(p, p.t)
+            self.resume(p, L)
+            return
+        if c["do"] != "say":
+            self.answered(p, p.t)
+            if L.held:
+                self.jot(L, p.t, f"You left off {self.short(L.held['why'])}.")
+                self.drop(L)
+        L.doing, L.gen = c["do"], self.carry_out(p, L, c)
+        self.turn_at(p, L)
+
+    def drop(self, L):
+        if L.held:
+            L.held["gen"].close()
+            L.held = None
+
+    # ---- things happening to people ---------------------------------------------------------------------------
+    def strike(self, p, t, what, urgent=True, line=None):
+        """p notices something. If it can't wait, they break off what they are doing and decide what to do about it."""
+        L = self.lives.get(p.id) if self.lives else None
+        if self.driven(p) or p.player:
+            self.told(p, t, what, line, urgent)
+            return
+        if not L or L.auto and p.age < 5:
+            return
+        L.news.append(what)
+        if not urgent or L.auto or not p.alive:
+            return
+        L.urgent = True
+        if L.mull:
+            if self.host or L.asked is not None:
+                L.late = max(L.late or 0, t)
+        elif L.listen is not None:
+            self.wake(p, L, t)
+        elif not L.quick:
+            self.hold(p, L, t)
+            L.done = False
+            self.mull(p, L)
+
+    def told(self, p, t, what, line, urgent):
+        """Something the player notices. The live world shows it."""
+
+    def wake(self, p, L, t):
+        """Their waiting is over."""
+        L.listen = None
+        if t > p.t + .001:
+            self.legs[p.id].append([round(p.t, 3), round(t, 3), "talk", [round(p.x, 2), round(p.y, 2)], "Listening"])
+            p.t = t
+        self.turn_at(p, L)
+
+    def answered(self, q, t):
+        """q has spoken or gone on with something else, so nobody has to wait for them any longer."""
+        for i, L in self.lives.items():
+            if L.listen and q.id in L.listen:
+                L.listen.discard(q.id)
+                if not L.listen:
+                    self.wake(self.by_id(i), L, max(t, self.by_id(i).t))
+
+    @staticmethod
+    def split(leg, t, spot):
+        """Cut a leg in two at time t."""
+        first, rest = [leg[0], round(t, 3), leg[2], leg[3], leg[4]], [round(t, 3), leg[1], leg[2], leg[3], leg[4]]
+        q = leg[3]
+        if leg[2] == "walk" and len(q) >= 4:
+            pts = list(zip(q[::2], q[1::2]))
+            seg = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:])]
+            d, k = (t - leg[0]) / max(1e-6, leg[1] - leg[0]) * sum(seg), 0
+            while k < len(seg) - 1 and d > seg[k]:
+                d -= seg[k]
+                k += 1
+            first[3], rest[3] = [c for w in [*pts[:k + 1], spot] for c in w], [c for w in [spot, *pts[k + 1:]] for c in w]
+        return first, rest
+
+    def hold(self, p, L, t):
+        """Stop where they are, even halfway along a path, and keep the rest in case they carry on."""
+        legs, (x, y, _) = self.legs[p.id], self.at(p, t)
+        i = next((n for n in range(len(legs) - 1, -1, -1) if legs[n][0] <= t + 1e-6), None)
+        i = -1 if i is None else i
+        rest, legs[i + 1:] = legs[i + 1:], []  # what they were only just setting out to do goes too
+        if i >= 0 and legs[i][1] > t + .002:
+            first, later = self.split(legs[i], t, (round(x, 2), round(y, 2)))
+            rest.insert(0, later)
+            legs[i:] = [first] if t > first[0] + .001 else []
+        if L.gen is not None and not L.held:
+            why = rest[0][4] if rest else legs[-1][4] if legs else "standing about"
+            L.held = {"gen": L.gen, "rest": rest, "to": (p.x, p.y), "from": (x, y), "why": why, "job": L.job, "doing": L.doing}
+        if p.t > t:
+            p.x, p.y, p.t = x, y, t
+        L.gen, L.job = None, ""
+
+    def resume(self, p, L):
+        """Go on with what was broken off, unless they have moved away from it."""
+        h, L.held = L.held, None
+        if math.hypot(p.x - h["from"][0], p.y - h["from"][1]) > 1.2:
+            h["gen"].close()
+            self.mull(p, L)
+            return
+        for l in h["rest"]:
+            l = list(l)
+            l[0], l[1] = round(p.t, 3), round(p.t + l[1] - l[0], 3) if l[2] == "walk" else round(max(p.t + .05, l[1]), 3)
+            self.legs[p.id].append(l)
+            p.t = l[1]
+        p.x, p.y = h["to"]
+        L.gen, L.job, L.doing = h["gen"], h["job"], h["doing"]
+        self.turn_at(p, L)
+
+    # ---- what they are told -------------------------------------------------------------------------------------
+    @staticmethod
+    def short(why):
+        why = why.split(", because")[0].split(", so the")[0]
+        return why[:1].lower() + why[1:]
+
+    def hour_name(self, h):
+        return "night" if h < 5 or h >= 22 else "early morning" if h < 8 else "mid-morning" if h < 11 else "around midday" if h < 14 else "afternoon" if h < 17 else "early evening" if h < 19.5 else "evening"
+
+    def look_of(self, p):
+        return "badly hurt" if p.health < 30 else "hurt" if p.health < 55 else "a bit weak" if p.health < 75 else "well"
+
+    def brief(self, p, t, close):
+        """Who they are, in as few words as will do, since reading is most of the work for the model."""
+        names = {q.id: q.name for q in self.people}
+        job = ("child" if p.age < 13 else "young helper") if p.child else p.role
+        out = [f"YOU ARE {p.name}, {p.age}, {'girl' if p.child and p.sex == 'f' else 'boy' if p.child else 'woman' if p.sex == 'f' else 'man'}, {job}.{'' if p.race == 'human' else f' You are an {p.race}.' if p.race[0] in 'eo' else f' You are a {p.race}.'}{f' You are {p.nature}.' if p.nature else ''}"]
+        fam = ([f"{names[p.partner]} ({'husband' if self.by_id(p.partner).sex == 'm' else 'wife'})"] if p.partner else []) + [f"{names[i]} (parent)" for i in p.parents if self.by_id(i).alive] + [f"{q.name} (your child, {q.age})" for q in self.alive() if p.id in q.parents]
+        house = [q.name for q in self.alive() if q.home == p.home and q is not p]
+        out.append(f"Family: {', '.join(fam) or 'none living'}. You live with {', '.join(house) or 'nobody'}.")
+        if p.story:
+            out.append(f"Your life: {p.story}")
+        if p.want:
+            out.append(f"You want {p.want}. You fear {p.fear}." + (f" Your secret: {OWN_SECRET.get(p.name, p.secret)}" if p.secret else ""))
+        good = sorted((k for k in p.skills if p.skills[k] >= .45), key=lambda k: -p.skills[k])
+        if good:
+            out.append("You are good at " + ", ".join(SKILLS[k] for k in good[:3]) + ".")
+        if p.knows:
+            out.append("You know how to: " + "; ".join(TREE[k]["what"] for k in p.knows) + ".")
+        if p.clues:
+            out.append("Odd things you noticed: " + "; ".join(TREE[k]["clue"] for k in p.clues) + ".")
+        if len(p.tongues) > 1 or p.race != "human":
+            out.append(f"You speak: {self.spoken(p)}.")
+        if p.places:
+            out.append("Places you know across the river: " + ", ".join(k + (" (only heard of)" if q["by"] else "") for k, q in p.places.items()) + ".")
+        kin = [q for q in self.alive() if q is not p]
+        folk = lambda sex: ", ".join(f"{q.name}{'' if q.race == 'human' else f' ({q.race})'}" for q in kin[:60] if q.age > 2 and q.sex == sex)
+        out.append(f"Others here: men and boys {folk('m') or 'none'}; women and girls {folk('f') or 'none'}.")
+        ids = {q.id for q in close}
+        rank = lambda m: m["w"] + (2.5 if set(m["about"]) & ids else 0) - min(3, max(0, self.day - m["t"] / 24) * .08) - (1 if m["old"] else 0)
+        mem = sorted(sorted(p.mem, key=rank)[-8:], key=lambda m: (not m["old"], m["t"]))
+        if mem:
+            out.append("You remember:\n" + "\n".join(f"- ({self.ago(m)}) {m['text']}" for m in mem))
+        bonds = sorted(((q, *p.bonds[q.id]) for q in kin if q.id in p.bonds and (q.id in ids or abs(p.bonds[q.id][0]) >= 3)), key=lambda b: (b[0].id not in ids, -abs(b[1])))[:7]
+        if bonds:
+            out.append("How you feel: " + "; ".join(f"you {self.you(FEEL[f])} {q.name}{' (' + why + ')' if why else ''}" for q, f, why in bonds) + ".")
+        return "\n".join(out)
+
+    @staticmethod
+    def you(feel):
+        return {"hates": "hate", "distrusts": "distrust", "is wary of": "are wary of", "is cool towards": "are cool towards", "is unsure about": "are unsure about", "gets on with": "get on with", "likes": "like", "is fond of": "are fond of", "loves": "love"}.get(feel, feel)
+
+    @staticmethod
+    def sort_of(q):
+        return ("boy" if q.sex == "m" else "girl") if q.child else "man" if q.sex == "m" else "woman"
+
+    def choices(self, p, L, t, sees):
+        """Everything that is really possible for them now."""
+        s, stages, sky = self.season, [f["stage"] for f in self.fields], self.weather["sky"]
+        do = ["say", "go", "eat", "rest", "sleep"]
+        if L.held:
+            do.insert(0, "on")
+        if sees:
+            do += ["join", "hit", "run"]
+            brawl = getattr(self, "brawl", None)
+            if brawl and t - brawl[1] < .4 and any(q.id in brawl[0] for q, *_ in sees):
+                do.append("stop")
+        if p.age < 13 or p.child:
+            do.append("play")
+        if p.age >= 8:
+            if 3 in stages or s == 0 and 0 in stages or s < 3 and (1 in stages or 2 in stages) or 5 in stages:
+                do.append("farm")
+            do += ["forage", "fish", "wood"]
+            if self.site() and self.wood > 6:
+                do.append("build")
+        if p.age >= 13:
+            do += ["hunt", "craft", "watch", "explore", "give", "take", "count"]
+            if p.clues:
+                do.append("try")
+            if p.knows or max(p.skills.values()) >= .5:
+                do.append("teach")
+            if self.free_to_court(p) and any(self.suits(p, q) for q, *_ in sees):
+                do.append("court")
+            if L.offer and self.by_id(L.offer).alive:
+                do.append("accept")
+        if sky in ("storm", "blizzard"):
+            do = [k for k in do if k not in ("farm", "forage", "fish", "hunt", "wood", "build", "explore")]
+        return do
+
+    def act_job(self, p, L):
+        t, h = p.t, p.t % 24
+        sees = sorted(self.near(p.x, p.y, t, 24, (p.id,)), key=lambda q: math.hypot(q[1] - p.x, q[2] - p.y))
+        for n in L.news:
+            self.jot(L, t, n)
+        just, L.news = L.news, []
+        do = self.choices(p, L, t, sees)
+        se, d, stages = self.season, self.day % 24 + 1, [f["stage"] for f in self.fields]
+        doing = lambda q: self.short(next((l[4] for l in reversed(self.legs[q.id]) if l[0] <= t), "standing about")) if self.legs.get(q.id) else "standing about"
+        out = [self.brief(p, t, [q for q, *_ in sees[:9]]), ""]
+        land = [w for ok, w in ((3 in stages, f"{stages.count(3)} ripe plots to harvest"), (se == 0 and 0 in stages, f"{stages.count(0)} bare plots to sow"), (1 in stages or 2 in stages, "crops growing"), (5 in stages, f"{stages.count(5)} plots of stubble to clear")) if ok]
+        site = self.site()
+        building = f"A {site['kind']} is being built." if site else "Nothing is being built."
+        out.append(f"NOW: day {d} of 24 of {SEASONS[se]}, {self.hour_name(h)}, {f'{round(20.5 - h)} hours until bedtime' if h < 20 else 'time for bed'}. {self.weather['sky'].capitalize()}, {self.weather['temp']} degrees. The fields: {', '.join(land) or 'bare'}. Firewood and timber: {'almost none' if self.wood < 12 else 'some' if self.wood < 50 else 'plenty'}. {building}"
+                   + (f" You last heard the granary held {p.stores[0]} days of food, {max(0, self.day - p.stores[1])} days ago." if p.stores else ""))
+        fed = "You have eaten today." if p.ate == self.day else "You haven't eaten yet today."
+        out.append(f"You are {self.place_name(p.x, p.y)}. You feel {'ill' if p.ill else self.look_of(p)}{', and very hungry' if p.hunger > 45 else ', and hungry' if p.hunger > 15 else ''}. {fed}" + (f" You mean to: {p.aim}." if p.aim else ""))
+        out.append("You see: " + ("; ".join(f"{q.name} ({self.sort_of(q)}, {q.age}{', ' + self.look_of(q) if q.health < 55 else ''}), {max(1, round(math.hypot(x - p.x, y - p.y)))} steps away, {doing(q)}" for q, x, y, _ in sees[:9]) + (f"; and {len(sees) - 9} more people" if len(sees) > 9 else "") if sees else "nobody") + ".")
+        old = L.diary[:len(L.diary) - len(just)] if just else L.diary
+        if old:
+            out.append("TODAY SO FAR:\n" + "\n".join(f"- ({self.hour_name(a % 24)}) {w}" for a, w in old))
+        if just:
+            out.append("JUST NOW:\n" + "\n".join(f"- {w}" for w in just))
+        if L.held:
+            out.append(f"You were in the middle of {self.short(L.held['why'])}.")
+        if L.offer:
+            out.append(f"{self.by_id(L.offer).name} has asked you to share a home and a life, and is waiting for an answer.")
+        out.append("Your choices now: " + ", ".join(do) + "." + self.ref() + "\nKIND:act")
+        return DRIVE, "\n".join(out), "none", lambda d: self.check_act(d, do)
+
+    def check_act(self, d, do):
+        if d.get("do") not in do:
+            return None
+        try:
+            hours = max(.25, min(4, float(d.get("hours"))))
+        except (TypeError, ValueError):
+            hours = 1.0
+        f, what = d.get("feel"), text(d.get("what"), 400)
+        if d["do"] in ("say", "court"):
+            what = text(spoken(d.get("what")), 400)
+            if not what:
+                return None
+        who = d["who"] if isinstance(d.get("who"), str) else None
+        if d["do"] in NEEDS_WHO and not self.named(who):
+            return None
+        try:
+            feel = {"who": f["who"], "by": max(-2, min(2, int(f["by"]))), "why": text(f.get("why"), 120)} if isinstance(f, dict) and isinstance(f.get("who"), str) else None
+        except (TypeError, ValueError, KeyError):
+            feel = None
+        return {"do": d["do"], "who": who, "what": what, "loud": d.get("loud") if d.get("loud") in REACH else "normal", "hours": hours, "thought": text(d.get("thought"), 300),
+                "aim": text(d.get("aim"), 120), "remember": text(d.get("remember"), 240), "feel": feel}
+
+    # ---- carrying it out ------------------------------------------------------------------------------------------
+    def pause(self, p, hours, act, why):
+        """Stay put for a while."""
+        if hours > 0:
+            self.legs[p.id].append([round(p.t, 3), round(p.t + hours, 3), act, [round(p.x, 2), round(p.y, 2)], why])
+            p.t += hours
+            yield
+
+    def waking(self, p, t0):
+        winter = self.season == 3
+        yield from self.pause(p, max(0, t0 + (6.6 if winter else 5.6) + self.r.uniform(0, .9) + (.8 if p.child else 0) - p.t), "sleep", "Asleep at home")
+        return "You woke up at home."
+
+    def beside_person(self, x, y):
+        for dx, dy in ((1.1, 0), (-1.1, 0), (0, 1.1), (0, -1.1)):
+            if self.cost[int(y + dy)][max(0, min(len(self.cost[0]) - 1, int(x + dx)))]:
+                return x + dx, y + dy
+        return x, y
+
+    def walk_up(self, p, q, far, why):
+        """Walk until q is close enough. They are looked for by sight, then at home, then at the fire."""
+        looked = []
+        while self.yours_now(q):  # the player moves about freely, so keep heading for wherever they are now
+            x, y, act = self.at(q, p.t)
+            if not q.alive or p.t > self.sunrise + 23.5:
+                return None
+            if math.hypot(x - p.x, y - p.y) <= far and self.clear(p.x, p.y, x, y):
+                return act
+            if not (yield from self.trot(p, q, far, why)):
+                return None
+        for _ in range(7):
+            x, y, act = self.at(q, p.t)
+            d = math.hypot(x - p.x, y - p.y)
+            if d <= far and self.clear(p.x, p.y, x, y):
+                return act
+            if d < 40 and self.clear(p.x, p.y, x, y) or d < 3:
+                if act == "walk" and not self.yours_now(q):  # meet them where they are going, if that is nearer than running after them
+                    x, y = q.x, q.y
+                if not (yield from self.go(p, *self.beside_person(x, y), why)):
+                    return None
+            elif len(looked) < 2:
+                looked.append(1)
+                spot = self.item_spot(self.buildings[q.home], ("dining table",)) if len(looked) == 1 else (self.fire[0] - 2, self.fire[1] + 1)
+                yield from self.go(p, *spot, f"Looking for {q.name}")
+            else:
+                return None
+        return None
+
+    def beat(self):
+        """About a second for whoever is watching, in village hours."""
+        return .04
+
+    def trot(self, p, q, gap, why):
+        """Follow the player for about a second, at the player's own pace."""
+        x, y, _ = self.at(q, p.t)
+        d, beat, t = math.hypot(x - p.x, y - p.y), self.beat(), p.t
+        if d <= gap and self.clear(p.x, p.y, x, y):
+            yield from self.pause(p, beat, "stand", f"With {q.name}")
+            return True
+        legs, old = self.legs[p.id], p.haste
+        n, p.haste = len(legs), max(1, (4.6 if d > 8 else 3) * .9 / (30 * beat)) / self.hurry(p)
+        walk = self.go(p, *self.beside_person(x, y), why)
+        try:
+            next(walk)
+        except StopIteration as e:  # already there, or no way to get there
+            if e.value:
+                yield from self.pause(p, beat, "stand", f"With {q.name}")
+            return e.value
+        finally:
+            p.haste = old
+        end = t + beat * (3 if d > 25 else 1)
+        if p.t > end + .002 and len(legs) > n:
+            x, y, _ = self.at(p, end)
+            legs[n:] = [self.split(legs[n], end, (round(x, 2), round(y, 2)))[0]]
+            p.x, p.y, p.t = x, y, end
+            walk.close()
+            yield
+        else:
+            yield
+            yield from walk
+        return True
+
+    def yours_now(self, q):
+        return q.player or self.driven(q)
+
+    def carry_out(self, p, L, c):
+        do, who, end = c["do"], self.named(c["who"]), min(p.t + c["hours"], self.sunrise + 23.9)
+        if do in NEEDS_WHO and (not who or who is p or not who.alive):
+            yield from self.pause(p, .05, "stand", "Looking around")
+            return f"{who.name if who and who is not p else 'That person'} isn't there."
+        if do in WORK:
+            return (yield from self.labour(p, L, do, end, c["what"]))
+        return (yield from getattr(self, "act_" + do)(p, L, c, who, end))
+
+    def labour(self, p, L, job, end, why):
+        """Work until the time is up or there is nothing left to do."""
+        L.job, t, n = job, p.t, 0
+        low = "that's what they decided on"
+        while p.t < end - .2:
+            stages = [f["stage"] for f in self.fields]
+            kind = ("harvest" if 3 in stages else "plant" if self.season == 0 and 0 in stages else "tend" if (1 in stages or 2 in stages) and self.season < 3 else "clear") if job == "farm" else job
+            before = p.t
+            if kind == "try" and p.plan is None:
+                p.plan = {"do": "try", "who": None, "about": why or "", "until": self.day, "tries": 0}
+            if not (yield from getattr(self, "do_" + kind)(p, max(end, p.t + (6.2 if job in ("fish", "explore", "hunt") else 1.5)) if not n else end, low)):
+                break
+            self.practise(p, kind, p.t)
+            n += 1
+            if p.t <= before or job in ("explore", "fish", "hunt", "try"):
+                break
+        if job == "try":
+            p.plan = None
+        L.job = ""
+        if n:
+            return f"You spent about {max(1, round(p.t - t))} hour{'s' if round(p.t - t) > 1 else ''} {WORK[job]}."
+        if p.t < t + .05:
+            yield from self.pause(p, .1, "stand", "Looking for something to do")
+        return f"You tried {WORK[job]}, but there was nothing you could do."
+
+    def act_on(self, p, L, c, who, end):
+        yield from self.pause(p, .1, "stand", "Standing about")
+
+    def act_say(self, p, L, c, who, end):
+        L.quick, loud, far = True, c["loud"], REACH[c["loud"]]
+        if who is p:
+            who = None
+        if who:
+            if not who.alive:
+                yield from self.pause(p, .02, "stand", "Standing about")
+                return f"{who.name} is dead."
+            how = yield from self.walk_up(p, who, min(4.0, far - .2) if loud != "shout" else 28, f"Going over to talk to {who.name}")
+            if not how:
+                return f"You wanted to talk to {who.name} but couldn't find them."
+            if how == "sleep" and loud != "shout":
+                return f"{who.name} is asleep."
+        long, how = .015 + .0004 * len(c["what"]), ("Shouting to " if loud == "shout" else "Talking with " if who else "Speaking to ") + (who.name if who else "everyone in earshot")
+        now = min(long, self.beat() * .3) if self.host else long  # with somebody watching, the words are heard as soon as they start speaking
+        yield from self.pause(p, now, "talk", how)
+        asked = self.deliver(p, who, c["what"], loud, c["thought"])
+        yield from self.pause(p, min(long - now, self.beat() * 4) if self.host else 0, "talk", how)
+        waiting = {q.id for q in asked if self.yours_now(q) and (q is who or len(asked) == 1) or (M := self.lives.get(q.id)) and (M.mull or M.urgent)}
+        if waiting:
+            L.listen = waiting
+            yield
+        return f'You said to {who.name if who else "everyone in earshot"}: "{c["what"]}"'
+
+    def deliver(self, p, who, words, loud, thought=""):
+        """The words reach whoever is close enough. Those they are meant for break off and decide what to do."""
+        t, x, y = p.t, p.x, p.y
+        far = REACH[loud]
+        if loud == "shout":
+            heard = [q for q in self.alive() if q is not p and not q.infant and math.hypot((a := self.at(q, t))[0] - x, a[1] - y) < (far if a[2] != "sleep" else 12)]
+        else:
+            heard = [q for q, *_ in self.near(x, y, t, far, (p.id,))]
+        heard = [q for q in heard if q.age >= 4]
+        aim = [who] if who else heard
+        rest = [q for q in aim if q is not p] or heard
+        tongue = max(p.tongues, key=lambda k: (p.tongues[k] >= .3) * min(p.tongues[k], sum(q.tongues.get(k, 0) for q in rest) / len(rest)) + p.tongues[k] * .05) if rest else self.own(p)
+        dist = lambda q: math.hypot((a := self.at(q, t))[0] - x, a[1] - y)
+        asked = [who] if who in heard else [] if who else sorted((q for q in heard if self.yours_now(q) or (M := self.lives.get(q.id)) and not M.auto), key=dist)[:12 if self.yours_now(p) else 6]
+        c = self.conversation(p, who, asked, t)
+        row = {"t": round(max(c["t"], t - .015 - .0004 * len(words)), 4), "who": p.id, "say": words, "thought": thought, "in": tongue}
+        got = {}
+        for q in heard:
+            level = q.tongues.get(tongue, 0)
+            got[q.id] = hears(words, tongue, level, self.names_known())
+            verb = {"quiet": "quietly says", "normal": "says", "shout": "shouts"}[loud]
+            L = self.lives.get(q.id)
+            tired = False
+            if L and q in asked:
+                L.spoken = [s for s in L.spoken if t - s < 1.5] + [t]
+                tired = len(L.spoken) > 9  # nobody talks for ever
+            self.strike(q, t, f'{p.name} {verb} to {"you" if q is who else who.name if who else "everyone"}: "{got[q.id]}"', q in asked and not tired, {"who": p.id, "to": who.id if who else None, "say": got[q.id], "loud": loud, "thought": thought, "in": tongue if got[q.id] != words else None})
+            self.pick_up(q, tongue, .012, t)
+            if level >= .5:
+                for k in list(p.places):
+                    if k in words.lower():
+                        self.tell_place(p, q, k)
+        if any(v != words for v in got.values()):
+            row["got"], row["raw"] = {k: v for k, v in got.items() if v != words}, hears(words, tongue, 0, self.names_known())
+        c["lines"].append(row)
+        c["t1"] = t + .03
+        c["heard"] |= {q.id for q in heard}
+        c["who"] += [q.id for q in [p, *asked] if q.id not in c["who"]]
+        self.answered(p, t)
+        return asked
+
+    def conversation(self, p, who, asked, t):
+        """Words spoken close together, in one place, by people who are talking to each other, make one conversation."""
+        for c in self.convs:
+            if t - c["t1"] < .6 and math.hypot(c["at"][0] - p.x, c["at"][1] - p.y) < 14 and (p.id in c["who"] or who and who.id in c["who"]):
+                return c
+        self.begun = getattr(self, "begun", 0) + 1
+        c = {"n": self.begun, "t": max(self.sunrise, t - .1), "t1": t, "at": [round(p.x, 1), round(p.y, 1)], "who": [p.id], "heard": set(), "lines": []}
+        self.convs.append(c)
+        return c
+
+    def close_talks(self, now):
+        for c in [c for c in self.convs if now - c["t1"] > .6]:
+            self.convs.remove(c)
+            self.talk_count += 1
+            self.log.append({"k": "talk", "t": round(c["lines"][0]["t"], 3), "t1": round(c["t1"], 3), "at": c["at"], "kind": "gathering" if len(c["who"]) > 3 else "talk", "about": "", "who": c["who"], "heard": sorted(c["heard"] - set(c["who"])), "lines": c["lines"], "after": []})
+
+    def act_join(self, p, L, c, who, end):
+        if not (yield from self.walk_up(p, who, 5, f"Going over to join {who.name}")):
+            return f"You couldn't find {who.name}."
+        t, helped = p.t, []
+        while p.t < end and who.alive:
+            if self.yours_now(who):
+                if not (yield from self.trot(p, who, 3.4, f"Going with {who.name}")):
+                    yield from self.pause(p, self.beat() * 2, "stand", f"Waiting for {who.name}")
+                continue
+            x, y, act = self.at(who, p.t)
+            M = self.lives.get(who.id)
+            job = M.job if M else ""
+            if act == "sleep":
+                break
+            tx, ty = (who.x, who.y) if act == "walk" and not self.yours_now(who) else (x, y)
+            if math.hypot(tx - p.x, ty - p.y) > 3.2:
+                if not (yield from self.go(p, *self.beside_person(tx, ty), f"Going with {who.name}")):
+                    yield from self.pause(p, .1, "stand", f"Waiting for {who.name}")
+            elif job in WORK and job not in ("explore", "hunt", "try") and (p.age >= 8):
+                L.job = job
+                if (yield from self.labour(p, L, job, min(end, p.t + 1), f"helping {who.name}")).startswith("You spent") and WORK[job] not in helped:
+                    helped.append(WORK[job])
+                L.job = ""
+            else:
+                yield from self.pause(p, .08, "stand", f"With {who.name}")
+        return f"You went along with {who.name} for about {max(1, round(p.t - t))} hour{'s' if round(p.t - t) > 1 else ''}{', helping with ' + ' and '.join(helped) if helped else ''}. You are now {self.place_name(p.x, p.y)}."
+
+    def find_place(self, p, name):
+        """A place somebody names, as somewhere to walk to."""
+        n = name.lower()
+        for k, q in p.places.items():
+            if k in n:
+                spot = next(((x + .5, y + .6) for r in range(6) for x in range(int(q["x"]) - r, int(q["x"]) + r + 1) for y in range(int(q["y"]) - r, int(q["y"]) + r + 1) if 0 < x < len(self.cost[0]) and 0 < y < len(self.cost) and self.cost[y][x]), None)
+                return spot
+        who = next((q for q in self.alive() if q is not p and q.name.lower() in n), None)
+        if who and "'s" in n:
+            return self.seat(self.buildings[who.home])
+        if who:
+            return who
+        river = lambda y: self.world["river"][int(y)]
+        if "home" in n or "house" in n or "bed" in n:
+            return self.seat(self.buildings[p.home])
+        if "granary" in n or "store" in n:
+            return self.door_of(self.buildings[6])
+        if "workshop" in n or "forge" in n or "smith" in n:
+            return self.door_of(self.buildings[7])
+        if "field" in n or "crop" in n or "plot" in n:
+            f = self.fields[len(self.fields) // 2]
+            return f["x"] + .5, f["y"] + .95
+        if "well" in n:
+            w = next((o for o in self.items if o["k"] == "well"), None)
+            return (w["x"] + 1, w["y"] + 2.4) if w else (self.fire[0] + 4, self.fire[1] + 3)
+        if any(k in n for k in ("across", "ruin", "far side", "other side", "over the river", "bridge")):
+            y = min((y for y in range(4, len(self.cost) - 4) if self.cost[y][int(river(y))]), key=lambda y: abs(y - self.fire[1]), default=None)
+            if y is not None:
+                over = 0 if "bridge" in n else 11
+                spot = next(((x + .5, y + .6) for x in range(int(river(y)) + over, int(river(y)) + over + 9) if x < len(self.cost[0]) and self.cost[y][x]), None)
+                return spot
+        if "river" in n or "water" in n or "bank" in n:
+            y = int(self.fire[1] + 4)
+            x = next((x for x in range(int(river(y)), 2, -1) if self.cost[y][x]), None)
+            return (x - .5, y + .6) if x else None
+        if "wood" in n or "forest" in n or "tree" in n:
+            from village import FOREST
+            return self.spot(FOREST, self.fire, 45)
+        if any(k in n for k in ("fire", "village", "middle", "center", "centre", "square", "gathering")):
+            return self.fire[0] + self.r.uniform(-2.4, 2.4), self.fire[1] + self.r.choice((-1.9, 1.9))
+        return None
+
+    def act_go(self, p, L, c, who, end):
+        name = c["what"] or c["who"] or "home"
+        to = self.find_place(p, name)
+        if to is None:
+            yield from self.pause(p, .05, "stand", "Looking around")
+            return f"You don't know how to get to {name}."
+        if hasattr(to, "name"):
+            how = yield from self.walk_up(p, to, 3, f"Going to {to.name}")
+            return f"You went to {to.name}." if how else f"You couldn't find {to.name}."
+        label = name[4:] if name.lower().startswith("the ") else name
+        if not (yield from self.go(p, *to, f"Walking to {('the ' + label) if label.islower() and label not in ('home',) and chr(39) not in label else label}")):
+            yield from self.pause(p, .05, "stand", "Looking around")
+            return f"You found no way to get to {name}."
+        yield from self.pause(p, .05, "stand", "Looking around")
+        for k, q in p.places.items():
+            if k in name.lower() and q["by"]:
+                return f"You went where the {k} should be, but it isn't there."
+        return f"You walked to {name}. You are now {self.place_name(p.x, p.y)}."
+
+    def act_eat(self, p, L, c, who, end):
+        home, t = self.buildings[p.home], p.t
+        folk = [q for q in self.alive() if q.home == home["id"]]
+        mouths = sum(.35 if q.infant else .65 if q.child else 1.0 for q in folk)
+        if home["pantry"] < mouths * 1.05:
+            if self.total_food() < 1:
+                yield from self.go(p, *self.seat(home), "Going home to eat")
+                yield from self.pause(p, .2, "rest", "Looking at bare shelves")
+                return "There is nothing to eat, at home or in the granary."
+            if (yield from self.go(p, *self.item_spot(self.buildings[6], ("grain sacks", "barrel", "shelf with jars")), "Going to the granary, because the shelves at home are nearly bare")):
+                yield from self.pause(p, .15, "fetch", "Taking food from the granary")
+                p.stores = (round(self.total_food() / max(self.need(), 1)), self.day)
+                want = min(mouths * 2.6, self.total_food() * mouths / max(self.need(), 1) * 1.05)
+                for k in ("berries", "fish", "meat", "cabbages", "roots", "grain"):
+                    use = min(self.food[k], want)
+                    self.food[k] -= use
+                    want -= use
+                    home["pantry"] += use
+        yield from self.go(p, *self.seat(home), "Going home to eat")
+        yield from self.pause(p, .4, "eat", "Eating at home")
+        p.ate = self.day
+        for q in folk:  # small children eat with whoever is at the table
+            if q.age < 5 or q.ill:
+                q.ate = self.day
+        return "You had a meal at home."
+
+    def act_rest(self, p, L, c, who, end):
+        yield from self.stay(p, end, "rest", "Sitting down for a rest")
+        return "You rested for a while."
+
+    def act_sleep(self, p, L, c, who, end):
+        yield from self.go(p, *p.bed, "Going to bed")
+        if p.t % 24 >= 17.5 or p.t % 24 < 4:
+            yield from self.pause(p, max(0, self.sunrise + 24 - p.t), "sleep", "Asleep at home")
+            return ""
+        yield from self.pause(p, max(.5, end - p.t), "sleep", "Taking a nap at home")
+        return "You had a nap."
+
+    def act_play(self, p, L, c, who, end):
+        from village import EARTH, GRASS
+        while p.t < end - .1:
+            q = self.spot(self.r.choice([EARTH, EARTH, GRASS]), self.fire, 14)
+            if q:
+                yield from self.go(p, *q, "Playing")
+            yield from self.stay(p, min(p.t + self.r.uniform(.3, .9), max(end, p.t + .1)), "play", "Playing")
+        return "You played for a while."
+
+    def errand(self, p, plan, end, done, failed):
+        p.plan = {"until": self.day, "tries": 0, "about": "", "who": None, **plan}
+        t = p.t
+        yield from self.deeds(p, end)
+        ok, p.plan = p.plan is None and p.t > t, None
+        if p.t <= t:
+            yield from self.pause(p, .1, "stand", "Looking around")
+        return done if ok else failed
+
+    def act_give(self, p, L, c, who, end):
+        if who.home == p.home or self.buildings[p.home]["pantry"] < 1:
+            yield from self.pause(p, .1, "stand", "Thinking it over")
+            return f"{who.name} lives in your own house." if who.home == p.home else "Your shelves at home are bare, so there is nothing to give."
+        return (yield from self.errand(p, {"do": "give", "who": who.id}, end, f"You brought food to {who.name}'s house.", "It didn't work out."))
+
+    def act_take(self, p, L, c, who, end):
+        return (yield from self.errand(p, {"do": "hoard"}, end, "You took extra food from the granary to your own house.", "You couldn't get to the granary."))
+
+    def act_count(self, p, L, c, who, end):
+        how = yield from self.errand(p, {"do": "count"}, end, "", "You couldn't get to the granary.")
+        return how or f"You counted the granary. It holds about {p.stores[0]} days of food for everyone."
+
+    def act_teach(self, p, L, c, who, end):
+        how = yield from self.walk_up(p, who, 3.5, f"Going to teach {who.name}")
+        if not how or how == "sleep":
+            return f"You couldn't get hold of {who.name}."
+        M = self.lives.get(who.id)
+        if self.yours_now(who) or not M or M.quick or M.auto or p.home != who.home and p.bonds.get(who.id, [0])[0] < -2:
+            return f"{who.name} was too busy to learn anything."
+        # the pupil gives up the time, as with any talk that holds them where they are
+        self.strike(who, p.t, f"{p.name} starts showing you how to do something: {c['what'] or 'their work'}. It takes an hour or so if you stay, by choosing join.", True)
+        x, t = p.t, p.t
+        yield from self.pause(p, .3, "craft", f"Teaching {who.name}")
+        while p.t < t + 1.2 and who.alive and math.hypot(self.at(who, p.t)[0] - p.x, self.at(who, p.t)[1] - p.y) < 4.5:
+            yield from self.pause(p, .2, "craft", f"Teaching {who.name}")
+        if p.t < t + 1:
+            return f"{who.name} didn't stay to learn."
+        got = self.pass_on(p, who, p.t)
+        about = (c["what"] or "").lower()
+        if not got:
+            k = max(p.skills, key=lambda k: (SKILLS[k].split()[0] in about, p.skills[k]))
+            self.raise_skill(who, k, .12 * max(0, p.skills[k] - who.skills[k]) * self.understands(p, who), p.t)
+        what = TREE[got]["what"] if got else SKILLS[k]
+        self.remember(who, p.t, f"{p.name} spent time teaching {who.name}: {what}.", 3, about=[p.id])
+        self.log.append({"k": "deed", "t": round(p.t, 2), "who": p.id, "do": "teach", "text": f"{p.name} teaches {who.name}: {what}", "seen": []})
+        return f"You taught {who.name} {what}."
+
+    def act_court(self, p, L, c, who, end):
+        L.quick = True
+        how = yield from self.walk_up(p, who, 3, f"Going over to talk to {who.name}")
+        if not how or how == "sleep" or not self.suits(p, who):
+            return f"The moment with {who.name} wasn't right."
+        M = self.lives.get(who.id)
+        if M:
+            M.offer = p.id
+        return (yield from self.act_say(p, L, {**c, "loud": "quiet"}, who, end))
+
+    def act_accept(self, p, L, c, who, end):
+        q, L.offer = self.by_id(L.offer) if L.offer else None, None
+        yield from self.pause(p, .05, "talk", "Saying yes")
+        if not q or not self.suits(p, q):
+            return "It was too late to say yes."
+        self.pair(p, q, p.t)
+        self.event(p.t, f"{q.name} asked {p.name} to share a home and a life, and {p.name} said yes.", 3, (p.x, p.y), (p.id, q.id))
+        self.strike(q, p.t, f"{p.name} says yes. You will share a home and a life.")
+        return f"You said yes to {q.name}."
+
+    # ---- fists ------------------------------------------------------------------------------------------------------
+    def brawn(self, p):
+        """How hard somebody hits, and how hard they are to hold."""
+        k = {"fighter": 1.45, "smith": 1.25, "hunter": 1.15, "builder": 1.15}.get(p.role, 1.0) * {"orc": 1.25, "dwarf": 1.1, "elf": .95}.get(p.race, 1)
+        return k * (.3 if p.age < 9 else .55 if p.age < 14 else .7 if p.frail else 1) * (.45 + .55 * p.health / 100)
+
+    def act_hit(self, p, L, c, who, end):
+        L.quick, p.haste = True, 1.7
+        how = yield from self.walk_up(p, who, 1.7, f"Going for {who.name}")
+        p.haste = 1
+        if L.stuck > p.t:
+            yield from self.pause(p, .02, "stand", "Being held back")
+            return f"You tried to get at {who.name}, but you were being held back."
+        if not how:
+            return f"{who.name} got away from you."
+        yield from self.pause(p, .02, "fight", f"Fighting with {who.name}")
+        return self.blow(p, who, p.t)
+
+    def blow(self, p, q, t):
+        M, r = self.lives.get(q.id) if self.lives else None, self.r
+        fighting = M is not None and M.doing in ("hit", "run")
+        if r.random() < (.32 if fighting else .12) * min(1.5, self.brawn(q) / max(.2, self.brawn(p))):
+            self.strike(q, t, f"{p.name} swings at you and misses.")
+            self.seen_fight(p, q, t, f"{p.name} swing at {q.name} and miss")
+            return f"You swung at {q.name} and missed."
+        hurt = max(2, min(34, 13 * self.brawn(p) / max(.35, self.brawn(q) ** .5) * r.uniform(.5, 1.5)))
+        q.health -= hurt
+        key = f"fight{min(p.id, q.id)}{max(p.id, q.id)}{int(t // 3)}"
+        if q.health <= 0:
+            q.alive, q.died = False, round(t, 2)
+            self.event(t, f"{p.name} beats {q.name} to death.", 4, (q.x, q.y), (p.id, q.id))
+            self.after_death(q, t)
+            self.let_dead_go()
+            self.seen_fight(p, q, t, f"{p.name} kill {q.name}", first=True)
+            return f"You hit {q.name}, who fell and didn't get up. {q.name} is dead."
+        self.once(key, t, f"{p.name} hits {q.name}.", 3, (q.x, q.y), (p.id, q.id))
+        down = hurt > 21 or q.health < 22
+        self.strike(q, t, f"{p.name} hits you{' and knocks you to the ground' if down else ''}. You are {self.look_of(q) if q.health < 75 else 'bruised but all right'}.")
+        self.seen_fight(p, q, t, f"{p.name} {'knock ' + q.name + ' to the ground' if down else 'hit ' + q.name}")
+        return f"You hit {q.name}{', who went down' if down else ''}. {q.name} looks {self.look_of(q) if q.health < 75 else 'bruised but all right'}."
+
+    def seen_fight(self, p, q, t, what, first=False):
+        """Everyone who can see it knows. The first blow makes people stop; after that only those close by keep having to react."""
+        seen = getattr(self, "brawl", None)
+        fresh = first or not seen or seen[0] != {p.id, q.id} or t - seen[1] > .5
+        self.brawl = ({p.id, q.id}, t, 0 if fresh else seen[2] + 1)
+        close = sorted(self.near(p.x, p.y, t, 26, (p.id, q.id)), key=lambda w: math.hypot(w[1] - p.x, w[2] - p.y))
+        for n, (w, x, y, _) in enumerate(close):
+            d = max(1, round(math.hypot(x - p.x, y - p.y)))
+            self.strike(w, t, f"You see {what}, {d} steps away.", n < 8 and (fresh or self.brawl[2] % 3 == 0 and d < 14))
+
+    def act_stop(self, p, L, c, who, end):
+        L.quick, p.haste = True, 1.7
+        how = yield from self.walk_up(p, who, 1.7, f"Stepping in to hold {who.name} back")
+        p.haste = 1
+        if not how:
+            return f"You couldn't get to {who.name}."
+        yield from self.pause(p, .02, "fight", f"Holding {who.name} back")
+        if self.brawn(p) * self.r.uniform(.6, 1.5) > self.brawn(who) * .85:
+            M = self.lives.get(who.id)
+            if M:
+                M.stuck = p.t + .35
+            self.strike(who, p.t, f"{p.name} grabs you and holds you back. You can't reach anyone to hit them.")
+            self.seen_fight(p, who, p.t, f"{p.name} hold {who.name} back")
+            yield from self.pause(p, .1, "fight", f"Holding {who.name} back")
+            return f"You held {who.name} back."
+        self.strike(who, p.t, f"{p.name} tries to hold you back, but you shake them off.")
+        return f"You tried to hold {who.name} back, but {who.name} shook you off."
+
+    def act_run(self, p, L, c, who, end):
+        L.quick, p.haste = True, 1.75
+        x, y, _ = self.at(who, p.t)
+        a = math.atan2(p.y - y, p.x - x)
+        best = None
+        for turn in (0, .5, -.5, 1, -1, 1.6, -1.6):
+            i, j = p.x + math.cos(a + turn) * 20, p.y + math.sin(a + turn) * 20
+            if 2 < i < len(self.cost[0]) - 2 and 2 < j < len(self.cost) - 2 and self.cost[int(j)][int(i)]:
+                best = (i, j)
+                break
+        yield from self.go(p, *(best or self.seat(self.buildings[p.home])), f"Running away from {who.name}")
+        p.haste = 1
+        yield from self.pause(p, .05, "stand", "Catching their breath")
+        return f"You ran from {who.name}. You are now {self.place_name(p.x, p.y)}."

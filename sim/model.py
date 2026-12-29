@@ -1,0 +1,324 @@
+"""Where thoughts come from: Qwen, Haiku as a stand-in, or canned replies for testing. Every answer is saved, so nothing is ever asked twice."""
+import queue
+import concurrent.futures as cf, contextlib, fcntl, hashlib, json, os, re, subprocess, tempfile, threading, time, urllib.error, urllib.request
+
+def address():
+    """Where Qwen answers: QWEN_URL, or the first line of qwen.txt, which stays on this computer."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "qwen.txt")) as f:
+            local = f.readline().strip()
+    except OSError:
+        local = ""
+    return os.environ.get("QWEN_URL") or local or "http://localhost:8080/v1"
+
+
+QWEN = address()
+
+
+class Offline(Exception):
+    pass
+
+
+class Enough(Exception):
+    """The limit on requests for this run has been reached."""
+
+
+SEATS = {"n": 0, "at": 0.0, "most": None}
+
+
+def qwen_slots():
+    """How many requests the server can work on side by side. Read again every few minutes, and after any dropped connection."""
+    if not SEATS["n"] or time.time() - SEATS["at"] > 300:
+        try:
+            with urllib.request.urlopen(QWEN.removesuffix("/v1") + "/slots", timeout=6) as r:
+                SEATS["n"], SEATS["at"] = max(1, len(json.load(r))), time.time()
+        except (OSError, ValueError, TypeError):
+            return 1
+    return min(SEATS["n"], SEATS["most"] or SEATS["n"])
+
+
+FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "recordings", ".seats")
+URGENT = threading.local()  # .on is set in a thread that asks on behalf of the player
+
+
+PLAYING = {"here": False, "most": 6, "behind": False}  # here: this program is the live world itself. most: requests its villagers may have open besides the player's
+
+
+def player_is(what):
+    """Called every moment while the player is "around" (has the page open) or "talking"."""
+    os.makedirs(FOLDER, exist_ok=True)
+    with open(os.path.join(FOLDER, what), "w"):
+        pass
+
+
+def let_player_first():
+    """Everyone else holds back new requests while the player is talking. That way answers come in seconds, and nothing is lost."""
+    return not getattr(URGENT, "on", False) and lately("talking")
+
+
+def lately(what):
+    try:
+        return time.time() - os.path.getmtime(os.path.join(FOLDER, what)) < 4
+    except OSError:
+        return False
+
+
+@contextlib.contextmanager
+def seat(spare=0):
+    """One lock file per slot, shared by every program of this project, so that together they never ask for more than there are slots.
+    spare: only sit down if this many other seats are free too, which lets the storyteller give way to the villagers."""
+    folder = FOLDER
+    os.makedirs(folder, exist_ok=True)
+    while True:
+        while let_player_first():
+            time.sleep(.4)
+        held = []
+        n, seats = qwen_slots(), range(qwen_slots())
+        if not getattr(URGENT, "on", False):
+            if PLAYING["here"]:
+                seats = range(min(n, PLAYING["most"]))
+            elif lately("around"):  # recordings keep to the last three seats while somebody is playing
+                seats = range(max(0, n - 3), n)
+        for i in seats:
+            f = open(os.path.join(folder, str(i)), "w")
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                held.append(f)
+            except OSError:
+                f.close()
+            if len(held) > spare:
+                break
+        ok = len(held) > min(spare, len(seats) - 1)
+        for f in held[1 if ok else 0:]:
+            f.close()
+        if ok:
+            try:
+                yield
+            finally:
+                held[0].close()
+            return
+        time.sleep(.25 if not spare else 1.5)
+
+
+def qwen(system, prompt, effort, spare=0):
+    body = {"model": "qwen4", "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+            "reasoning_effort": effort, "max_tokens": 12000 if effort != "low" else 6000, "stream": False}
+    if effort == "none":  # everyday decisions: the thought in the answer is all the thinking there is
+        body.pop("reasoning_effort")
+        body.update(max_tokens=700, chat_template_kwargs={"enable_thinking": False})
+    req = urllib.request.Request(QWEN + "/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
+    try:
+        with seat(spare), urllib.request.urlopen(req, timeout=600) as r:
+            d = json.load(r)
+    except urllib.error.HTTPError as e:
+        SEATS["at"] = 0
+        if e.code in (408, 429) or e.code >= 500:
+            raise Offline(f"error {e.code}")
+        raise RuntimeError(f"Qwen refused the request ({e.code}): {e.read()[:300]!r}")
+    except (OSError, ValueError) as e:
+        SEATS["at"] = 0
+        raise Offline(str(e))
+    c = d["choices"][0]
+    return ("" if c.get("finish_reason") == "length" else c["message"].get("content") or ""), d.get("usage", {}).get("completion_tokens", 0)
+
+
+def haiku(system, prompt, effort):
+    cmd = ["claude", "-p", "--model", "haiku", "--effort", "low", "--system-prompt", system, "--tools", "", "--strict-mcp-config", "--setting-sources", "",
+           "--disable-slash-commands", "--no-session-persistence", "--output-format", "json"]
+    try:
+        p = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=120, cwd=tempfile.gettempdir())
+        d = json.loads(p.stdout)
+    except FileNotFoundError:
+        raise RuntimeError("The claude command isn't installed here, so Haiku can't stand in.")
+    except (subprocess.TimeoutExpired, ValueError) as e:
+        raise Offline(f"Haiku didn't answer ({type(e).__name__})")
+    if d.get("is_error"):
+        raise Offline(str(d.get("result"))[:200])
+    return d.get("result") or "", d.get("usage", {}).get("output_tokens", 0)
+
+
+def fake(system, prompt, effort):
+    """Canned replies that only test the plumbing. Some are broken on purpose."""
+    n = int(hashlib.md5(re.sub(r"REF:.*", "", prompt).encode()).hexdigest(), 16)
+    if n % 17 == 0:
+        return "I cannot answer that {", 5
+    kind = prompt.rsplit("KIND:", 1)[-1].split()[0]
+    say = ["(canned) The stores worry me.", "(canned) Have you seen the ruins?", "(canned) I remember the pass.", "(canned) Then we'll speak again."][n % 4]
+    kind = ("act" if "Your choices now: " in prompt else "line") if kind == "idea" else kind
+    if kind == "act":
+        do = re.search(r"Your choices now: (.*)\.", prompt)[1].split(", ")
+        near = re.findall(r"(\w+) \([^)]*\), \d+ steps", prompt)
+        k = "say" if n % 3 == 0 and near else do[n // 7 % len(do)]
+        k = "eat" if "eaten yet" in prompt and n % 4 == 1 else "sleep" if "time for bed" in prompt and n % 2 else k
+        return json.dumps({"thought": "(canned) Let's see.", "do": k, "who": "everyone" if n % 5 == 0 and k == "say" else near[n % len(near)] if near else "Cob", "what": "(canned) Come with me to the river." if k in ("say", "court") else "river",
+                           "loud": ["normal", "normal", "quiet", "shout"][n // 3 % 4], "hours": 1 + n % 3, "aim": None, "remember": "(canned) Something happened." if n % 9 == 0 else None, "feel": {"who": near[0], "by": n % 5 - 2, "why": "(canned)"} if near and n % 6 == 0 else None}), 60
+    d = {"think": {"thought": "(canned) I hope nobody asks about the granary."}, "line": {"thought": "(canned) I should be careful.", "say": say, "share": ["glowing relic"] if n % 3 == 0 else [], "end": n % 5 == 0},
+         "after": {"remember": "(canned) We spoke, and it mattered.", "feel": n % 5 - 2, "why": "(canned) the way they spoke", "yes": n % 3 > 0, "next": None if n % 2 else {"do": "explore", "days": 2}},
+         "name": {"thought": "(canned) It worked!", "name": ["bright-stuff", "old trick", "Edda's way"][n % 3], "share": ["everyone", "family", "nobody"][n % 3], "remember": ""},
+         "recap": {"title": "(canned) A quiet stretch", "text": "(canned) People worked, talked and worried about food.", "moments": [0, 1], "threads": [{"id": 1 if n % 2 else None, "title": "(canned) Who knows what", "now": "(canned) Nobody has said it out loud yet.", "people": ["Hanne", "Osric"], "moment": 0, "done": False}]},
+         "chapter": {"title": "(canned) The season", "text": "(canned) A lot changed, and a lot didn't."}, "cast": {"now": "(canned) Busy, and a bit worried."},
+         "decide": {"thought": "(canned) Something must be done.", "do": ["forage", "talk", "gather", "hoard", "give", "explore", "nothing", "teach", "court", "try", "try"][n % 11], "who": ["Osric", "Edda", "Cob", "Edric", "Sunniva", "Kestrel", "Tyra"][n % 7], "about": "(canned) food", "days": 3, "remember": "(canned) I made up my mind."},
+         "year": {"thought": "(canned) The days turn.", "story": "(canned) A life so far.", "want": "(canned) peace", "do": "fish", "days": 4, "remember": "(canned) I looked back."}}[kind]
+    return "```json\n" + json.dumps(d) + "\n```", 60
+
+
+KINDS = {"qwen": (qwen, 1, "Qwen"), "haiku": (haiku, 5, "Haiku, standing in for Qwen"), "fake": (fake, 5, "canned test replies")}
+
+
+def parse(text):
+    a, b = text.find("{"), text.rfind("}")
+    if a < 0 or b < a:
+        return None
+    try:
+        d = json.loads(text[a:b + 1])
+        return d if isinstance(d, dict) else None
+    except ValueError:
+        return None
+
+
+class Model:
+    def __init__(self, kind, folder, used=0, limit=None, on_wait=None, retry=8, slots=None):
+        self.call, self.workers, self.label = KINDS[kind]
+        SEATS["most"] = slots
+        self.kind, self.path, self.n, self.limit, self.on_wait, self.retry = kind, os.path.join(folder, "asks.jsonl"), used, limit, on_wait, retry
+        self.fresh, self.reused, self.bad, self.seconds, self.tokens = 0, 0, 0, 0.0, 0
+        self.saved, self.stuck, self.lock = [], 0, threading.Lock()
+        if os.path.exists(self.path):
+            for line in open(self.path):
+                try:
+                    self.saved.append(json.loads(line))
+                except ValueError:
+                    break  # the last line was cut off
+
+    def wait(self, by, why=None):
+        """Say so once when the first request gets stuck, and once when the last one is through."""
+        with self.lock:
+            before, self.stuck = self.stuck, self.stuck + by
+            if self.on_wait and (before == 0 or self.stuck == 0):
+                self.on_wait(why)
+
+    def one(self, system, prompt, effort, check):
+        """Ask until the answer is usable, at most three times. Being offline doesn't count as a try."""
+        t0, tokens, bad = time.time(), 0, 0
+        for go in range(3):
+            waited = False
+            while True:
+                try:
+                    text, k = self.call(system, prompt if go == 0 else prompt + "\n\nYour last answer could not be read. Reply with one JSON object only, with exactly the keys asked for.", effort)
+                    break
+                except Offline as e:
+                    if not waited:
+                        self.wait(1, str(e))
+                    waited = True
+                    time.sleep(self.retry)
+                    t0 = time.time()
+            if waited:
+                self.wait(-1)
+            tokens += k
+            got = parse(text)
+            got = check(got) if got else None
+            if got:
+                return got, time.time() - t0, tokens, bad
+            bad += 1
+        return None, time.time() - t0, tokens, bad
+
+    # One request at a time, answered while the world goes on. Whoever sends it picks up the answer at a fixed moment, so the same
+    # season always comes out the same however fast the answers arrive.
+    outbox, spare = None, None
+
+    def start(self, job):
+        """Send a request. collect() gives the answer."""
+        s, p, _, _ = job
+        m, q = hashlib.md5((s + p).encode()).hexdigest()[:12], {"job": job, "res": None, "done": threading.Event()}
+        q["mark"] = m
+        if self.spare is None or self.spare[0] is not self.saved:  # answers left over from a run that was stopped
+            self.spare = (self.saved, {})
+            for r in self.saved[self.n:]:
+                self.spare[1].setdefault(r["mark"], []).append(r)
+        old = self.spare[1].get(m)
+        if old:
+            q["old"] = old.pop(0)
+            return q
+        if self.limit is not None and self.fresh >= self.limit:
+            raise Enough()
+        self.fresh += 1
+        if self.kind != "qwen":
+            q["res"] = self.one(*job)
+            return q
+        if self.outbox is None:
+            self.outbox = queue.PriorityQueue()
+            self.sent = 0
+            for _ in range(8):
+                threading.Thread(target=self.sender, daemon=True).start()
+        self.sent += 1
+        self.outbox.put((self.sent, q))
+        return q
+
+    def sender(self):
+        while True:
+            _, q = self.outbox.get()
+            try:
+                q["res"] = self.one(*q["job"])
+            except Exception as e:
+                q["res"] = e
+            q["done"].set()
+
+    def collect(self, q):
+        row = q.get("old")
+        if row:
+            self.reused += 1
+        else:
+            if self.kind == "qwen":
+                while not q["done"].wait(.5):  # wake up now and then, so a stop signal is noticed
+                    pass
+            if isinstance(q["res"], Exception):
+                raise q["res"]
+            got, sec, tok, bad = q["res"]
+            row = {"mark": q["mark"], "got": got, "sec": round(sec, 2), "tok": tok, "bad": bad, "prompt": q["job"][1]}
+            self.bad, self.seconds, self.tokens = self.bad + bad, self.seconds + sec, self.tokens + tok
+        if not (self.n < len(self.saved) and self.saved[self.n]["mark"] == row["mark"]):
+            cut = len(self.saved) > self.n
+            del self.saved[self.n:]
+            self.saved.append(row)
+            with open(self.path, "w" if cut else "a") as f:
+                for r in self.saved if cut else [row]:
+                    f.write(json.dumps(r) + "\n")
+        self.n += 1
+        return row["got"]
+
+    def ask(self, jobs):
+        """jobs: (system, prompt, effort, check). Answers come back in order, and None means every try was unusable."""
+        marks = [hashlib.md5((s + p).encode()).hexdigest()[:12] for s, p, _, _ in jobs]
+        out, base = [None] * len(jobs), self.n
+        todo = []
+        for i, m in enumerate(marks):
+            if base + i < len(self.saved) and self.saved[base + i]["mark"] == m:
+                out[i] = self.saved[base + i]["got"]
+                self.reused += 1
+            else:
+                todo.append(i)
+        if todo:
+            if self.kind == "qwen":
+                self.workers = qwen_slots()
+            if self.limit is not None and self.fresh + len(todo) > self.limit:
+                raise Enough()
+            if self.workers > 1 and len(todo) > 1:
+                ex = cf.ThreadPoolExecutor(self.workers)
+                try:
+                    res = list(ex.map(lambda i: self.one(*jobs[i]), todo))
+                finally:  # when told to stop, don't wait for replies nobody will use
+                    ex.shutdown(wait=False, cancel_futures=True)
+            else:
+                res = [self.one(*jobs[i]) for i in todo]
+            rows = {i: self.saved[base + i] for i in range(len(jobs)) if i not in todo}
+            for i, (got, sec, tok, bad) in zip(todo, res):
+                out[i] = got
+                rows[i] = {"mark": marks[i], "got": got, "sec": round(sec, 2), "tok": tok, "bad": bad, "prompt": jobs[i][1]}
+                self.fresh, self.bad, self.seconds, self.tokens = self.fresh + 1, self.bad + bad, self.seconds + sec, self.tokens + tok
+            cut = len(self.saved) > base
+            self.saved = self.saved[:base] + [rows[i] for i in range(len(jobs))]
+            with open(self.path, "w" if cut else "a") as f:
+                for r in self.saved if cut else self.saved[base:]:
+                    f.write(json.dumps(r) + "\n")
+        self.n += len(jobs)
+        return out

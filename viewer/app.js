@@ -1,0 +1,373 @@
+import { SHEETS, TEXTURES, sprite, raceSprite, draw, block, texture, hasArt, notesFor, loadArt, clearBlocks, sizeOf, shade } from "/viewer/art.js";
+import * as mind from "/viewer/mind.js";
+const $ = id => document.getElementById(id), DAY = 24, SEASONS = ["spring", "summer", "autumn", "winter"], WALL = 2.1;
+const cv = $("map"), ctx = cv.getContext("2d"), params = new URLSearchParams(location.search);
+let rec = params.get("run") || "alderford", M, map, events = [], chunks = new Map(), t = 0, playing = true, speed = 1, tab = "chronicle", sel = null, follow = false, roofMode = "auto", race = "human", showThoughts = true, eyes = false, part = "now";
+const live = /^\/play/.test(location.pathname) ? (await import("/viewer/play.js")).default : null; if (live) { rec = "live"; showThoughts = false; eyes = true; tab = "me"; }
+const cam = { x: 78, y: 68, z: 26 }, SPEEDS = [[.5, "half"], [1, "1×"], [3, "3×"], [10, "10×"], [30, "30×"], [120, "120×"], [600, "600×"]], HOURS_PER_SEC = .16;
+const json = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.json(); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+// ---- the recording ----------------------------------------------------------------------------
+async function refresh() {
+  const m = await json(`/recordings/${rec}/manifest.json`);
+  if (M && m.chunks === M.chunks && m.end === M.end && m.complete === M.complete && !m.waiting === !M.waiting && !m.stopped === !M.stopped) return; if (M && (m.chunks < M.chunks || m.seed !== M.seed)) return location.reload();
+  m.byId = Object.fromEntries(m.people.map(p => [p.id, p])); m.fields ||= map.fields; M = m; events = (await (await fetch(`/recordings/${rec}/events.json`)).text()).trim().split("\n").filter(Boolean).map(l => JSON.parse(l)).sort((a, b) => a.t - b.t);
+  const lines = async f => { const r = await fetch(`/recordings/${rec}/${f}`); return r.ok ? (await r.text()).trim().split("\n").filter(Boolean).map(l => JSON.parse(l)).sort((a, b) => a.t - b.t) : []; };
+  mind.load(await lines("minds.json")); mind.setLore(await lines("lore.json")); $("minds").textContent = M.minds ? `Minds: ${M.minds}` : "Simple rules, no thoughts"; $("thoughts").hidden = !M.minds; document.querySelector("[data-tab=talk]").hidden = !M.minds;
+  M.byId = Object.fromEntries(M.people.map(p => [p.id, p])); M.fields ||= map.fields; drawTicks(); panel(true);
+}
+async function readStory() { const r = await fetch(`/recordings/${rec}/story.json`), s = r.ok ? await r.json() : null; if (s?.upto !== mind.story?.upto) { mind.setStory(s); panel(true); } }
+function chunkAt(time) {
+  if (live) return live.chunk ? [0, live.chunk] : null;
+  const n = Math.min(M.chunks - 1, Math.floor(time / M.chunkHours)), want = i => { if (i < 0 || i >= M.chunks || chunks.has(i)) return; chunks.set(i, null); json(`/recordings/${rec}/chunk_${String(i).padStart(5, "0")}.json`).then(c => chunks.set(i, c), () => chunks.delete(i)); };
+  want(n); want(n + 1); for (const k of chunks.keys()) if (Math.abs(k - n) > 5) chunks.delete(k);
+  const c = chunks.get(n); return c ? [n, c] : null;
+}
+// The state of every block, field and tree at the current moment.
+let S = { n: -1 };
+function world(time) {
+  const got = chunkAt(time); if (!got) return null; const [n, c] = got;
+  if (S.n !== n || S.run !== rec || time < S.t) { S = { n, run: rec, i: 0, c, o: { ...c.start.o }, f: [...c.start.f].map(Number), floor: { ...c.start.floor }, wall: { ...c.start.wall }, roof: { ...c.start.roof }, v: Math.random() }; }
+  while (S.i < c.changes.length && c.changes[S.i][0] <= time) { const [, k, i, v] = c.changes[S.i++]; if (k === "o") { if (v === null) delete S.o[i]; else S.o[i] = v; } else if (k === "f") S.f[i] = v; else { S[k][i] = v; S.v = Math.random(); } }
+  S.t = time; S.day = c.days[Math.min(c.days.length - 1, Math.max(0, Math.floor((time - c.t0) / DAY)))]; return S;
+}
+// Where someone is, and what they're doing, at a moment.
+function at(id, time, c) {
+  if (live && id === live.me) return live.where();
+  const L = c.legs[id]; if (!L || !L.length || time < L[0][0]) return null; let a = 0, b = L.length - 1;
+  while (a < b) { const m = (a + b + 1) >> 1; if (L[m][0] <= time) a = m; else b = m - 1; }
+  const [t0, t1, act, p, why] = L[a]; if (act !== "walk" || p.length < 4) return { x: p[0], y: p[1], act, why, leg: a, L };
+  let len = 0; const segs = []; for (let i = 0; i + 3 < p.length; i += 2) { const d = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]); segs.push(d); len += d; }
+  const f = Math.min(1, (time - t0) / Math.max(1e-6, t1 - t0)); let d = f * len;
+  for (let i = 0; i < segs.length; i++) { if (d <= segs[i] || i === segs.length - 1) { const k = segs[i] ? Math.min(1, d / segs[i]) : 0, j = i * 2, dx = p[j + 2] - p[j], dy = p[j + 3] - p[j + 1]; return { x: p[j] + dx * k, y: p[j + 1] + dy * k, act: f >= 1 ? "stand" : "walk", why, dx, dy, dist: f * len, leg: a, L }; } d -= segs[i]; }
+}
+const clock = h => `${String(Math.floor(h % 24)).padStart(2, "0")}:${String(Math.floor(h % 1 * 60)).padStart(2, "0")}`;
+const season = time => Math.floor(time / DAY) % M.yearDays / 24 | 0;
+const dateOf = time => { const d = Math.floor(time / DAY); return `Day ${d % 24 + 1} of ${SEASONS[season(time)]}, year ${Math.floor(d / M.yearDays) + 1}`; };
+const latest = (rows, i, v, id, time, start) => { let out = start; for (const r of rows || []) if (r[i] === id && r[0] <= time) out = r[v]; return out; };
+const homeOf = (p, time) => { const moves = (M.homes || []).filter(r => r[1] === p.id); return moves.length ? latest(moves, 1, 2, p.id, time, p.home0 ?? moves[0][2]) : p.home; };
+const roleOf = (p, time) => latest(M.roles, 1, 2, p.id, time, (M.roles || []).some(r => r[1] === p.id) ? "child" : p.role), grownAt = p => p.grown ?? 13, jobOf = (p, time) => ageOf(p, time) < grownAt(p) ? "child" : roleOf(p, time);
+const raceOf = p => p.race && p.race !== "human" ? p.race : "", mateOf = (p, time) => { let m = null; for (const [at, a, b] of M.unions || []) if (at <= time && (a === p.id || b === p.id)) m = a === p.id ? b : a; return m || (p.partner && !(M.unions || []).some(u => u.includes(p.id)) ? p.partner : null); };
+const ageOf = (p, time) => p.dob != null ? Math.floor((time - p.dob) / DAY / M.yearDays) : p.born != null ? Math.floor((time - p.born) / DAY / M.yearDays) : p.age0 + Math.floor(time / DAY / M.yearDays);
+const isAlive = (p, time) => (p.left == null || time < p.left) && (p.came == null || time >= p.came) && (p.born == null || time >= p.born) && (p.died == null || time < p.died);
+
+// ---- ground: painted in 16-tile squares, with soft irregular edges ----------------------------------
+const GROUND = {}, PX = 16, SQ = 16, names = ["deep water", "shallow water", "sand", "*grass", "forest floor", "marsh", "rock", "bare earth", "dirt road", "ploughed field", "shallow water"];
+const GRASS = [["#6d9a45", "#7dab50", "#5f8a3d"], ["#7a9a40", "#8aa94a", "#6b8a38"], ["#a08a42", "#b0974a", "#8d7839"], ["#a9ad8f", "#bcc0a6", "#979c7e"], ["#dfe6ea", "#edf2f4", "#cfd9df"]];
+const COL = { 0: ["#2f5f86", "#356a92", "#29557a"], 1: ["#4a86a4", "#5793b0", "#417b99"], 2: ["#d1b87e", "#dcc58d", "#c4a96f"], 4: ["#54703a", "#5f7c41", "#4a6333"], 5: ["#5d6d44", "#6b7b4c", "#4c6152"], 6: ["#8a837a", "#978f85", "#7a736b"], 7: ["#9c7c52", "#a8885d", "#8f7049"], 8: ["#ab9066", "#b79c71", "#9b815a"], 9: ["#7a5636", "#865f3d", "#674729"] };
+const WINTER = { 4: ["#7b7c5c", "#898a69", "#6d6e50"], 5: ["#77806c", "#858e79", "#69725f"] };
+const rgb = Object.create(null), toRgb = h => rgb[h] ||= [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const hash = (x, y) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
+const wob = (x, y) => { const s = 6, a = Math.floor(x / s), b = Math.floor(y / s), f = x / s - a, g = y / s - b, l = (p, q, k) => p + (q - p) * k; return l(l(hash(a, b), hash(a + 1, b), f), l(hash(a, b + 1), hash(a + 1, b + 1), f), g) - .5; };
+let texData = {}, paintUntil = 0;
+function texPixels(n) { if (n in texData) return texData[n]; const c = texture(n); return texData[n] = c ? c.getContext("2d").getImageData(0, 0, c.width, c.height) : null; }
+function ground(cx, cy, look) {
+  const key = `${cx},${cy},${look}`; if (GROUND[key]) return GROUND[key]; if (performance.now() > paintUntil) { for (const l of [2, 1, 3, 4, 0]) if (GROUND[`${cx},${cy},${l}`]) return GROUND[`${cx},${cy},${l}`]; return null; }
+  const c = new OffscreenCanvas(SQ * PX, SQ * PX), g = c.getContext("2d"), im = g.createImageData(SQ * PX, SQ * PX), d = im.data;
+  const grass = GRASS[look], gname = ["spring grass", "summer grass", "autumn grass", "autumn grass", "snow"][look], T = (x, y) => map.terrain[Math.max(0, Math.min(map.h - 1, y))].charCodeAt(Math.max(0, Math.min(map.w - 1, x))) - 65;
+  for (let py = 0; py < SQ * PX; py++) for (let px = 0; px < SQ * PX; px++) {
+    const wx = cx * SQ * PX + px, wy = cy * SQ * PX + py; let k = T(wx / PX | 0, wy / PX | 0);
+    if (k !== 9 && k !== 10) { const q = T((wx + wob(wx, wy) * 26) / PX | 0, (wy + wob(wx + 900, wy) * 26) / PX | 0); if (q !== 9 && q !== 10) k = q; }
+    if (k === 10) k = 1;
+    const i = (py * SQ * PX + px) * 4, tx = texPixels(k === 3 ? gname : names[k]); let col;
+    if (tx) { const j = ((wy * 2 % tx.height) * tx.width + wx * 2 % tx.width) * 4; col = [tx.data[j], tx.data[j + 1], tx.data[j + 2]]; }
+    else {
+      const set = k === 3 || look === 4 && k > 3 && k < 9 ? grass : look === 3 && WINTER[k] || COL[k], r = hash(wx, wy), patch = hash(wx >> 2, wy >> 2); col = toRgb(set[r > .93 ? 1 : r < .06 ? 2 : patch > .8 ? 1 : 0]);
+      if (k === 3 && look < 3 && hash(wx, wy >> 1) > .985) col = toRgb(set[2]); if (k < 2 && hash(wx >> 3, wy) > .965) col = toRgb(["#4a80a8", "#7fb4c8"][k]); if (k === 9 && wy % 8 < 2) col = toRgb("#5c3f26");
+    }
+    d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
+  }
+  g.putImageData(im, 0, 0); return GROUND[key] = c;
+}
+const lookOf = (time, day) => { const s = season(time); return s < 3 ? s : day && (day.sky === "snow" || day.sky === "blizzard" || day.temp <= 0) ? 4 : 3; };
+
+// ---- drawing the world -----------------------------------------------------------------------------
+let W = 0, H = 0, hover = null, buildingsOpen = {}, hits = [], last = 0, stalled = false;
+const sx = x => (x - cam.x) * cam.z + W / 2, sy = y => (y - cam.y) * cam.z + H / 2, wx = X => (X - W / 2) / cam.z + cam.x, wy = Y => (Y - H / 2) / cam.z + cam.y;
+function resize() { const r = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = W * r; cv.height = H * r; ctx.setTransform(r, 0, 0, r, 0, 0); if (M) drawTicks(); }
+let point = null; const TREES = new Set(["oak", "birch", "pine", "dead tree"]);
+const RUIN = new Set(SHEETS[11][1]);
+function objectName(o, i, s, se, look) {
+  const c = s.o[i]; if (c === "gone") return null; if (c === "tree stump") return "tree stump"; if (o.k === "berry bush") return `berry bush ${c === "picked" ? 4 : [2, 3, 3, 1][se]}`;
+  if (o.k === "oak") return look === 4 ? "oak snow" : se === 2 ? "oak autumn" : se === 3 ? "dead tree" : "oak"; if (o.k === "birch" && se === 3) return "dead tree"; return o.k;
+}
+const roleRow = (p, age, role = roleOf(p, t)) => age < Math.min(13, grownAt(p)) ? "child" : role === "traveller" ? "trader" : role === "elder" || age > (p.old ?? 62) ? "elder" : ["smith", "hunter", "trader", "fighter"].includes(role) ? role : p.sex === "f" ? "woman farmer" : "man farmer";
+const WORK = new Set(["farm", "forage", "chop", "build", "craft", "cook", "hunt", "explore", "fish"]);
+
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now; if (!M || !map) return;
+  const talk = !live && speed <= 10 && inFocus(); if (live) { t = live.step(dt, t); const a = live.me && live.where(); if (a) { const k = Math.min(1, dt * 7); cam.x += (a.x - cam.x) * k; cam.y += (a.y - .8 - cam.y) * k; } } else if (playing && !stalled) { t += talk ? dt * speed / Math.min(speed, 1) * readRate(talk) : dt * speed * HOURS_PER_SEC; if (t >= M.end - .01) { t = M.end - .01; if (M.complete) setPlay(false); } }
+  const s = world(t); stalled = !s; if (!s) { $("status").textContent = "Loading"; return; }
+  if (follow && sel?.p) { const a = at(sel.p, t, s.c); if (a) { cam.x += (a.x - cam.x) * Math.min(1, dt * 6); cam.y += (a.y - .8 - cam.y) * Math.min(1, dt * 6); } }
+  render(s, dt); ui(s);
+}
+// The conversation being watched: the selected person's, or whichever is nearest the middle of the screen.
+function inFocus() {
+  const on = mind.talkAt(t); if (!on.length) return null; if (sel?.p) { const mine = on.find(k => k.who.includes(sel.p)); if (mine || follow) return mine || null; }
+  const near = on.map(k => [Math.hypot(k.at[0] - cam.x, k.at[1] - cam.y), k]).sort((a, b) => a[0] - b[0])[0]; return Math.abs(sx(near[1].at[0]) - W / 2) < W * .48 && Math.abs(sy(near[1].at[1]) - H / 2) < H * .48 && cam.z > 12 ? near[1] : null;
+}
+// What was heard is only shown in a foreign tongue when most of those listening didn't follow it, and never for a player's own words.
+const strange = (k, l) => l.raw && !M.byId[l.who]?.player && Object.keys(l.got || {}).length * 2 > new Set([...k.who, ...(k.heard || [])].filter(i => i !== l.who)).size;
+const readRate = k => { const n = mind.lineAt(k, t), l = k.lines[n], sec = 1.3 + l.say.length / 17 + (showThoughts ? l.thought.length / 26 : 0); return (mind.lineEnd(k, n) - l.t) / sec; };
+let said = "";
+function bubble(s) {
+  if (live) return live.bubbles(s);
+  const el = $("bubble"), k = speed <= 10 ? inFocus() : null; if (!k) { if (said) { el.hidden = true; said = ""; } return; }
+  const n = mind.lineAt(k, t), l = k.lines[n], a = at(l.who, t, s.c); if (!a) return; const id = `${k.t},${n},${showThoughts}`;
+  if (id !== said) { said = id; el.innerHTML = `<b>${esc(M.byId[l.who].name)}${strange(k, l) ? `<small> in ${esc(M.tongues?.[l.in] || l.in)}</small>` : ""}</b>${showThoughts && l.thought ? `<i>${esc(l.thought)}</i>` : ""}${strange(k, l) ? `<p class="raw">${esc(l.raw)}</p>` : ""}<p>${esc(l.say)}</p>`; el.hidden = false; }
+  const w = el.offsetWidth, h = el.offsetHeight, X = Math.max(8, Math.min(W - w - 8, sx(a.x) - w / 2)), Y = Math.max(56, Math.min(H - h - 8, sy(a.y - 2.25) - h - 8)); el.style.transform = `translate(${X | 0}px,${Y | 0}px)`; el.style.setProperty("--tip", Math.max(14, Math.min(w - 14, sx(a.x) - X)) + "px");
+}
+function sight(s) { // the world as the selected person knows it
+  const who = live ? live.me : sel?.p; if (!eyes || !who) return; const a = at(who, t, s.c); if (!a) return; const i = Math.max(0, Math.floor((t - s.c.t0) / DAY)); let packed = live ? live.seen : s.c.start.seen?.[who]; if (!live) for (let d = 0; d < i; d++) packed = s.c.days[d]?.seen?.[who] || packed; packed ||= s.c.days[i]?.seen?.[who];
+  mind.fog(ctx, map, mind.unpack(packed), a.act === "sleep" ? null : mind.view(a.x, a.y, mind.rangeAt(t, s.day.sky, season(t) === 3), map, s.wall, S.v), sx(0), sy(0), cam.z);
+  ctx.font = "600 12px Avenir Next, sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "#0e1016"; for (const [n, q] of Object.entries(mind.mindAt(who, t).places)) { const T = q.by ? `${n}?` : n; ctx.strokeText(T, sx(q.x), sy(q.y)); ctx.fillStyle = q.by ? "#c9b98a" : "#ffe2a0"; ctx.fillText(T, sx(q.x), sy(q.y)); }
+}
+function render(s, dt) {
+  const z = cam.z, x0 = wx(0) - 5, x1 = wx(W) + 5, y0 = wy(0) - 2, y1 = wy(H) + 9, se = season(t), look = lookOf(t, s.day); hits = [];
+  ctx.fillStyle = "#1d211c"; ctx.fillRect(0, 0, W, H); ctx.imageSmoothingEnabled = z < PX; paintUntil = performance.now() + 14;
+  for (let cy = Math.max(0, Math.floor(y0 / SQ)); cy * SQ < Math.min(map.h, y1); cy++) for (let cx = Math.max(0, Math.floor(x0 / SQ)); cx * SQ < Math.min(map.w, x1); cx++) { const X = Math.floor(sx(cx * SQ)), Y = Math.floor(sy(cy * SQ)); const G = ground(cx, cy, look), gw = Math.floor(sx((cx + 1) * SQ)) - X, gh = Math.floor(sy((cy + 1) * SQ)) - Y; if (G) ctx.drawImage(G, X, Y, gw, gh); else { ctx.fillStyle = GRASS[look][0]; ctx.fillRect(X, Y, gw, gh); } }
+  ctx.fillStyle = "#1d211c"; ctx.fillRect(0, sy(map.h), W, H); ctx.fillRect(sx(map.w), 0, W, H);
+  // the bridge deck
+  for (let y = Math.max(0, y0 | 0); y < Math.min(map.h, y1); y++) for (let x = Math.max(0, x0 | 0); x < Math.min(map.w, x1); x++) if (map.terrain[y].charCodeAt(x) === 75) ctx.drawImage(block("planks", "floor", x % 3), sx(x), sy(y), z + .7, z + .7);
+  // which roofs are lifted
+  const auto = z >= 24, B = M.buildings, focus = live?.me ? live.where() : sel?.p ? at(sel.p, t, s.c) : null, unseen = live?.me && eyes ? live.unseen(s, focus) : null;
+  for (const b of B) { const inside = p => p && p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.d, want = roofMode === "off" || roofMode === "auto" && (auto || sel?.b === b.id || inside(focus)) ? 1 : 0; b.open = buildingsOpen[b.id] = (buildingsOpen[b.id] ?? want) + (want - (buildingsOpen[b.id] ?? want)) * Math.min(1, dt * 7); if (Math.abs(b.open - want) < .01) b.open = buildingsOpen[b.id] = want; }
+  const inB = (x, y) => B.find(b => x > b.x + .2 && x < b.x + b.w - .2 && y > b.y + .2 && y < b.y + b.d), list = [];
+  const seen = (x, y, m = 0) => x > x0 - m && x < x1 + m && y > y0 && y < y1 + m;
+  for (const k in s.floor) { const [x, y] = k.split(",").map(Number); if (seen(x, y)) ctx.drawImage(block(s.floor[k], "floor", (x * 7 + y * 3) % 5), sx(x), sy(y), z + .7, z + .7); }
+  for (let i = map.fields.length; i < M.fields.length; i++) { const f = M.fields[i]; if (s.f[i] === undefined || !seen(f.x, f.y)) continue; if (s.f[i] === 5) { ctx.fillStyle = "#6b4a2c44"; ctx.fillRect(sx(f.x), sy(f.y), z + .7, z + .7); continue; } const tx = texture("ploughed field"); if (tx) ctx.drawImage(tx, f.x * 32 % tx.width, f.y * 32 % tx.height, 32, 32, sx(f.x), sy(f.y), z + .7, z + .7); else { ctx.fillStyle = COL[9][0]; ctx.fillRect(sx(f.x), sy(f.y), z + .7, z + .7); } }
+  for (let i = 0; i < M.fields.length; i++) { const f = M.fields[i]; if (s.f[i] && s.f[i] < 5 && seen(f.x, f.y)) list.push([f.y + .9, () => draw(ctx, `${f.crop} ${s.f[i]}`, sx(f.x + .5), sy(f.y + .95), z)]); }
+  // trees turn see-through when someone is behind or under them, around whoever you follow, and under the pointer
+  const folk = z > 9 ? M.people.filter(p => isAlive(p, t)).map(p => at(p.id, t, s.c)).filter(a => a && seen(a.x, a.y)) : [], clearing = o => {
+    if (!TREES.has(o.k)) return 1; let c = 1; if (focus) c = Math.min(c, Math.max(.07, (Math.hypot(o.x - focus.x, o.y - 1.5 - focus.y) - 5) / 5)); if (point && z > 9) c = Math.min(c, Math.max(.12, (Math.hypot(o.x - wx(point[0]), o.y - 2 - wy(point[1])) - 1.5) / 2.5));
+    for (const a of folk) if (a.y < o.y + .1 && a.y > o.y - 6 && Math.abs(a.x - o.x) < 3) c = Math.min(c, .2); return Math.min(1, c); };
+  map.objects.forEach((o, i) => { if (!seen(o.x, o.y, 2)) return; const n = objectName(o, i, s, se, look); if (!n) return; const alpha = n === "tree stump" ? 1 : clearing(o); list.push([/mosaic|road/.test(n) ? o.y - 3 : o.y, () => draw(ctx, n, sx(o.x), sy(o.y), z, { alpha, flip: i % 2 === 1 && !RUIN.has(n), grow: RUIN.has(n) ? 1 : .86 + hash(i, 3) * .28 })]); });
+  const table = { "woven rug seen from above": -9, bench: .1 };
+  for (const it of M.items) { if (it.from > t || !seen(it.x, it.y, 2)) continue; const b = inB(it.x + .5, it.y + .5); list.push([it.y + (table[it.k] ?? it.d - .12), () => { if (b && b.open < .05 && b.roofed) return; draw(ctx, it.k, sx(it.x + it.w / 2), sy(it.y + it.d - .04), z); if (it.k === "campfire" || /hearth/.test(it.k)) smoke(it.x + it.w / 2, it.y - (b ? 2 : .8)); }]); }
+  // walls: the front of a house drops low when its roof is lifted, so you can see in
+  for (const b of B) b.roofed = false;
+  for (const k in s.roof) { const [x, y] = k.split(",").map(Number), b = B.find(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.d); if (b) { b.roofed = true; } }
+  for (const k in s.wall) {
+    const [x, y] = k.split(",").map(Number); if (!seen(x, y, 1)) continue; const [mat, kind] = s.wall[k].split(":"), b = B.find(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.d);
+    if (mat === "fence") { list.push([y + .8, () => fence(x, y, kind, s.wall)]); continue; }
+    list.push([y + .98, () => {
+      const front = b && y === b.y + b.d - 1, open = b ? b.roofed ? b.open : 1 : 1, h = front ? WALL - (WALL - .12) * open : WALL, X = sx(x), base = sy(y + 1), v = (x * 5 + y) % 6, south = s.wall[`${x},${y + 1}`], hz = h * z;
+      if (kind === "door") { // an opening you can walk through
+        if (open < .98) { const fh = hz; ctx.fillStyle = "#2a1c15"; ctx.fillRect(X, base - fh, z + .7, fh); ctx.fillStyle = "#7a4f28"; ctx.fillRect(X + z * .1, base - fh * .94, z * .8, fh * .94); ctx.fillStyle = "#5a3a22"; for (let i = 1; i < 4; i++) ctx.fillRect(X + z * (.1 + i * .2), base - fh * .94, Math.max(1, z * .03), fh * .94); ctx.fillStyle = "#c9a24a"; ctx.fillRect(X + z * .72, base - fh * .45, Math.max(1, z * .09), Math.max(1, z * .09)); }
+        else { ctx.fillStyle = "#5a3a22"; ctx.fillRect(X, base - z * .3, z * .12, z * .3); ctx.fillRect(X + z * .9, base - z * .3, z * .12, z * .3); ctx.fillStyle = "#8a6b48"; ctx.fillRect(X + z * .12, base - z, z * .78, z); }
+        return;
+      }
+      if (!south || front || b && y === b.y + b.d - 2 && open > .02) { const c = block(mat, "face", v); ctx.imageSmoothingEnabled = c.width > z; ctx.drawImage(c, 0, c.height * (1 - Math.min(1, h / WALL)), c.width, c.height * Math.min(1, h / WALL), X, base - hz, z + .7, hz); }
+      ctx.drawImage(block(mat, "top"), X, base - hz - z, z + .7, z + .7);
+      if (kind === "window" && h > 1.6) { ctx.fillStyle = "#3a281d"; ctx.fillRect(X + z * .14, base - z * 1.55, z * .72, z * .72); ctx.fillStyle = night() > .3 ? "#ffc861" : "#7fa9b5"; ctx.fillRect(X + z * .22, base - z * 1.47, z * .56, z * .56); ctx.fillStyle = "#3a281d"; ctx.fillRect(X + z * .47, base - z * 1.5, z * .06, z * .6); }
+    }]);
+  }
+  for (const b of B) if (b.roofed && seen(b.x + b.w / 2, b.y + b.d / 2, 9)) list.push([b.y + b.d + .02, () => roof(b, s)]);
+  for (const a of M.animals) { if (a.died != null && t >= a.died || a.born && t < a.born) continue; const p = at(a.id, t, s.c); if (!p || !seen(p.x, p.y) || unseen?.(p)) continue; list.push([p.y, () => { const hop = p.act === "walk" ? Math.abs(Math.sin(p.dist * 5)) * .06 : 0; draw(ctx, a.k, sx(p.x), sy(p.y - hop), z, { flip: p.dx !== undefined ? p.dx < 0 : hash(p.leg, a.id.length) > .5 }); }]); }
+  const beds = [];
+  for (const p of M.people) {
+    if (!isAlive(p, t)) continue; const a = at(p.id, t, s.c); if (!a || !seen(a.x, a.y) || unseen?.(a)) continue; const b = inB(a.x, a.y), hidden = b && b.roofed && b.open < .05, age = ageOf(p, t); if (hidden || age < 1) continue;
+    list.push([a.y + (a.act === "sleep" ? 1 : 0), () => person(p, a, age, z)]);
+  }
+  list.sort((a, b) => a[0] - b[0]); for (const [, f] of list) f();
+  light(s); if (speed <= 10) weather(s.day); sight(s); bubble(s);
+  for (const [p, a, top] of hits) if (sel?.p === p.id || hover === p.id || z > 46 || live?.close(p.id)) { ctx.font = "600 13px Avenir Next, sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "#1d211ccc"; ctx.strokeText(p.name, sx(a.x), top - 6); ctx.fillStyle = sel?.p === p.id ? "#ffd98a" : "#fff"; ctx.fillText(p.name, sx(a.x), top - 6); }
+}
+function person(p, a, age, z) {
+  const row = roleRow(p, age), full = grownAt(p) + 3, grow = row === "child" ? .72 + age / 13 * .4 : age < full ? .9 : 1, own = p.race || "human", base = `${race !== "human" ? race : "human"} ${row} `; let view = "front", flip = false, y = a.y, opt = { grow };
+  if (a.act === "walk") { if (Math.abs(a.dx) > Math.abs(a.dy) * .8) { view = "side"; flip = a.dx < 0; } else view = a.dy < 0 ? "back" : "front"; if (speed <= 10) y -= Math.abs(Math.sin(a.dist * 3.4)) * .07; }
+  else if (a.act === "sleep") { opt.cropBottom = .62; const h = sizeOf(base.replace("human", own) + "front").h * grow; y = a.y - .15 + h * .62; }
+  else if (WORK.has(a.act)) { view = "work"; flip = hash(p.id.length * 7 + a.leg, 5) > .5; if (speed <= 3) y -= Math.max(0, Math.sin(t * 40 + p.id.charCodeAt(1))) * .05; }
+  else if (live && live.facing(p.id, a, s => at(s, t, S.c)) !== null) { view = "side"; flip = live.facing(p.id, a, s => at(s, t, S.c)); if (live.speaking === p.id) y -= Math.abs(Math.sin(performance.now() / 170)) * .035; }
+  else if (a.act === "talk" && mind.talkAt(t, p.id)[0]) { const k = mind.talkAt(t, p.id)[0], q = k.who.find(i => i !== p.id), o = at(q, t, S.c); view = "side"; flip = !!o && o.x < a.x; if (k.lines[mind.lineAt(k, t)].who === p.id && playing) y -= Math.abs(Math.sin(performance.now() / 170)) * .035; }
+  else if (a.act === "eat" || a.act === "talk") view = hash(a.leg, p.id.charCodeAt(1)) > .5 ? "front" : "side", flip = a.x > 78.5;
+  else if (a.act === "play" && speed <= 10) y -= Math.abs(Math.sin(t * 25)) * .14;
+  const n = raceSprite(own, hasArt(base + "front") && !hasArt(base + view) ? base + "front" : base + view);
+  if (a.act !== "sleep") { ctx.fillStyle = "#00000030"; ctx.beginPath(); ctx.ellipse(sx(a.x), sy(a.y), z * .38, z * .15, 0, 0, 7); ctx.fill(); }
+  if (sel?.p === p.id || live?.me === p.id) { ctx.strokeStyle = "#ffd98a"; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(sx(a.x), sy(a.y), z * .55, z * .24, 0, 0, 7); ctx.stroke(); }
+  const d = draw(ctx, n, sx(a.x), sy(y), z, { ...opt, flip }); hits.push([p, a, sy(y) - d.h, d]);
+}
+function fence(x, y, kind, wall) { const z = cam.z, X = sx(x), Y = sy(y + .8), side = wall[`${x},${y + 1}`] || wall[`${x},${y - 1}`], across = wall[`${x + 1},${y}`] || wall[`${x - 1},${y}`]; ctx.fillStyle = "#4a3222"; ctx.fillRect(X + z * .4, Y - z * .95, z * .2, z * .95); ctx.fillStyle = kind ? "#a9793f" : "#8a6036"; if (across) { ctx.fillRect(X, Y - z * .82, z + 1, z * .14); ctx.fillRect(X, Y - z * .45, z + 1, z * .14); } if (side && !(across && kind)) { ctx.fillRect(X + z * .43, Y - z * 1.2, z * .14, z * 1.2); } }
+const roofCache = {};
+function roof(b, s) {
+  const alpha = 1 - b.open; if (alpha < .02) return; const z = cam.z, mat = Object.values(s.roof).length && s.roof[`${b.x},${b.y}`] || "thatch", R = 1.7, f = r => b.y + r - WALL - R * (1 - Math.abs(r - b.d / 2) / (b.d / 2)), snow = lookOf(t, s.day) === 4;
+  const key = `${b.id},${S.v},${snow}`; let c = roofCache[b.id];
+  if (c?.key !== key) { // painted once, then reused
+    const q = 16, o = new OffscreenCanvas((b.w + 1) * q, (b.d + R + 2) * q), g = o.getContext("2d"), top = f(0) - .3; c = roofCache[b.id] = { key, o, top, w: b.w + 1, h: b.d + R + 2 };
+    for (let r = 0; r < b.d; r++) for (let i = 0; i < b.w; i++) {
+      if (!s.roof[`${b.x + i},${b.y + r}`]) continue; const a = f(r), e = f(r + 1), back = r + .5 < b.d / 2, X = (i + .5) * q, l = i === 0 ? q * .45 : 0, w = q + l + (i === b.w - 1 ? q * .45 : 0), Y = (Math.min(a, e) - top) * q, h = Math.abs(e - a) * q + (r === b.d - 1 ? q * .45 : 0) + 1;
+      g.drawImage(block(mat, "roof", (i * 3 + r) % 4), 0, 0, block(mat, "roof").width, block(mat, "roof").height, X - l, Y, w, h); g.fillStyle = snow ? "#f2f6f8cc" : back ? "#0000003d" : "#0000"; g.fillRect(X - l, Y, w, h); if (r === b.d - 1) { g.fillStyle = "#2b1d1a88"; g.fillRect(X - l, Y + h - 1.5, w, 1.5); }
+    }
+    g.fillStyle = "#5a3a22"; if (Object.keys(s.roof).length) { const m = Math.floor(b.d / 2); if (s.roof[`${b.x},${b.y + m}`] && s.roof[`${b.x + b.w - 1},${b.y + m}`]) g.fillRect(1, (f(b.d / 2) - top) * q - 1, (b.w + .9) * q, 2.5); }
+  }
+  ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = z < 16; ctx.drawImage(c.o, sx(b.x - .5), sy(c.top), c.w * z, c.h * z); ctx.globalAlpha = 1;
+}
+const puffs = (x, y, k) => { const a = (performance.now() / 2600 + k / 3) % 1; ctx.fillStyle = `rgba(225,225,220,${.28 * (1 - a)})`; ctx.beginPath(); ctx.arc(sx(x + Math.sin(a * 5 + k) * .3), sy(y - a * 3), cam.z * (.15 + a * .45), 0, 7); ctx.fill(); };
+function smoke(x, y) { if (cam.z > 9 && speed <= 30) for (let k = 0; k < 3; k++) puffs(x, y, k); }
+const night = () => { if (speed > 30) return 0; const h = t % 24, w = season(t) === 3 ? 1.3 : 0; return Math.max(0, Math.min(1, h < 12 ? (6.6 + w - h) / 1.8 : (h - (19 - w)) / 1.8)); };
+let shadeCv = null;
+function light(s) {
+  const n = night(); if (n <= 0) return; const q = 4, w = Math.ceil(W / q), h = Math.ceil(H / q); if (!shadeCv || shadeCv.width !== w || shadeCv.height !== h) shadeCv = new OffscreenCanvas(w, h);
+  const g = shadeCv.getContext("2d"); g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, w, h); g.fillStyle = `rgba(16,22,58,${.62 * n})`; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "destination-out";
+  for (const it of M.items) { const fire = it.k === "campfire", hearth = /hearth/.test(it.k); if (!fire && !hearth || it.from > t) continue; const b = hearth && M.buildings.find(b => it.x > b.x && it.x < b.x + b.w && it.y > b.y && it.y < b.y + b.d); if (b && b.open < .3) continue; const r = (fire ? 8 : 5.5) * cam.z / q * (1 + Math.sin(performance.now() / 130 + it.x) * .02), X = sx(it.x + it.w / 2) / q, Y = sy(it.y + .5) / q, gr = g.createRadialGradient(X, Y, 0, X, Y, r); gr.addColorStop(0, "rgba(0,0,0,.95)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(X - r, Y - r, r * 2, r * 2); }
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(shadeCv, 0, 0, W, H);
+}
+function weather(d) { if (!d) return; const now = performance.now() / 1000, rain = d.sky === "rain" || d.sky === "storm", snow = d.sky === "snow" || d.sky === "blizzard"; if (!rain && !snow) return; ctx.strokeStyle = "#c4dcea66"; ctx.fillStyle = "#ffffffcc"; ctx.lineWidth = 1; ctx.beginPath(); for (let i = 0; i < (d.sky === "storm" || d.sky === "blizzard" ? 420 : 200); i++) { const v = rain ? 620 : 55, X = (hash(i, 1) * W * 1.2 + (rain ? now * 90 : Math.sin(now + i) * 20)) % W, Y = (hash(i, 2) * H + now * v * (.8 + hash(i, 4) * .4)) % H; if (rain) { ctx.moveTo(X, Y); ctx.lineTo(X + 2, Y + 11); } else ctx.fillRect(X, Y, 2.5, 2.5); } if (rain) { ctx.stroke(); ctx.fillStyle = "#1b2a3a22"; ctx.fillRect(0, 0, W, H); } }
+
+// ---- panels ------------------------------------------------------------------------------------------
+let uiAt = 0, lastKey = "";
+function ui(s) {
+  $("head").style.left = t / M.end * 100 + "%"; const n = performance.now(); if (n - uiAt < 200) return; uiAt = n;
+  $("date").textContent = `${dateOf(t)}, ${clock(t)}`; $("weather").textContent = `${s.day.sky}, ${s.day.temp}°`; $("status").textContent = M.waiting ? `Waiting for ${M.waiting.for}` : M.complete ? (M.end / DAY > M.yearDays ? `Year ${Math.floor(t / DAY / M.yearDays) + 1} of ${Math.ceil(M.end / DAY / M.yearDays)}` : `Day ${Math.floor(t / DAY) + 1} of ${+(M.end / DAY).toFixed(1)}`) : M.stopped ? `Stopped at day ${+(M.end / DAY).toFixed(1)}` : `Still recording: day ${+(M.end / DAY).toFixed(1)}`; panel(false, s);
+}
+const evHtml = e => `<button class="ev ${e.w > 2 ? "big" : ""} ${e.t > t ? "later" : ""}" data-t="${e.t}" ${e.at ? `data-x="${e.at[0]}" data-y="${e.at[1]}"` : ""} ${e.who?.[0] ? `data-p="${e.who[0]}"` : ""}><small>${dateOf(e.t)}</small>${esc(e.text)}</button>`;
+const listOf = a => a.length < 3 ? a.join(" and ") : a.slice(0, -1).join(", ") + " and " + a.at(-1);
+const talkRow = (k, pre = "") => `<button class="ev ${k.t > t ? "later" : ""} ${t >= k.t && t < k.t1 ? "now" : ""}" data-k="${k.t}"><small>${dateOf(k.t)}, ${clock(k.t)}${k.kind === "gathering" ? ", gathering" : ""}</small>${pre}${listOf(k.who.map(i => esc(M.byId[i]?.name)))}<span class="quote">${esc(k.lines[0].say)}</span></button>`;
+const cap = s => s[0].toUpperCase() + s.slice(1), alive0 = p => isAlive(p, t), jump = (at, xy) => `data-t="${at}"${xy ? ` data-x="${xy[0]}" data-y="${xy[1]}"` : ""}`;
+const meter = (l, v, low) => `<div>${l}</div><div class="meter ${low ? "low" : ""}" role="img" aria-label="${l} ${v} out of 100"><i style="width:${v}%"></i></div>`;
+// The storyteller is started from here, and the page follows how far it has got.
+let teller = null, telling = null;
+const canTell = () => !live && M.minds && M.end - (mind.story?.upto || 0) >= (M.complete ? 1 : 4 * DAY);
+function tellHtml() {
+  if (live) return ""; if (teller?.running) return `<p class="soft" role="status">The storyteller is writing${mind.story?.upto ? `. Told up to day ${Math.round(mind.story.upto / DAY)} of ${Math.floor(M.end / DAY)}` : ""}. This takes a minute or two, and longer while somebody is playing.</p>`;
+  const bad = teller?.error ? `<p class="soft" role="status">${esc(teller.error)}</p>` : ""; if (!M.minds) return `<p class="soft">Nobody in this recording has thoughts of their own, so there is no story to tell.</p>`;
+  return bad + (canTell() ? `<p><button class="go" data-tell>${mind.story ? "Write up the newer days" : "Write the story"}</button></p>` : mind.story ? "" : `<p class="soft">It needs at least 4 recorded days.</p>`);
+}
+async function askTeller(start) {
+  const r = await fetch(start ? "/api/story" : `/api/story?run=${encodeURIComponent(rec)}`, start ? { method: "POST", body: JSON.stringify({ run: rec }) } : {}).then(r => r.json()).catch(() => ({ error: "The viewer's server isn't answering." })), was = teller?.running; teller = r;
+  await readStory().catch(() => { }); clearTimeout(telling); if (r.running) telling = setTimeout(askTeller, 2500); if (start || was !== r.running) panel(true);
+}
+function storyHtml() {
+  const S = mind.story; if (!S) return `<p>The storyteller hasn't written anything for this recording yet.</p>` + tellHtml();
+  const open = S.threads.map(h => ({ ...h, steps: h.steps.filter(q => q.t <= t) })).filter(h => h.steps.length), row = h => `<details class="thread"${h.done ? "" : " open"}><summary>${esc(h.title)}</summary><p>${esc(h.steps.at(-1).text)}</p><div class="steps">${h.steps.slice(0, -1).reverse().map(q => `<button class="ev" ${jump(q.t, q.at)}><small>${dateOf(q.t)}</small>${esc(q.text)}</button>`).join("")}</div>${h.people.map(i => M.byId[i] ? `<button class="chip" data-p="${i}">${esc(M.byId[i].name)}</button>` : "").join("")}<button class="chip go" ${jump(h.steps.at(-1).t, h.steps.at(-1).at)}>Watch</button></details>`;
+  const live = open.filter(h => !h.done).sort((a, b) => b.steps.at(-1).t - a.steps.at(-1).t), done = open.filter(h => h.done), told = S.recaps.filter(r => r.t0 <= t).reverse();
+  return tellHtml() + (live.length ? "<h3>Storylines</h3>" + live.map(row).join("") : "") + "<h3>What has happened</h3>" + (told.map(r => `<div class="recap ${r.kind}"><small>${dateOf(r.t0)} to ${dateOf(r.t1 - 1).replace(/^Day/, "day")}</small><h4>${esc(r.title)}</h4><p>${esc(r.text)}</p>${r.moments.map(m => `<button class="ev" ${jump(m.t, m.at)}>${esc(m.text)}</button>`).join("")}</div>`).join("") || "<p>Nothing told yet.</p>") + (done.length ? "<h3>Settled</h3>" + done.map(row).join("") : "") + `<p class="soft">Written by ${esc(S.by)}</p>`;
+}
+function knowHtml() {
+  const C = Object.values(mind.crafts(t)).reverse(), here = r => [...r.knows].filter(i => alive0(M.byId[i])), folk = M.people.filter(alive0), T = {}; for (const p of folk) for (const [k, v] of Object.entries(mind.learned(p.id, t).tongues)) if (v >= .6) (T[k] ||= []).push(p);
+  const item = r => { const w = here(r); return `<div class="craft ${w.length ? "" : "lost"}"><h4>${esc(cap(r.name))}</h4><p>${esc(cap(r.desc))}</p><p class="soft">${r.brought ? `Brought by the ${r.brought === "elf" ? "elves" : r.brought === "dwarf" ? "dwarves" : r.brought + "s"}` : `Worked out by ${esc(M.byId[r.who]?.name)}`}, ${dateOf(r.t).toLowerCase()}. ${w.length ? `Known by ${w.length > 6 ? w.length + " people" : listOf(w.map(i => esc(M.byId[i].name)))}` : "Lost: nobody alive knows it"}.</p></div>`; };
+  return `<h3>What people know how to do</h3>${C.map(item).join("") || "<p>Nothing new has been worked out yet.</p>"}<h3>Languages</h3><table>${Object.entries(T).sort((a, b) => b[1].length - a[1].length).map(([k, l]) => `<tr><td>${esc(M.tongues?.[k] || k)}</td><td>${l.length} speak it well</td></tr>`).join("")}</table>`;
+}
+// ---- debug: every action the villagers choose --------------------------------------------------------------------
+let debug = false, asks = null, openAsk = null, onlyWho = "";
+async function askOf(mark) {
+  if (live) return live.ask(mark);
+  if (!asks || asks.rec !== rec) { const r = await fetch(`/recordings/${rec}/asks.jsonl`); asks = { rec, m: new Map((r.ok ? await r.text() : "").split("\n").filter(Boolean).map(l => JSON.parse(l)).map(q => [q.mark, q])) }; }
+  return asks.m.get(mark) || { error: "The request behind this action isn't kept with this recording." };
+}
+function actsHtml() {
+  const by = i => M.byId[i]?.name ?? "Someone", arg = a => Object.entries(a).filter(([k, v]) => !["aim", "remember", "feel"].includes(k) && !(k === "loud" && v === "normal")).map(([k, v]) => `${k}: ${esc(JSON.stringify(v))}`).join(", "), side = a => [a.aim && `aim: ${esc(a.aim)}`, a.remember && `will remember: ${esc(a.remember)}`, a.feel && `feels ${a.feel.by > 0 ? "+" : ""}${a.feel.by} about ${esc(a.feel.who)}: ${esc(a.feel.why)}`].filter(Boolean).map(q => `<small>${q}</small>`).join("");
+  const all = mind.acts.filter(r => r.t <= t + .02 && (!onlyWho || r.who === onlyWho)), l = all.slice(-60).reverse(), names = [...new Set(mind.acts.map(r => r.who))].sort((a, b) => by(a) < by(b) ? -1 : 1);
+  return `<p class="soft">Every action villagers chose, newest first. Click one to see exactly what they were told and the raw reply.</p><p><select id="actwho" aria-label="Whose actions"><option value="">Everyone</option>${names.map(i => `<option value="${i}" ${i === onlyWho ? "selected" : ""}>${esc(by(i))}</option>`).join("")}</select></p>` + (l.map(r => { const d = mind.did.get(r.ask), on = openAsk?.mark === r.ask, q = openAsk?.q; return `<div class="act"><button class="ev" data-ask="${r.ask}" aria-expanded="${on}"><small>${Math.floor(r.t / DAY) === Math.floor(t / DAY) ? "" : dateOf(r.t) + ", "}${clock(r.t)}</small><code><b>${esc(by(r.who))}</b> → ${r.do}(${arg(r.args)})</code>${r.thought ? `<i>${esc(r.thought)}</i>` : ""}${side(r.args)}<small class="came">${d && d.t <= t + .02 ? `Result: ${esc(d.text)}` : "Under way"}</small></button>${on ? `<div class="raw">${q ? q.error ? esc(q.error) : `<p>Qwen took ${Math.round(q.sec)} s and wrote ${q.tok} tokens${q.bad ? `, after ${q.bad} unusable ${q.bad > 1 ? "replies" : "reply"}` : ""}.</p><b>Reply</b><pre>${esc(JSON.stringify(q.got, null, 1))}</pre><b>What they were told</b><pre>${esc(q.prompt)}</pre>` : "Fetching"}</div>` : ""}</div>`; }).join("") || `<p>No actions yet. In worlds from before villagers chose everything themselves, there are none to show.</p>`);
+}
+$("debug").onclick = () => { debug = !debug; $("debug").textContent = `Debug: ${debug ? "on" : "off"}`; const b = document.querySelector("[data-tab=acts]"); b.hidden = !debug; (debug ? b : document.querySelector("[data-tab]:not([hidden])")).click(); };
+$("panel").addEventListener("change", e => { if (e.target.id === "actwho") { onlyWho = e.target.value; panel(true); } });
+
+function panel(force, s = S) {
+  if (!M || !s?.c) return; const passed = events.filter(e => e.t <= t).length, key = [tab, sel?.p, sel?.b, sel?.k?.t, part, eyes, showThoughts, follow, live?.key(), sel?.k ? t >= sel.k.t && t < sel.k.t1 ? mind.lineAt(sel.k, t) : t < sel.k.t : sel?.p && part !== "now" ? Math.floor(t * 2) / 2 | 0 : tab === "talk" && !sel ? mind.talks.filter(k => k.t <= t).length : tab === "story" || tab === "know" ? Math.floor(t / 6) : tab === "chronicle" && !sel ? passed : tab === "acts" && !sel ? mind.acts.filter(r => r.t <= t).length + "/" + mind.did.size + $("panel").matches(":hover") * 0 : Math.floor(t * 2), M.chunks].join(); if (!force && key === lastKey) return; lastKey = key; const el = $("panel"); let h = "";
+  if (sel?.p) {
+    const p = M.byId[sel.p], a = at(p.id, t, s.c), st = s.day.people[p.id], name = id => M.byId[id] ? `<button class="who" data-p="${id}"><span>${esc(M.byId[id].name)}</span>` : "", kids = M.people.filter(q => q.parents.includes(p.id) && (q.born == null || q.born <= t)), know = mind.learned(p.id, t);
+    h = `<button data-back>Back</button> <button data-follow>${follow ? "Stop following" : "Follow"}</button><h2>${esc(p.name)}</h2><p class="soft">${isAlive(p, t) ? `${ageOf(p, t)} years old, ${raceOf(p) ? raceOf(p) + ", " : ""}${jobOf(p, t)}` : p.died != null && t >= p.died ? `Died ${dateOf(p.died).toLowerCase()}` : "Not here yet"}</p>`; if (mind.story?.cast[p.id] && alive0(p)) h += `<p>${esc(mind.story.cast[p.id].now)}</p>`;
+    const nm = id => esc(M.byId[id]?.name ?? "someone"), mine = events.filter(e => e.t <= t && e.who?.includes(p.id)), has = mind.rows.length > 0, alive = isAlive(p, t), m = has ? mind.mindAt(p.id, t) : null;
+    if (has) h += `<div class="parts">${[["now", "Now"], ["mind", "Mind"], ["skill", "Skills"], ["life", "Life"]].map(([k, l]) => `<button data-part="${k}" aria-pressed="${part === k}">${l}</button>`).join("")}<button data-eyes aria-pressed="${eyes}" title="Dark places are ones they have never seen">Their eyes</button></div>`;
+    const show = has ? part : "all";
+    if (show === "now" || show === "all") {
+      if (a && alive) { h += `<p>${esc(a.why || "")}</p>`; if (st) h += meter("Health", st[1], st[1] < 40) + meter("Fed", 100 - st[0], st[0] > 40) + (st[2] ? "<p>Ill in bed</p>" : ""); }
+      if (m?.thought) h += `<h3>${m.thought.kind === "choice" ? "Last big decision" : "Looking back"}</h3><p class="soft">${dateOf(m.thought.t)}${m.thought.cause ? ". " + esc(m.thought.cause) : ""}</p><p class="think">${esc(m.thought.thought)}</p><p>Decided ${esc(mind.deedText(m.thought, id => M.byId[id]?.name))}.</p>`;
+      if (a && alive) { const d0 = Math.floor(t / DAY) * DAY, day = []; for (const l of a.L) if (l[1] > d0 && l[0] < d0 + DAY && l[2] !== "walk" && l[4] !== day.at(-1)?.[4]) day.push(l); h += `<h3>Today</h3><div class="day">${day.map(l => `<div class="${l[0] <= t && t < l[1] ? "on" : ""}"><time>${clock(Math.max(l[0], d0))}</time><span>${esc(l[4])}</span></div>`).join("")}</div>`; }
+    }
+    if (show === "mind") {
+      h += `<p class="soft">${esc(p.nature || "")}</p>${m.want ? `<p>Wants ${esc(m.want)}.</p>` : ""}${p.secret ? `<h3>Secret</h3><p>${esc(p.secret)}</p>` : ""}`;
+      const f = Object.entries(m.bonds).sort((x, y) => Math.abs(y[1].feel) - Math.abs(x[1].feel)); if (f.length) h += "<h3>Feelings that have changed</h3>" + f.map(([i, r]) => `<button class="who" data-p="${i}"><span>${mind.FEEL[r.feel][0].toUpperCase() + mind.FEEL[r.feel].slice(1)} ${nm(i)}</span></button><p class="soft why">${esc(r.why)}</p>`).join("");
+      h += `<h3>Remembers</h3>` + [...m.mem].reverse().map(r => `<div class="mem w${r.w}"><small>${r.old ? "From before" : dateOf(r.t)}${r.src ? `, told by ${nm(r.src)}` : ""}</small>${esc(r.text)}</div>`).join("") + (m.lost ? `<p class="soft">${m.lost} smaller memories have faded.</p>` : "");
+    }
+    if (show === "skill") {
+      const sk = Object.entries(know.skills).filter(([, v]) => v >= .1).sort((a, b) => b[1] - a[1]); if (know.master && ageOf(p, t) < 24) h += `<p>Learning ${mind.SKILL[know.master.skill].toLowerCase()} from ${nm(know.master.to)}.</p>`;
+      if (sk.length) h += "<h3>Good at</h3>" + sk.map(([k, v]) => meter(mind.SKILL[k], Math.round(v * 100))).join(""); const kn = Object.values(know.knows), C = mind.crafts(t);
+      if (kn.length) h += "<h3>Knows how to</h3>" + kn.map(r => `<div class="mem"><small>${esc(C[r.what]?.name || "")}${r.src ? `, shown by ${nm(r.src)}` : ""}</small>${esc(cap(C[r.what]?.desc || r.what))}</div>`).join("");
+      if (know.clues.length) h += "<h3>Has noticed</h3>" + know.clues.map(c => `<div class="mem"><small>${dateOf(c.t)}</small>${esc(cap(c.text))}</div>`).join("");
+      const to = Object.entries(know.tongues).filter(([, v]) => v > .05).sort((a, b) => b[1] - a[1]); if (to.length) h += "<h3>Languages</h3>" + to.map(([k, v]) => meter(esc(M.tongues?.[k] || k), Math.round(v * 100))).join("");
+    }
+    if (show === "life" || show === "all") {
+      if (m?.story) h += `<h3>Their life, as they tell it</h3><p>${esc(m.story)}</p>`;
+      const fam = [[mateOf(p, t), M.byId[mateOf(p, t)]?.died <= t && M.byId[mateOf(p, t)].died != null ? "late partner" : "partner"], ...p.parents.map(i => [i, "parent"]), ...kids.map(k => [k.id, "child"])].filter(([i]) => M.byId[i]); if (fam.length) h += "<h3>Family</h3>" + fam.map(([i, r]) => name(i) + `<span>${r}</span></button>`).join("");
+      if (m?.talks.length) h += "<h3>Conversations</h3>" + [...m.talks].reverse().slice(0, 30).map(k => talkRow(k, k.who.includes(p.id) ? "" : "Overheard: ")).join("");
+      if (mine.length) h += "<h3>Events</h3>" + mine.map(evHtml).join("");
+    }
+  } else if (sel?.k) {
+    const k = sel.k, on = t >= k.t && t < k.t1 ? mind.lineAt(k, t) : -1, nm = id => esc(M.byId[id]?.name ?? "someone");
+    h = `<button data-back>Back</button> <button data-replay>Watch it</button><h2>${listOf(k.who.map(nm))}</h2><p class="soft">${dateOf(k.t)}, ${clock(k.t)}${k.kind === "gathering" ? ". A gathering at the fire" : ""}${k.about ? `. About ${esc(k.about)}` : ""}</p>` +
+      k.lines.map((l, i) => `<div class="say ${i === on ? "on" : ""}"><button class="name" data-p="${l.who}">${nm(l.who)}</button>${showThoughts && l.thought ? `<i>${esc(l.thought)}</i>` : ""}<p>${esc(l.say)}</p>${l.raw && !strange(k, l) ? `<p class="soft">${listOf(Object.keys(l.got || {}).map(nm))} caught only part of this, because they are still learning ${esc(M.tongues?.[l.in] || l.in)}.</p>` : l.raw ? `<p class="raw">Spoken in ${esc(M.tongues?.[l.in] || l.in)}: ${esc(l.raw)}</p>${Object.entries(l.got || {}).map(([i, w]) => `<p class="raw">What ${nm(i)} understood: ${esc(w)}</p>`).join("")}` : ""}</div>`).join("") +
+      (t >= k.t1 && k.after.length ? "<h3>What they took away</h3>" + k.after.map(q => `<div class="mem"><small>${nm(q.who)}${q.feel ? q.feel > 0 ? ", feeling closer" : ", feeling worse" : ""}</small>${esc(q.remember)}</div>`).join("") : "") + `<p class="soft">${k.heard.length ? `Overheard by ${k.heard.map(nm).join(", ")}.` : "Nobody else heard."}</p>`;
+  } else if (sel?.b !== undefined && sel) {
+    const b = M.buildings[sel.b], who = M.people.filter(p => isAlive(p, t) && homeOf(p, t) === b.id), its = M.items.filter(i => i.from <= t && i.x > b.x && i.x < b.x + b.w && i.y > b.y && i.y < b.y + b.d), n = {}; its.forEach(i => n[i.k] = (n[i.k] || 0) + 1);
+    const count = o => Object.keys(o).filter(k => { const [x, y] = k.split(",").map(Number); return x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.d; }).length;
+    h = `<button data-back>Back</button><h2>${b.kind[0].toUpperCase() + b.kind.slice(1)}</h2><p class="soft">${b.w} by ${b.d} metres, ${count(s.wall)} wall blocks, ${count(s.floor)} floor blocks, ${count(s.roof)} roof blocks</p>`;
+    if (s.day.pantry[b.id] !== undefined && who.length) h += `<p>${s.day.pantry[b.id]} meals of food on the shelves</p>`; if (who.length) h += "<h3>Lives here</h3>" + who.map(p => `<button class="who" data-p="${p.id}"><span>${esc(p.name)}</span><span>${ageOf(p, t)}, ${raceOf(p) ? raceOf(p) + " " : ""}${jobOf(p, t)}</span></button>`).join(""); if (its.length) h += "<h3>Inside</h3><table>" + Object.entries(n).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join("") + "</table>";
+  } else if (tab === "me") h = live.html(); else if (tab === "chronicle") h = events.map(evHtml).join("") || "<p>Nothing has happened yet.</p>";
+  else if (tab === "story") h = storyHtml();
+  else if (tab === "acts") { if (!force && ($("panel").scrollTop > 40 || openAsk) && $("actwho")) return; h = actsHtml(); }
+  else if (tab === "know") h = knowHtml();
+  else if (tab === "talk") h = mind.talks.map(k => talkRow(k)).join("") || "<p>Nobody has had a real talk yet.</p>";
+  else if (tab === "people") { const live = M.people.filter(p => isAlive(p, t)), dead = M.people.filter(p => p.died != null && t >= p.died); h = `<p class="soft">${live.length} living${dead.length ? `, ${dead.length} dead` : ""}</p>` + live.map(p => `<button class="who" data-p="${p.id}"><span>${esc(p.name)}</span><span>${ageOf(p, t)}, ${raceOf(p) ? raceOf(p) + " " : ""}${jobOf(p, t)}</span></button>`).join("") + dead.map(p => `<button class="who gone" data-p="${p.id}"><span>${esc(p.name)}</span><span>dead</span></button>`).join(""); }
+  else { const d = s.day, sum = Object.values(d.food).reduce((a, b) => a + b, 0) + Object.values(d.pantry).reduce((a, b) => a + b, 0), days = Math.floor(sum / d.need); h = `<h2>${days} days of food</h2><p class="soft">Counting the granary and the shelves at home</p><h3>In the granary</h3><table>${Object.entries(d.food).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("")}</table><h3>Elsewhere</h3><table><tr><td>on shelves at home</td><td>${Object.values(d.pantry).reduce((a, b) => a + b, 0)}</td></tr><tr><td>eaten each day</td><td>${d.need}</td></tr><tr><td>timber</td><td>${d.wood}</td></tr></table>`; }
+  const keep = el.scrollTop; el.innerHTML = h; el.scrollTop = keep;
+  if (sel?.k) el.querySelector(".say.on")?.scrollIntoView({ block: "nearest" });
+  if ((tab === "chronicle" || tab === "talk") && !sel) { const now = [...el.querySelectorAll(".ev:not(.later)")].at(-1); if (now) { now.classList.add("now"); if (playing || force) now.scrollIntoView({ block: "center" }); } }
+}
+$("panel").onclick = e => { if (e.target.closest("[data-tell]")) { e.target.disabled = true; return void askTeller(true); } const ab = e.target.closest("[data-ask]"); if (ab) { const mark = ab.dataset.ask; if (openAsk?.mark === mark) openAsk = null; else { openAsk = { mark }; askOf(mark).then(q => { if (openAsk?.mark === mark) { openAsk.q = q; panel(true); } }); } return panel(true); } const b = e.target.closest("button"); if (!b || live?.click(b)) return; if ("back" in b.dataset) { sel = null; follow = false; } else if ("follow" in b.dataset) follow = !follow; else if (b.dataset.part) { part = b.dataset.part; $("panel").scrollTop = 0; } else if ("eyes" in b.dataset) { eyes = !eyes; if (eyes && cam.z > 22) cam.z = 22; } else if (b.dataset.k) { sel = { k: mind.talks.find(k => k.t === +b.dataset.k) }; follow = false; watch(sel.k); $("panel").scrollTop = 0; } else if ("replay" in b.dataset) watch(sel.k); else if (b.dataset.t) { goto({ t: +b.dataset.t, at: b.dataset.x ? [+b.dataset.x, +b.dataset.y] : null }); } else if (b.dataset.p) { sel = { p: b.dataset.p }; follow = true; $("panel").scrollTop = 0; } panel(true); };
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; sel = null; follow = false; document.querySelectorAll("[data-tab]").forEach(q => q.setAttribute("aria-selected", q === b)); $("panel").scrollTop = 0; panel(true); });
+const watch = k => { t = Math.max(0, k.t - .015); cam.x = k.at[0]; cam.y = k.at[1] - 1.5; cam.z = Math.max(cam.z, 40); if (speed > 10) setSpeed(1); setPlay(true); panel(true); };
+function goto(e) { t = Math.max(0, e.t - .6); follow = false; if (e.at) { cam.x = e.at[0]; cam.y = e.at[1] - 1; cam.z = Math.max(cam.z, 26); } if (speed > 3) setSpeed(1); setPlay(true); panel(true); }
+
+// ---- controls ------------------------------------------------------------------------------------------
+function drawTicks() { const c = $("ticks"), r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight, g = c.getContext("2d"); c.width = w * r; c.height = h * r; g.scale(r, r); const n = M.end / DAY; for (let d = 0; d < n; d += 24) { g.fillStyle = ["#4f6b39", "#7b8338", "#8d5f2f", "#73828c"][d / 24 % 4]; g.fillRect(d / n * w, 0, 24 / n * w + 1, h); } for (const k of mind.talks) { g.fillStyle = "#a9d3ee"; g.fillRect(k.t / M.end * w, h * .82, 1.5, h * .18); } for (const e of events) if (e.w > 1) { g.fillStyle = e.w > 2 ? "#fff1c4" : "#fff1c466"; g.fillRect(e.t / M.end * w, e.w > 2 ? 0 : h * .55, e.w > 2 ? 2 : 1, h); } }
+const setPlay = v => { playing = v; $("play").textContent = v ? "Pause" : "Play"; }, setSpeed = v => { speed = v; $("speed").value = v; };
+$("speed").innerHTML = SPEEDS.map(([v, l]) => `<option value="${v}">${l}</option>`).join(""); $("speed").onchange = e => speed = +e.target.value;
+$("play").onclick = () => { if (!playing && t >= M.end - .02) t = 0; setPlay(!playing); };
+const key = events => events.filter(e => e.w > 2 && e.at); $("next").onclick = () => { const e = key(events).find(e => e.t > t + .7); if (e) goto(e); }; $("prev").onclick = () => { const e = key(events).filter(e => e.t < t - 1.5).at(-1); goto(e || { t: 0 }); };
+let scrub = false; const seek = e => { const r = $("line").getBoundingClientRect(); t = Math.max(0, Math.min(.9999, (e.clientX - r.left) / r.width)) * M.end; panel(true); }; $("line").onpointerdown = e => { scrub = true; $("line").setPointerCapture(e.pointerId); seek(e); }; $("line").onpointermove = e => scrub && seek(e); $("line").onpointerup = () => scrub = false;
+const zoomAt = (k, X = W / 2, Y = H / 2) => { const a = wx(X), b = wy(Y); cam.z = Math.max(Math.min(W / map.w, H / map.h) * .95, Math.min(110, cam.z * k)); cam.x += a - wx(X); cam.y += b - wy(Y); };
+cv.addEventListener("wheel", e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016)), e.offsetX, e.offsetY); }, { passive: false });
+let drag = null; const personAt = (X, Y) => [...hits].reverse().find(([, a, top, d]) => Math.abs(X - sx(a.x)) < Math.max(9, d.w / 2) && Y > top - 4 && Y < Math.max(sy(a.y) + 5, top + 18));
+cv.onpointerdown = e => { drag = { x: e.offsetX, y: e.offsetY, cx: cam.x, cy: cam.y, moved: false }; cv.setPointerCapture(e.pointerId); };
+cv.onpointerleave = () => point = null;
+cv.onpointermove = e => { point = drag ? null : [e.offsetX, e.offsetY]; if (!drag) { hover = personAt(e.offsetX, e.offsetY)?.[0].id ?? null; cv.style.cursor = hover ? "pointer" : ""; return; } const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.hypot(dx, dy) > 4) { drag.moved = true; follow = false; cv.classList.add("drag"); } if (drag.moved) { cam.x = Math.max(0, Math.min(map.w, drag.cx - dx / cam.z)); cam.y = Math.max(0, Math.min(map.h, drag.cy - dy / cam.z)); } };
+cv.onpointerup = e => { cv.classList.remove("drag"); if (live && drag && !drag.moved) { live.tap(personAt(e.offsetX, e.offsetY)?.[0].id, wx(e.offsetX), wy(e.offsetY)); drag = null; return; } if (drag && !drag.moved) { const h = personAt(e.offsetX, e.offsetY), X = wx(e.offsetX), Y = wy(e.offsetY), b = M.buildings.find(b => !(b.from > t) && X > b.x && X < b.x + b.w && Y > b.y - 1 && Y < b.y + b.d); sel = h ? { p: h[0].id } : b ? { b: b.id } : null; follow = !!h; panel(true); } drag = null; };
+$("zoomin").onclick = () => zoomAt(1.4); $("zoomout").onclick = () => zoomAt(1 / 1.4); $("home").onclick = () => { follow = false; cam.x = map.village[0]; cam.y = map.village[1]; cam.z = 16; };
+$("thoughts").onclick = () => { showThoughts = !showThoughts; $("thoughts").textContent = `Thoughts: ${showThoughts ? "shown" : "hidden"}`; panel(true); };
+$("nexttalk").onclick = () => { const k = mind.talks.find(k => k.t > t + .001); if (k) { sel = { k }; follow = false; watch(k); } };
+$("rec").onchange = e => { location.search = "?run=" + encodeURIComponent(e.target.value); };
+$("roofs").onclick = () => { roofMode = { auto: "on", on: "off", off: "auto" }[roofMode]; $("roofs").textContent = "Roofs: " + roofMode; };
+addEventListener("keydown", e => { if (/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName) || !$("art").hidden || live && !"+-=".includes(e.key)) return; const m = 60 / cam.z; if (e.key === " ") { e.preventDefault(); $("play").click(); } else if (e.key === "ArrowLeft") cam.x -= m; else if (e.key === "ArrowRight") cam.x += m; else if (e.key === "ArrowUp") cam.y -= m; else if (e.key === "ArrowDown") cam.y += m; else if (e.key === "+" || e.key === "=") zoomAt(1.2); else if (e.key === "-") zoomAt(1 / 1.2); });
+addEventListener("resize", resize);
+
+// ---- art check --------------------------------------------------------------------------------------------
+let sheet = 1, files = {};
+async function reloadArt(list) { files = list; await loadArt(list); clearBlocks(); texData = {}; for (const k in GROUND) delete GROUND[k]; for (const k in roofCache) delete roofCache[k]; if (!$("art").hidden) artView(); }
+async function upload(n, f) { const say = m => $("sheetnotes").textContent = m; sheet = n; say("Loading the picture"); try { const r = await fetch("/api/sprites/" + n, { method: "PUT", body: f }), d = await r.json(); if (!r.ok) throw new Error(d.error); await reloadArt(d); } catch (e) { artView(); say(e.message); } }
+function artView() {
+  $("sheets").innerHTML = Object.entries(SHEETS).map(([n, [l]]) => `<button data-n="${n}" class="${+n === sheet ? "sel" : ""}"><span>${n}. ${l}</span><small class="${files[n] ? "ok" : ""}">${files[n] ? "loaded" : "stand-in"}</small></button>`).join("");
+  const [label, list] = SHEETS[sheet], notes = notesFor(sheet); $("sheetname").textContent = `Sheet ${sheet}: ${label}`; $("sheetnotes").innerHTML = files[sheet] ? notes?.length ? esc(notes.join(" ")) : "All 16 pictures were found and cut out cleanly." : "No sheet yet."; $("sheetnotes").insertAdjacentHTML("beforeend", ` <button id="choose">${files[sheet] ? "Replace" : "Add"} this sheet</button>`); $("choose").onclick = () => $("file").click();
+  $("cells").innerHTML = list.map(n => `<figure><canvas width="260" height="200"></canvas><figcaption>${esc(n)}</figcaption></figure>`).join("");
+  const big = Math.max(...list.map(n => { const s = sprite(n), z = sizeOf(n); return z.person ? z.h * 1.05 : Math.max(z.h || z.w * s.h / s.w, (z.w || z.h * s.w / s.h) * .75); }));
+  $("cells").querySelectorAll("canvas").forEach((c, i) => { const g = c.getContext("2d"), n = list[i]; if (TEXTURES.has(sheet)) { const tx = texture(n); if (tx) for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) g.drawImage(tx, x * 130, y * 130, 130, 130); else { const mat = { "log wall": "timber" }[n] || n, col = GRASS[["spring grass", "summer grass", "autumn grass"].indexOf(n)] || (n === "snow" ? GRASS[4] : COL[names.indexOf(n)]); if (col) { for (let y = 0; y < 50; y++) for (let x = 0; x < 65; x++) { g.fillStyle = col[hash(x, y) > .9 ? 1 : hash(x, y) < .1 ? 2 : 0]; g.fillRect(x * 4, y * 4, 4, 4); } } else if (sheet === 18) { g.imageSmoothingEnabled = false; for (let y = 0; y < 4; y++) for (let x = 0; x < 5; x++) g.drawImage(block(mat, i < 8 ? "floor" : "face", x + y), 0, 0, 16, 16, x * 56, y * 56, 56, 56); } } } else draw(g, n, 130, 188, Math.min(176 / big, 100)); });
+  const L = [`${race} child front`, `${race} woman farmer front`, `${race} man farmer front`, "human man farmer front", "elf hunter front", "dwarf smith front", "orc fighter front", "timber cottage", "oak", "chicken", "sheep", "dog", "cow", "wolf", "bear", "stool", "dining table", "single bed", "double bed", "stone hearth with a fire", "stone well", "market stall", "wheat 3", "berry bush 3", "boulder", "pine", "broken tower", "great hall", "dragon"], px = 34;
+  const width = n => { const z = sizeOf(n), s = sprite(n); return z.person ? 1.3 : z.w || z.h * s.w / s.h; }, total = L.reduce((a, n) => a + width(n) + .7, 1), c = $("lineup"), r = devicePixelRatio || 1; c.width = total * px * r; c.height = 345 * r; c.style.width = total * px + "px"; c.style.height = "345px"; const g = c.getContext("2d"); g.scale(r, r); g.fillStyle = "#4f6e38"; g.fillRect(0, 312, total * px, 40); let x = .7; for (const n of L) { const w = width(n); draw(g, n, (x + w / 2) * px, 318, px); x += w + .7; }
+}
+let sure = false; $("carryon").onclick = () => { location.href = "/"; };
+$("jumpin").onclick = async () => { const day = Math.floor(t / DAY), b = $("jumpin"), rest = () => { b.disabled = false; b.textContent = "Branch off here"; sure = false; }; b.disabled = true; b.textContent = "Opening"; try { const r = await fetch("/api/jump", { method: "POST", body: JSON.stringify({ run: rec, day, switch: sure }) }), d = await r.json(); if (r.status === 409) { b.disabled = false; b.textContent = "Switch worlds?"; sure = true; $("status").textContent = d.error; setTimeout(() => sure && rest(), 8000); return; } if (!r.ok) throw new Error(d.error); location.href = "http://localhost:8421/play"; } catch (e) { rest(); $("status").textContent = e.message; } };
+$("artopen").onclick = () => { $("art").hidden = false; setPlay(false); artView(); }; $("artclose").onclick = () => { $("art").hidden = true; }; $("race").onchange = e => { race = e.target.value; artView(); };
+$("sheets").onclick = e => { const b = e.target.closest("button"); if (b) { sheet = +b.dataset.n; artView(); } }; $("file").onchange = e => { if (e.target.files[0]) upload(sheet, e.target.files[0]); e.target.value = ""; };
+const art = $("art"); art.ondragover = e => { e.preventDefault(); $("sheets").querySelectorAll("button").forEach(b => b.classList.toggle("over", b.contains(e.target))); }; art.ondrop = e => { e.preventDefault(); const f = e.dataTransfer.files[0], b = e.target.closest("#sheets button"); if (f) upload(b ? +b.dataset.n : sheet, f); };
+
+// ---- start -------------------------------------------------------------------------------------------------
+(async () => {
+  if (live) { document.body.classList.add("live"); resize(); setSpeed(1); const h = await live.start({ $, esc, json, at, isAlive, ageOf, jobOf, clock, dateOf, mind, view: s => { const a = live.where(); return mind.view(a.x, a.y, mind.rangeAt(t, s.day.sky, season(t) === 3), map, s.wall, S.v); }, screen: (x, y) => [sx(x), sy(y)], size: () => [W, H], state: () => S, now: () => t, set: m => { m.byId = Object.fromEntries(m.people.map(p => [p.id, p])); M = m; }, events: l => { events = l; }, eyes: v => { if (v !== undefined) eyes = v; return eyes; }, all: v => { showThoughts = v; }, panel, select: id => { tab = "people"; sel = { p: id }; panel(true); } }); map = h.map; t = h.now; await reloadArt(await json("/api/sprites")); cam.x = map.village[0]; cam.y = map.village[1]; cam.z = 40; resize(); requestAnimationFrame(frame); return; }
+  resize(); setSpeed(1); const runs = await json("/api/recordings"); const asked = rec; if (!runs.includes(rec)) { rec = runs[0]; if (params.get("run") && rec) { const n = $("status"), say = document.createElement("div"); say.textContent = `"${asked}" hasn't saved its first days yet. Showing "${rec}" for now; reload in a few minutes.`; say.className = "muted"; n.before(say); setTimeout(() => say.remove(), 20000); } } $("rec").innerHTML = runs.map(r => `<option ${r === rec ? "selected" : ""}>${esc(r)}</option>`).join(""); if (!rec) { $("date").textContent = "No recording yet. Run: python3 sim/run.py"; return; }
+  map = await json(`/recordings/${rec}/map.json`); await reloadArt(await json("/api/sprites")); await refresh(); t = +(params.get("t") ?? 7.2); resize(); requestAnimationFrame(frame);
+  askTeller(); setInterval(() => readStory().catch(() => { }), 8000);
+  setInterval(() => { if (!M.complete) refresh().catch(() => { }); }, 3000); setInterval(async () => { const l = await json("/api/sprites").catch(() => files); if (JSON.stringify(l) !== JSON.stringify(files)) reloadArt(l); }, 5000);
+  Object.assign(window, { dbg: { cam, set: v => t = v, get t() { return t; }, setPlay, setSpeed, select: id => { sel = { p: id }; follow = true; panel(true); }, stats: () => { const s = world(t), a = performance.now(); for (let i = 0; i < 20; i++) render(s, .016); return +((performance.now() - a) / 20).toFixed(1); } } });
+})().catch(e => { $("date").textContent = "Could not load the recording"; console.error(e); });

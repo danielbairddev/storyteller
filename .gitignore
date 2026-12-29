@@ -1,0 +1,21 @@
+# What people say and do in the game, and every request to the model
+recordings/
+*.pickle
+*.gz
+*.jsonl
+
+# Only for this computer
+qwen.txt
+CLAUDE.local.md
+.claude/
+.env*
+
+# Based on somebody else's adventure; not cleared for sharing
+adventures/
+
+# Older copy of the engine
+sim_stage2/
+
+__pycache__/
+.DS_Store
+*.tmp

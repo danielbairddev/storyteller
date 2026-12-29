@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>World viewer</title>
+<link rel="stylesheet" href="/viewer/style.css">
+</head>
+<body>
+<canvas id="map" tabindex="0" aria-label="Map of the village. Drag to move, scroll to zoom, click someone to follow them."></canvas>
+<header id="now"><strong id="date">Loading</strong><span id="weather"></span><span id="pace" role="status" hidden></span></header>
+<div id="bubble" hidden></div>
+<nav id="view" aria-label="Map view">
+  <button id="zoomin" title="Zoom in">+</button><button id="zoomout" title="Zoom out">−</button>
+  <button id="home" title="Back to the village">Village</button>
+  <button id="roofs" title="Roofs lift away when you zoom in, or show them always or never">Roofs: auto</button>
+  <button id="thoughts" title="Show or hide what people privately think">Thoughts: shown</button>
+  <button id="carryon" title="Go to the world you live in">Enter the world</button>
+  <button id="jumpin" title="Start a new world from this moment and walk into it. The recording stays as it is">Branch off here</button>
+  <button id="recs" hidden title="Look back at days that have passed, or branch off from one">Look back</button>
+  <button id="artopen">Check art</button>
+  <button id="debug" title="See every action the villagers choose, and exactly what they were told">Debug: off</button>
+  <button onclick="location.href='/viewer/tracker.html'">Tracker</button>
+</nav>
+<aside id="side">
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="me" hidden>You</button>
+    <button role="tab" data-tab="chronicle" aria-selected="true">Events</button>
+    <button role="tab" data-tab="story">Story</button>
+    <button role="tab" data-tab="talk">Talk</button>
+    <button role="tab" data-tab="people">People</button>
+    <button role="tab" data-tab="know">Know-how</button>
+    <button role="tab" data-tab="stores">Stores</button>
+    <button role="tab" data-tab="acts" hidden>Actions</button>
+  </div>
+  <div id="panel"></div>
+  <div id="which"><label>Recording <select id="rec"></select></label><small id="minds"></small></div>
+</aside>
+<div id="heads" aria-hidden="true"></div>
+<form id="join" hidden>
+  <h1>Walk into Alderford</h1>
+  <p id="joinwhere"></p>
+  <div id="again"></div>
+  <label>Your name <input id="joinname" maxlength="14" autocomplete="off" required pattern="[A-Za-z]{2,14}" title="One word, 2 to 14 plain letters"></label>
+  <div class="pair"><label>You are a <select id="joinsex" required><option value="" selected disabled>choose</option><option value="f">woman</option><option value="m">man</option></select></label>
+  <label>People <select id="joinrace"><option value="human">human</option><option value="elf">elf</option><option value="dwarf">dwarf</option><option value="orc">orc</option></select></label>
+  <label>Age <input id="joinage" type="number" min="18" max="70" value="27"></label></div>
+  <label class="check" id="trustbox" hidden><input id="jointrust" type="checkbox"> They already know and trust me</label>
+  <p id="joinsay" role="status"></p>
+  <button class="go">Walk in</button>
+  <button type="button" id="orbe">Or take over a villager</button>
+</form>
+<section id="take" hidden aria-label="Take over a villager">
+  <div class="chathead"><h1>Take over a villager</h1><button id="takeclose">Close</button></div>
+  <p>You decide where they go and what they say, and you can read their mind. They keep their own memories. Let go, and they carry on with their day. If you walked in as a traveller, that traveller disappears.</p>
+  <div id="takelist"></div>
+</section>
+<section id="chat" hidden aria-label="Conversation">
+  <div class="chathead"><strong id="chatwho"></strong><button id="bye" title="End the talk (Esc)">Goodbye</button></div>
+  <div id="chatlines" aria-live="polite"></div>
+  <form id="sayform"><span id="sayhow" hidden><select id="sayto" aria-label="Who you speak to"></select><select id="sayloud" aria-label="How loud"><option value="normal">normal voice</option><option value="quiet">quietly</option><option value="shout">shouting</option></select></span><input id="say" maxlength="400" autocomplete="off" aria-label="What you say" placeholder="Say something"><button type="button" id="suggest" hidden title="Ask what they would say themselves. You can change it before you say it">What would they say?</button><button class="go">Say</button></form>
+</section>
+<div id="hint" hidden></div>
+<button id="punch" hidden></button>
+<footer id="playbar" hidden aria-label="Playing">
+  <span class="grow" id="pnote" role="status"></span>
+  <span id="pbusy" class="soft" title="What Qwen is working on right now"></span>
+  <span id="pspeed" role="group" aria-label="Speed of time"><button data-speed="1">1×</button><button data-speed="3">3×</button><button data-speed="10">10×</button></span>
+  <button id="possess" title="Become someone who lives here">Take over</button>
+  <button id="sleep" title="After dark, sleep until morning">Sleep</button>
+  <button id="myeyes" title="Dark places are out of your sight">Only what I see: on</button>
+  <button id="spoil" title="Show everyone's thoughts, talks and lives">Secrets: hidden</button>
+  <button id="leave" title="Walk out. The world stays open and you can come back">Leave the village</button>
+</footer>
+<footer id="bar">
+  <button id="prev" title="Previous key moment">◀◀</button>
+  <button id="play" title="Play or pause (space)">Pause</button>
+  <button id="next" title="Next key moment">▶▶</button>
+  <button id="nexttalk" title="Jump to the next conversation">Next talk</button>
+  <label class="speed">Speed <select id="speed"></select></label>
+  <div id="line" title="Click to jump"><canvas id="ticks"></canvas><div id="head"></div></div>
+  <span id="status"></span>
+</footer>
+<section id="art" hidden aria-label="Check art">
+  <div class="arthead"><h1>Check art</h1>
+    <label>Show villagers as <select id="race"><option value="human">humans</option><option value="elf">elves</option><option value="dwarf">dwarves</option><option value="orc">orcs</option></select></label>
+    <button id="artclose">Back to the map</button></div>
+  <p>Everything here is drawn at the size it has in the world. Drop a sheet onto its name in the list, or pick a name and choose Add this sheet. Sheets still missing use simple stand-ins.</p>
+  <h2>Side by side</h2>
+  <div class="lineup"><canvas id="lineup"></canvas></div>
+  <h2 id="sheetname"></h2>
+  <div class="artbody"><div id="sheets"></div><div><p id="sheetnotes"></p><div id="cells"></div></div></div>
+  <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+</section>
+<script type="module" src="/viewer/app.js"></script>
+</body>
+</html>

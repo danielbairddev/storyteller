@@ -1,0 +1,643 @@
+{
+ "items": [
+  {
+   "id": 56,
+   "status": "now",
+   "area": "Minds",
+   "title": "Qwen in the driver's seat: villagers choose every action themselves",
+   "note": "Works in live worlds and new seasons: villagers over four choose every action from what they see, hear and remember. The very young, the ill and people on arrival day still follow simple rules. Not yet run for a whole season with Qwen.",
+   "stage": null,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 57,
+   "status": "you",
+   "area": "Minds",
+   "title": "Rally a group to go and do something",
+   "note": "Works with Qwen: people come, ask why, refuse, or fetch others. Followers now keep up with you. Try it.",
+   "stage": null,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 58,
+   "status": "now",
+   "area": "Minds",
+   "title": "Pick a fight with someone who fights back",
+   "note": "Built and tested with canned replies: hit back, run, or hold someone back. Not yet tried with Qwen.",
+   "stage": null,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 59,
+   "status": "now",
+   "area": "Minds",
+   "title": "People who see something react on the spot",
+   "note": "Works for speech and fights: whoever sees or hears it breaks off and reacts. Fights not yet tried with Qwen.",
+   "stage": null,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 60,
+   "status": "you",
+   "area": "Player",
+   "title": "Talk to a group, or call out to someone further away",
+   "note": "Works: speak to one person or everyone near, quietly, normally or shouting across the village.",
+   "stage": null,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 48,
+   "status": "built",
+   "area": "Recording",
+   "title": "Season with Qwen: alderford3",
+   "note": "Stopped at day 10 and kept. Your ongoing world grew out of it.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 1,
+   "status": "built",
+   "area": "Recording",
+   "title": "Season with Qwen: alderford2 (stopped at day 4 of 24)",
+   "note": "Kept. Can be resumed.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 2,
+   "status": "built",
+   "area": "Recording",
+   "title": "Season with Qwen: alderford (stopped at day 8 of 24)",
+   "note": "Kept. Can be resumed with the older code saved in sim_stage2.",
+   "stage": 2,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 44,
+   "status": "built",
+   "area": "Recording",
+   "title": "Stopping a season is clean and instant",
+   "note": "The viewer now says \"Stopped at day 8\" instead of \"Still recording\".",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 45,
+   "status": "built",
+   "area": "TV viewer",
+   "title": "The run's name is in every villager request",
+   "note": "",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 3,
+   "status": "you",
+   "area": "Stage 3",
+   "title": "Feedback on stage 3",
+   "note": "Stage 4 waits for this.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 4,
+   "status": "built",
+   "area": "Wording",
+   "title": "No more mixed \"you\" and \"she\" in villagers' descriptions",
+   "note": "",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 5,
+   "status": "weak",
+   "area": "Engine",
+   "title": "Slows down as the village grows",
+   "note": "About 30 seconds per village year with 35 people, before Qwen. Path-finding and eyesight take most of it.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 6,
+   "status": "weak",
+   "area": "World",
+   "title": "Population may grow too fast",
+   "note": "About 3% a year over ten years. That becomes thousands in 150 years unless war, disease or land limits it.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 7,
+   "status": "weak",
+   "area": "World",
+   "title": "Hunger mostly ends after year 2",
+   "note": "Stores settle around 40 days of food. Possibly too comfortable.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 8,
+   "status": "weak",
+   "area": "World",
+   "title": "Ruins are found too quickly",
+   "note": "Some are found on the first day, now that people see further.",
+   "stage": 2,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 9,
+   "status": "weak",
+   "area": "Minds",
+   "title": "Villagers sometimes invent small details",
+   "note": "Such as snow that isn't there, or a place nobody has been.",
+   "stage": 2,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 10,
+   "status": "weak",
+   "area": "Minds",
+   "title": "Newcomers learn the language perfectly",
+   "note": "Everyone speaks it fully within a few years, even old people.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 11,
+   "status": "weak",
+   "area": "Qwen",
+   "title": "Slots aren't full",
+   "note": "About 3.5 of 8 busy with two seasons recording. With one season it will be fewer.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 19,
+   "status": "you",
+   "area": "Player",
+   "title": "Your world: step in and out whenever you like",
+   "note": "http://localhost:8420 opens the same world every time. Leave and come back as yourself. Time stands still while nobody is there. If the program stops, it goes back to the last midnight.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 20,
+   "status": "you",
+   "area": "Player",
+   "title": "Possession: take over a villager",
+   "note": "Works: control them, read their thoughts and memories, ask what they would say, hand them back. Waiting for your feedback.",
+   "stage": null,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 12,
+   "status": "next",
+   "area": "World",
+   "title": "Elevation",
+   "note": "Hills, valleys, cliffs and mines in stacked 1-metre layers. Comes before stage 4.",
+   "stage": 4,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 13,
+   "status": "next",
+   "area": "World",
+   "title": "Many settlements",
+   "note": "Trade, promises, loyalty, war, and whatever people organise themselves.",
+   "stage": 4,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 14,
+   "status": "next",
+   "area": "Magic",
+   "title": "Magic, ruins and key moments",
+   "note": "The rest of the 80 to 100 discoveries.",
+   "stage": 5,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 15,
+   "status": "next",
+   "area": "Recording",
+   "title": "A long run, then branching history",
+   "note": "",
+   "stage": 6,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 16,
+   "status": "later",
+   "area": "Engine",
+   "title": "Hundreds of people or more",
+   "note": "Shared routes, cheaper eyesight for routine work, and higher daily limits on talks.",
+   "stage": null,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 17,
+   "status": "later",
+   "area": "Qwen",
+   "title": "Let unrelated people run ahead separately",
+   "note": "Fills more slots than finishing each day together.",
+   "stage": null,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 18,
+   "status": "later",
+   "area": "Creatures",
+   "title": "Simple creatures without minds",
+   "note": "Cows, chickens and wild animals with rules for hunger, fear, herding and breeding.",
+   "stage": null,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 43,
+   "status": "later",
+   "area": "Art",
+   "title": "Simpler, more stylized art",
+   "note": "The detailed textures clash with the blocky world, like HD packs in Minecraft. Flatter textures, fewer colours. Settle this before drawing the races and equipment.",
+   "stage": null,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 21,
+   "status": "later",
+   "area": "Art",
+   "title": "Layered people and equipment",
+   "note": "Bodies, clothes, armour and tools drawn separately. Elf, dwarf and orc art waits for this; they are tinted humans until then.",
+   "stage": null,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 22,
+   "status": "later",
+   "area": "Art",
+   "title": "Missing pictures",
+   "note": "Later buildings (sheet 10), workshop furniture (sheet 17) and four ruins.",
+   "stage": null,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 23,
+   "status": "later",
+   "area": "TV viewer",
+   "title": "Send positions, weather and animals to the TV",
+   "note": "Offered to the TV viewer's Claude. You decide.",
+   "stage": null,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 24,
+   "status": "built",
+   "area": "World",
+   "title": "One village, block by block",
+   "note": "Fields, river, woods, ruins, seasons and weather, 20 people.",
+   "stage": 1,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 25,
+   "status": "built",
+   "area": "World",
+   "title": "Furnished interiors at true scale",
+   "note": "Beds, hearths, tables and stores that people really use.",
+   "stage": 1,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 26,
+   "status": "built",
+   "area": "Recording",
+   "title": "Record, stop, resume and play back",
+   "note": "Pause, speed, timeline and key moments.",
+   "stage": 1,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 27,
+   "status": "built",
+   "area": "Minds",
+   "title": "Private thoughts and separate-mind talks",
+   "note": "Nobody sees another person's thoughts.",
+   "stage": 2,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 28,
+   "status": "built",
+   "area": "Minds",
+   "title": "Memories, feelings, gossip and secrets",
+   "note": "",
+   "stage": 2,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 29,
+   "status": "built",
+   "area": "World",
+   "title": "Real line of sight and personal maps",
+   "note": "Far over open ground, short in woods. See through anyone's eyes.",
+   "stage": 2,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 30,
+   "status": "built",
+   "area": "Qwen",
+   "title": "Waits when Qwen is offline",
+   "note": "Then carries on. Tested to give the same history.",
+   "stage": 2,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 31,
+   "status": "built",
+   "area": "Families",
+   "title": "Courtship, couples, births, ageing and death",
+   "note": "Orphans are taken in. New homes and fields as the village grows.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 32,
+   "status": "built",
+   "area": "Races",
+   "title": "Dwarves, elves and orcs arrive",
+   "note": "Three families in the first season.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 33,
+   "status": "built",
+   "area": "Races",
+   "title": "Languages people slowly learn",
+   "note": "You see what was said and what the listener understood.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 34,
+   "status": "built",
+   "area": "Know-how",
+   "title": "Skills, apprentices and teaching",
+   "note": "",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 35,
+   "status": "built",
+   "area": "Know-how",
+   "title": "First 22 discoveries, which can be lost",
+   "note": "When the last person who knows something dies, it's gone.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 36,
+   "status": "built",
+   "area": "Qwen",
+   "title": "Side-by-side requests",
+   "note": "Uses every slot Qwen offers and never more.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 37,
+   "status": "built",
+   "area": "Wording",
+   "title": "Plain, modern English",
+   "note": "",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 38,
+   "status": "built",
+   "area": "Story",
+   "title": "Storyteller",
+   "note": "Recaps and running storylines in the Story tab.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 39,
+   "status": "built",
+   "area": "TV viewer",
+   "title": "Notes to the TV viewer's Claude",
+   "note": "It reads the new format.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 40,
+   "status": "built",
+   "area": "Minds",
+   "title": "Villagers know who is a child",
+   "note": "Starts with the next recording.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 41,
+   "status": "built",
+   "area": "Project",
+   "title": "This tracker",
+   "note": "",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 42,
+   "status": "weak",
+   "area": "Wording",
+   "title": "Some old-fashioned phrases still slip through",
+   "note": "\"Don't fret\", and private thoughts can get poetic. Rule tightened for the next recording; not checked yet.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 46,
+   "status": "weak",
+   "area": "Races",
+   "title": "Newcomers not yet seen talking with Qwen",
+   "note": "Tested only with canned replies so far. The dwarves arrive on day 6 of alderford3.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 47,
+   "status": "built",
+   "area": "Qwen",
+   "title": "Survives dropped connections with several requests open",
+   "note": "A crash was found and fixed with a pretend Qwen.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 49,
+   "status": "now",
+   "area": "Player",
+   "title": "Fork the timeline: jump into a recording at any moment, hop out, and carry on from there",
+   "note": "Works: jump in from a recording's latest save, leave, and let the season carry on from there. Missing: picking any moment in seasons started before today, and switching timelines in the viewer.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 50,
+   "status": "next",
+   "area": "World",
+   "title": "A bigger map with two isolated settlements",
+   "note": "After jump-in works. Needs a fresh world. Measure the speed before committing.",
+   "stage": null,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 51,
+   "status": "you",
+   "area": "World",
+   "title": "Adapt the \"Most Potent Brew\" adventure to Alderford",
+   "note": "Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.",
+   "stage": null,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 52,
+   "status": "built",
+   "area": "Player",
+   "title": "Time slows for conversations and says why",
+   "note": "1/8 speed while you talk, 1/4 while you listen. The bar shows what Qwen is working on.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 53,
+   "status": "built",
+   "area": "Speed",
+   "title": "The player's replies go first",
+   "note": "Seasons and the storyteller hold back while the play page is open. First replies took 3 to 7 seconds.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 54,
+   "status": "weak",
+   "area": "Player",
+   "title": "You can't do anything but walk, look, talk and sleep yet",
+   "note": "You can now also shout, talk to a group, lead people and hit. Still missing: work, food, carrying and giving.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 55,
+   "status": "next",
+   "area": "Player",
+   "title": "Give your character things to do",
+   "note": "Forage, carry, give, help build, and get hungry like everyone else.",
+   "stage": 3,
+   "updated": "2026-12-28"
+  },
+  {
+   "id": 61,
+   "status": "next",
+   "area": "Qwen",
+   "title": "Compare thinking levels for decisions",
+   "note": "Off, low and medium on the same moments: quality and waiting time. Runs when nobody is playing.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 62,
+   "status": "built",
+   "area": "Player",
+   "title": "Debug view: every action villagers choose",
+   "note": "Debug button: action, thought, result, raw reply, and exactly what they were told.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 63,
+   "status": "next",
+   "area": "Viewer",
+   "title": "Short recordings of the baseline tests",
+   "note": "Rally, fetch others, fight, onlookers. The first tries got in the way of your own game, so they run once Qwen is free.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 64,
+   "status": "weak",
+   "area": "Qwen",
+   "title": "Crowds take 10 to 40 seconds to decide",
+   "note": "Twelve people reacting at once share 8 slots, and each person's card is read afresh every time. More prompt cache on the desktop might help.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 65,
+   "status": "next",
+   "area": "Player",
+   "title": "Should the world live on while you're away?",
+   "note": "Today it stands still. It could run at full speed until you come back.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 66,
+   "status": "built",
+   "area": "Player",
+   "title": "You choose whether you walk in as a man or a woman",
+   "note": "The form used to fill in woman by itself.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 67,
+   "status": "built",
+   "area": "Engine",
+   "title": "Time stopped when somebody was killed while deciding",
+   "note": "The village kept waiting for their answer. They are now let go at once.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 68,
+   "status": "built",
+   "area": "Engine",
+   "title": "Closing a village failed with Qwen",
+   "note": "It only worked with canned replies. Found while fixing the stopped clock.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 69,
+   "status": "built",
+   "area": "Viewer",
+   "title": "Your own words show in plain English",
+   "note": "They showed in a foreign tongue if even one listener, such as a dwarf, didn't follow them.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 70,
+   "status": "built",
+   "area": "Story",
+   "title": "Start the storyteller with a button",
+   "note": "In a recording's Story tab, with progress.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 71,
+   "status": "built",
+   "area": "Project",
+   "title": "Public repository without anything private",
+   "note": "Recordings, addresses and the adventure stay on this computer.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  }
+ ]
+}
