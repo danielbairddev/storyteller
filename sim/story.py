@@ -140,7 +140,7 @@ class Teller:
 
         def one(i):
             p = by[i]
-            got = self.ask(f"{p['name']}, {p['race']}, {p['role']}. Nature: {p['nature']}. {'Secret: ' + p['secret'] if p['secret'] else ''}\nWhat has been on their mind lately, oldest first:\n" + "\n".join("- " + l for _, l in after[i][-26:])
+            got = self.ask(f"{p['name']}, {p.get('race', 'human')}, {p['role']}. Nature: {p['nature']}. {'Secret: ' + p['secret'] if p['secret'] else ''}\nWhat has been on their mind lately, oldest first:\n" + "\n".join("- " + l for _, l in after[i][-26:])
                            + '\n\nReply with JSON: {"now": who they are and what they are caught up in at the moment, in at most two short sentences}\nKIND:cast', lambda d: {"now": text(d.get("now"), 260)} if text(d.get("now"), 260) else None)
             return i, got
         if todo:

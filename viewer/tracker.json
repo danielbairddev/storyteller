@@ -59,7 +59,7 @@
    "status": "built",
    "area": "Recording",
    "title": "Season with Qwen: alderford2 (stopped at day 4 of 24)",
-   "note": "Kept. Can be resumed.",
+   "note": "Deleted on 29 December in the clean-up of recordings.",
    "stage": 3,
    "updated": "2026-12-28"
   },
@@ -626,7 +626,7 @@
    "status": "built",
    "area": "Story",
    "title": "Start the storyteller with a button",
-   "note": "In a recording's Story tab, with progress.",
+   "note": "In a recording's Story tab, with progress. It crashed on the oldest recording, alderford; fixed.",
    "stage": 3,
    "updated": "2026-12-29"
   },
