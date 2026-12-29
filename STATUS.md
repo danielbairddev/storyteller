@@ -46,17 +46,16 @@ Agreed, not started.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
 - **Combat beyond fists** (World, #87): Today people can hit, hold each other back and run away. Missing: weapons, armour, blocking, wounds that heal slowly, and fighting side by side. Not yet tried with Qwen.
 
-## Later (7)
+## Later (6)
 
 - **Hundreds of people or more** (Engine, #16): Shared routes, cheaper eyesight for routine work, and higher daily limits on talks.
 - **Let unrelated people run ahead separately** (Qwen, #17): Fills more slots than finishing each day together.
 - **Simple creatures without minds** (Creatures, #18): Cows, chickens and wild animals with rules for hunger, fear, herding and breeding.
-- **Simpler, more stylized art** (Art, #43): The detailed textures clash with the blocky world, like HD packs in Minecraft. Flatter textures, fewer colours. Settle this before drawing the races and equipment.
 - **Layered people and equipment** (Art, #21): Bodies, clothes, armour and tools drawn separately. Elf, dwarf and orc art waits for this; they are tinted humans until then.
 - **Missing pictures** (Art, #22): Later buildings (sheet 10), workshop furniture (sheet 17) and four ruins.
 - **Send positions, weather and animals to the TV** (TV viewer, #23): Offered to the TV viewer's Claude. You decide.
 
-## Waiting for the owner (7)
+## Waiting for the owner (8)
 
 These work, and wait for the owner to try them or decide something.
 
@@ -65,6 +64,7 @@ These work, and wait for the owner to try them or decide something.
 - **Feedback on stage 3** (Stage 3, #3): Stage 4 waits for this.
 - **Your world: step in and out whenever you like** (Player, #19): http://localhost:8420 opens the same world every time. Leave and come back as yourself. Time stands still while nobody is there. If the program stops, it goes back to the start of that day.
 - **Possession: take over a villager** (Player, #20): Works: control them, read their thoughts and memories, ask what they would say, hand them back. Waiting for your feedback.
+- **New look: chunky, cute pixel art** (Art, #43): The sample is at http://localhost:8420/samples/style-b.html. People are drawn in layers, so clothes, armour and bags can be swapped. The village changes only once you like it.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Compare models side by side** (Qwen, #83): http://localhost:8420/viewer/models.html puts the same 40 moments from your village to whichever model is running. Give it a name and press Test it, for every model you try.
 

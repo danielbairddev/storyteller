@@ -254,12 +254,12 @@
   },
   {
    "id": 43,
-   "status": "later",
+   "status": "you",
    "area": "Art",
-   "title": "Simpler, more stylized art",
-   "note": "The detailed textures clash with the blocky world, like HD packs in Minecraft. Flatter textures, fewer colours. Settle this before drawing the races and equipment.",
+   "title": "New look: chunky, cute pixel art",
+   "note": "The sample is at http://localhost:8420/samples/style-b.html. People are drawn in layers, so clothes, armour and bags can be swapped. The village changes only once you like it.",
    "stage": null,
-   "updated": "2026-12-28"
+   "updated": "2026-12-29"
   },
   {
    "id": 21,

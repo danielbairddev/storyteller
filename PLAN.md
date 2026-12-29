@@ -75,6 +75,17 @@ Every person always keeps their own mind and is never simulated in less detail. 
 - The player has buttons for eating, giving, loading up and unloading, under "What you carry".
 - Not yet: tools, weapons and other goods; taking things from somebody by force; a heavy load slowing people down; drawing the bags on people.
 
+## Style B: the new look (a sample, waiting for the user's yes)
+`samples/style-b.html` draws a whole scene in code. The village still uses the old sheets.
+- Chunky pixels: 16 to a tile, and never two pixel sizes in one picture. Today's sheets have about four times as many.
+- People are about two and a half heads tall, with big heads, simple eyes and a dark outline round the whole figure.
+- Few, strong colours. Every surface has a base, a light and a dark tone, lit from the top left.
+- Calm ground: one flat colour, soft patches, and a tuft or flower here and there. No texture.
+- Magic and fire are the brightest things on screen.
+- People are drawn in layers: body, clothes, hair, armour, bag, things in their hands. What somebody carries or wears can then be shown, and every race and trade comes from the same parts.
+- The reference is a commercial collection (craftpix.net). Its files may not be passed on, so none can go in this public repository, and its licence forbids using them to develop or train AI, so never upload them to Gemini or any other model. We only follow the general look and draw everything ourselves.
+- Still to draw after a yes: side and back views, walking, working and fighting, the four seasons, water, walls and floors block by block, furniture and animals.
+
 ## Recording and playback
 - Everything that happens is saved as it happens, with regular full saves for stopping and resuming.
 - The viewer runs in a browser on the Mac, reads only the recording, and never needs Qwen.
