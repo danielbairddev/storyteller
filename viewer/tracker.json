@@ -572,7 +572,7 @@
    "status": "weak",
    "area": "Qwen",
    "title": "Crowds take 10 to 40 seconds to decide",
-   "note": "Twelve people reacting at once share 8 slots, and each person's card is read afresh every time. Waiting in line is fairer now; the answers themselves are as slow as before.",
+   "note": "Still about 20 seconds in a busy village: people share 8 slots, and each person's card is read afresh every time. More prompt cache on the server might help.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -644,7 +644,7 @@
    "status": "built",
    "area": "Player",
    "title": "The chat stays where you scrolled",
-   "note": "Scroll up and it holds still. A bubble shows how much is new below and takes you there.",
+   "note": "Scroll up and it holds still. A bubble shows how many messages are new below and takes you there.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -662,34 +662,43 @@
    "status": "now",
    "area": "Player",
    "title": "Tell your character what to do, and Qwen plans it",
-   "note": "Write \"get food from the granary\" and press Do it. Steps show as they happen, using only what your character knows. Walking takes back control. Tested with canned replies; not yet tried with Qwen.",
+   "note": "Write \"get food from the granary\" and press Do it. Steps show as they happen, using only what your character knows. Walking takes back control. Works with canned replies; not yet tried with Qwen, which was offline.",
    "stage": 3,
    "updated": "2026-12-29"
   },
   {
    "id": 75,
-   "status": "now",
+   "status": "built",
    "area": "Player",
    "title": "Walk in as a god, for testing",
-   "note": "Everyone knows who you are and has seen proof, but still decides for themselves. Not yet tried with Qwen.",
+   "note": "Everyone knows who you are and has seen proof. A full day with Qwen: people come over, follow, ask questions, and still decide for themselves.",
    "stage": 3,
    "updated": "2026-12-29"
   },
   {
    "id": 76,
-   "status": "now",
+   "status": "built",
    "area": "Player",
    "title": "/shout and /whisper",
-   "note": "They replace the menu for how loud you speak. Not yet looked at in the page.",
+   "note": "Type them before what you say. They replace the menu for how loud you speak.",
    "stage": 3,
    "updated": "2026-12-29"
   },
   {
    "id": 77,
-   "status": "now",
+   "status": "built",
    "area": "Qwen",
-   "title": "The village hangs while people decide",
-   "note": "People further away were held back whenever someone near you was deciding, with slots empty, until time stopped. Fixed: everyone waits in one line, those near you first. In a one-minute test with pretend answers, 59 answers instead of 44, and the longest wait fell from 31 to 10 seconds. Not yet in a live world.",
+   "title": "The village no longer hangs while people decide",
+   "note": "People further away were held back whenever someone near you was deciding, until time stopped. Now everyone waits in one line, those near you first. Over 519 real decisions afterwards: 21 seconds in the middle, 31 for nine in ten, 54 at worst. Before, the worst was 139.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 78,
+   "status": "weak",
+   "area": "Minds",
+   "title": "People talk more than they do",
+   "note": "In a busy day with Qwen, 276 of 519 decisions were to say something. Groups can say \"let's go\" several times before anybody walks.",
    "stage": 3,
    "updated": "2026-12-29"
   }

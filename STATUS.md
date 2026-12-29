@@ -2,7 +2,7 @@
 
 Made from `viewer/tracker.json` by `python3 status.py`, so change the tracker and not this file. "You" means whoever is playing.
 
-## Being worked on (8)
+## Being worked on (5)
 
 Built or half built, and not proven yet.
 
@@ -10,12 +10,9 @@ Built or half built, and not proven yet.
 - **Pick a fight with someone who fights back** (Minds, #58): Built and tested with canned replies: hit back, run, or hold someone back. Not yet tried with Qwen.
 - **People who see something react on the spot** (Minds, #59): Works for speech and fights: whoever sees or hears it breaks off and reacts. Fights not yet tried with Qwen.
 - **Fork the timeline: jump into a recording at any moment, hop out, and carry on from there** (Player, #49): Works: jump in from a recording's latest save, leave, and let the season carry on from there. Missing: picking any moment in seasons started before today, and switching timelines in the viewer.
-- **Tell your character what to do, and Qwen plans it** (Player, #74): Write "get food from the granary" and press Do it. Steps show as they happen, using only what your character knows. Walking takes back control. Tested with canned replies; not yet tried with Qwen.
-- **Walk in as a god, for testing** (Player, #75): Everyone knows who you are and has seen proof, but still decides for themselves. Not yet tried with Qwen.
-- **/shout and /whisper** (Player, #76): They replace the menu for how loud you speak. Not yet looked at in the page.
-- **The village hangs while people decide** (Qwen, #77): People further away were held back whenever someone near you was deciding, with slots empty, until time stopped. Fixed: everyone waits in one line, those near you first. In a one-minute test with pretend answers, 59 answers instead of 44, and the longest wait fell from 31 to 10 seconds. Not yet in a live world.
+- **Tell your character what to do, and Qwen plans it** (Player, #74): Write "get food from the granary" and press Do it. Steps show as they happen, using only what your character knows. Walking takes back control. Works with canned replies; not yet tried with Qwen, which was offline.
 
-## Known problems (11)
+## Known problems (12)
 
 Good places to help.
 
@@ -29,7 +26,8 @@ Good places to help.
 - **Some old-fashioned phrases still slip through** (Wording, #42): "Don't fret", and private thoughts can get poetic. Rule tightened for the next recording; not checked yet.
 - **Newcomers not yet seen talking with Qwen** (Races, #46): Tested only with canned replies so far. The dwarves arrive on day 6 of alderford3.
 - **You can't do anything but walk, look, talk and sleep yet** (Player, #54): You can walk, look, talk, shout, lead people, hit and sleep by hand. Work, carrying food, eating and giving only happen through "Do it" (see: Tell your character what to do).
-- **Crowds take 10 to 40 seconds to decide** (Qwen, #64): Twelve people reacting at once share 8 slots, and each person's card is read afresh every time. Waiting in line is fairer now; the answers themselves are as slow as before.
+- **Crowds take 10 to 40 seconds to decide** (Qwen, #64): Still about 20 seconds in a busy village: people share 8 slots, and each person's card is read afresh every time. More prompt cache on the server might help.
+- **People talk more than they do** (Minds, #78): In a busy day with Qwen, 276 of 519 decisions were to say something. Groups can say "let's go" several times before anybody walks.
 
 ## Next (9)
 
@@ -66,7 +64,7 @@ These work, and wait for the owner to try them or decide something.
 - **Possession: take over a villager** (Player, #20): Works: control them, read their thoughts and memories, ask what they would say, hand them back. Waiting for your feedback.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 
-## Built (36)
+## Built (39)
 
 - **Season with Qwen: alderford3** (Recording, #48)
 - **Season with Qwen: alderford2 (stopped at day 4 of 24)** (Recording, #1)
@@ -104,3 +102,6 @@ These work, and wait for the owner to try them or decide something.
 - **Public repository without anything private** (Project, #71)
 - **The chat stays where you scrolled** (Player, #72)
 - **Choose your own pace: free, or tied to village time** (Player, #73)
+- **Walk in as a god, for testing** (Player, #75)
+- **/shout and /whisper** (Player, #76)
+- **The village no longer hangs while people decide** (Qwen, #77)

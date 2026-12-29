@@ -71,7 +71,7 @@ function stride(dt) {
 }
 
 // ---- who is close by ----------------------------------------------------------------------------------
-const folk = () => !me || !M ? [] : M.people.filter(p => p.id !== me && A.isAlive(p, A.now())).map(p => { const a = A.at(p.id, A.now(), live.chunk); return a && { p, a, d: Math.hypot(a.x - pos.x, a.y - pos.y) }; }).filter(q => q && q.d < 14 && !live.unseen(A.state(), pos)(q.a)).sort((a, b) => a.d - b.d);
+const folk = () => !me || !M || !A.state()?.day ? [] : M.people.filter(p => p.id !== me && A.isAlive(p, A.now())).map(p => { const a = A.at(p.id, A.now(), live.chunk); return a && { p, a, d: Math.hypot(a.x - pos.x, a.y - pos.y) }; }).filter(q => q && q.d < 14 && !live.unseen(A.state(), pos)(q.a)).sort((a, b) => a.d - b.d);
 let shown = []; // the list keeps its rows while the mouse is over it, so nobody slips under the pointer
 const still = () => { const all = folk(); if (shown.length && A.$("panel").matches(":hover")) return shown.map(id => all.find(q => q.p.id === id) || { p: M.byId[id], a: { act: "gone" }, d: 99 }); const l = all.slice(0, 12).sort((a, b) => a.p.name < b.p.name ? -1 : 1); shown = l.map(q => q.p.id); return l; };
 const nearest = () => folk().find(q => q.d < 3.4 && q.a.act !== "sleep" && A.ageOf(q.p, A.now()) >= 4);
