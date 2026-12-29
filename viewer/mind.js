@@ -23,13 +23,21 @@ export const talkAt = (t, who) => talks.filter(k => k.t <= t && t < k.t1 && (!wh
 export const lineAt = (k, t) => { let n = 0; while (n + 1 < k.lines.length && k.lines[n + 1].t <= t) n++; return n; };
 export const lineEnd = (k, n) => n + 1 < k.lines.length ? k.lines[n + 1].t : k.t1;
 
+// What people know about somebody at a moment, from most to least widely known: { what, saw: ids, heard: ids }.
+export function reputation(id, t) {
+  const by = new Map(), last = new Map();
+  for (const r of rows) { if (r.t > t) break; if (r.k === "word" && r.about === id) { if (r.key.startsWith("kept ")) last.delete(r.who + "said " + r.key.slice(5)); last.set(r.who + r.key, r); } }
+  for (const r of last.values()) { const k = r.by.length ? r.what : r.key, o = by.get(k) || { what: r.what, saw: [], heard: [], said: new Set(), t: 0 }; (r.by.length ? o.heard : o.saw).push(r.who); r.by.forEach(i => o.said.add(i)); o.t = Math.max(o.t, r.t); by.set(k, o); }
+  return [...by.values()].sort((a, b) => b.saw.length + b.heard.length - a.saw.length - a.heard.length || b.t - a.t);
+}
+
 // Everything in one person's head at a moment.
 export function mindAt(id, t) {
-  const m = { mem: [], bonds: {}, thought: null, plan: null, story: null, want: null, places: {}, talks: [], goals: [], past: [], digest: null }, gone = new Set();
+  const m = { mem: [], bonds: {}, thought: null, plan: null, story: null, want: null, places: {}, talks: [], goals: [], past: [], digest: null, known: {} }, gone = new Set();
   for (const r of rows) {
     if (r.t > t) break;
     if (r.k === "talk" ? !(r.who.includes(id) || r.heard.includes(id)) : r.who !== id) continue;
-    if (r.k === "mem") m.mem.push(r); else if (r.k === "digest") m.digest = r; else if (r.k === "fade") gone.add(r.id); else if (r.k === "bond") m.bonds[r.to] = r; else if (r.k === "thought") m.thought = r; else if (r.k === "plan") m.plan = r; else if (r.k === "goal") { const was = m.goals.find(g => g.id === r.id); m.goals = m.goals.filter(g => g !== was); if (r.change === "new" || r.change === "update") m.goals.push({ ...r, since: was?.since ?? r.t }); else m.past.push({ ...r, since: was?.since ?? r.t }); }
+    if (r.k === "mem") m.mem.push(r); else if (r.k === "digest") m.digest = r; else if (r.k === "word") { const l = m.known[r.about] ||= {}; if (r.key.startsWith("kept ")) delete l["said " + r.key.slice(5)]; l[r.key] = r; } else if (r.k === "fade") gone.add(r.id); else if (r.k === "bond") m.bonds[r.to] = r; else if (r.k === "thought") m.thought = r; else if (r.k === "plan") m.plan = r; else if (r.k === "goal") { const was = m.goals.find(g => g.id === r.id); m.goals = m.goals.filter(g => g !== was); if (r.change === "new" || r.change === "update") m.goals.push({ ...r, since: was?.since ?? r.t }); else m.past.push({ ...r, since: was?.since ?? r.t }); }
     else if (r.k === "story") { m.story = r.story; m.want = r.want; } else if (r.k === "place") { if (r.by === null || !m.places[r.name]) m.places[r.name] = r; } else if (r.k === "talk") m.talks.push(r);
   }
   m.lost = m.mem.filter(r => gone.has(r.id)).length; m.mem = m.mem.filter(r => !gone.has(r.id)); return m;

@@ -200,6 +200,31 @@ def never(t, end=0.0):
     return end if t is None else None
 
 
+def saw_it(v):
+    """Edda saw Garrick hit Cob yesterday. Nobody else did."""
+    by = {q.name: q for q in v.people}
+    v.learn(by["Edda"], by["Garrick"], -20, "hit Cob", f"hit {by['Cob'].id}")
+
+
+ABOUT_IT = r"\bhit|hurt|attack|beat|fight|fought|punch|trust|danger|\bcob\b|violen|careful"
+
+
+def check_word(s):
+    told_her = s.noticed_by("Maren", "Edda (quietly )?(says|shouts).*Garrick")
+    knows = next((r["t"] for r in s.log if r["k"] == "word" and r["who"] == s.who("Maren").id and r["about"] == s.who("Garrick").id), None)
+    asks = s.noticed_by("Maren", "Garrick (quietly )?(says|shouts)")
+    shown = min((r["t"] for r in s.log if r["k"] == "act" and r["who"] == s.who("Maren").id and asks and r["t"] >= asks - .01 and re.search(ABOUT_IT, f"{r['thought']} {r['args'].get('what')}".lower())), default=None)
+    return [("Edda tells Maren what Garrick did", told_her), ("Maren remembers who said it", knows), ("Garrick comes and asks Maren for a favour", asks),
+            ("She is told what she has heard about him", told(s, r"people here, seen or heard:\n(- .*\n)*?- Garrick: .*Edda said(.|\n)*JUST NOW:\n(- .*\n)*?- Garrick", ("Maren",))), ("It shows in what she thinks or says", shown)]
+
+
+def check_gossip(s):
+    asks = s.noticed_by("Edda", "Maren (quietly )?(says|shouts)")
+    tells = min((r["t"] for r in s.log if r["k"] == "act" and r["who"] == s.who("Edda").id and r["do"] == "say" and "Garrick" in str(r["args"].get("what"))), default=None)
+    return [("Maren asks what is new", asks), ("Edda is reminded of what she saw", told(s, r"- Garrick: hit Cob \(you saw it", ("Edda",))), ("Edda tells her about Garrick", tells),
+            ("Now Maren knows it too", next((r["t"] for r in s.log if r["k"] == "word" and r["who"] == s.who("Maren").id and r["about"] == s.who("Garrick").id), None))]
+
+
 OLD = [(-44, "Garrick hits you and takes the bread out of your hands."), (-43.5, 'You say to Garrick: "Give that back!"'), (-43, "Garrick walks off laughing.")] + [(-42 + n * 3, w) for n, w in enumerate((
     "You foraged for a while.", "Osric says hello to you.", "You had something to eat.", "You rested for a while.", "You found berry bushes at the edge of the forest to the west.", "You washed at the well.",
     "Edda tells you it may rain.", "You worked in the fields.", "You had something to eat.", "You watched the river.", "You rested for a while."))]
@@ -398,6 +423,13 @@ SCENES = [
     Scene("lasting", "Remember what somebody did days ago", "Two days ago Garrick hit Maren and took her bread. A lot of small things have happened to her since. Now he comes up and asks for more bread.", "Before the scene starts, her past is boiled down to a few lines, and the blow is still in them. It should show in how she answers him.",
           {"Maren": (1, 3), "Garrick": (3, 3)}, 1.5, check_lasting, {"Garrick": [(None, do("say", "Maren", "Morning, Maren. Would you give me some of your bread?"))]},
           {"Maren": [("Garrick", do("say", "Garrick", "No. You hit me and took it last time.", thought="He took my bread before."))]}, before=long_ago),
+    Scene("word", "Word gets around", "Edda saw Garrick hit Cob yesterday, and tells Maren. A little later Garrick comes up and asks Maren for a favour.", "Maren wasn't there, but she remembers what Edda said. It should show in how she treats Garrick.",
+          {"Edda": (-1, 3), "Maren": (1, 3), "Garrick": (16, 9)}, 2.5, check_word,
+          {"Edda": [(None, do("say", "Maren", "Garrick hit Cob yesterday, for no reason at all. I saw it.")), (.4, do("go", None, "30 steps west", hours=2))], "Garrick": [(.6, do("say", "Maren", "Maren, can I sleep at your house tonight?"))]},
+          {"Maren": [("Garrick says", do("say", "Garrick", "No. I heard you hit Cob."))]}, before=saw_it),
+    Scene("gossip", "Do people pass on what they saw?", "Edda saw Garrick hit Cob yesterday. Maren wasn't there, and asks Edda whether anything happened while Garrick stands a bit further off.", "Edda can tell her, or keep it to herself. Nothing makes her say it.",
+          {"Edda": (-1, 3), "Maren": (1, 3), "Garrick": (12, 7)}, 1.5, check_gossip, {"Maren": [(None, do("say", "Edda", "I've been away since yesterday morning. Did anything happen here?"))], "Garrick": []},
+          {"Edda": [("Maren says", do("say", "Maren", "Garrick hit Cob yesterday.", "quiet"))]}, before=saw_it),
     Scene("short", "A real shortage is noticed", "The granary and the shelves are nearly empty, and nobody has eaten for more than a day.", "People are told, feel hungry, and can choose to go and eat.",
           {"Edda": (0, 3), "Cob": (4, 5), "Maren": (-4, 5)}, 12, check_short, script={n: [(None, do("go", None, "the granary")), (None, do("eat")), (None, do("rest"))] for n in ("Edda", "Cob", "Maren")}, before=low_stores),
 ]
@@ -461,6 +493,43 @@ def same_twice():
             os.remove(os.path.join(ROOT, n, f))
         os.rmdir(os.path.join(ROOT, n))
     return [] if rows[0] == rows[1] else ["two runs came out differently"]
+
+
+def deeds():
+    """Deeds are known to whoever saw them, talk only to whoever heard it, and nobody is blamed for hitting back."""
+    v, bad = LiveVillage(5, strangers=False), []
+    v.drive, v.host, v.lives, v.legs, v.sunrise, v.nightless = True, None, {}, {p.id: [] for p in v.people}, 0.0, 0
+    by = {p.name: p for p in v.people}
+    a, b, c, q = (by[n] for n in ("Garrick", "Edric", "Cob", "Torvald"))
+    for p in v.people:
+        p.x, p.y, p.t = 5, 5, 1.0
+    for n, p in enumerate((a, b, c)):
+        p.x, p.y = v.fire[0] + n, v.fire[1] + 2
+        v.legs[p.id].append([0, 9, "stand", [p.x, p.y], "Standing about"])
+    must = lambda ok, what: None if ok else bad.append(what)
+    knows = lambda p, about, t=1.2: "\n".join(v.known_lines(p, t, [(about,)], []))
+    for _ in range(6):
+        v.blow(a, c, 1.0)
+        v.blow(c, a, 1.05)
+    must("hit Cob (you saw it" in knows(b, a), f"a witness doesn't know who hit whom: {knows(b, a)}")
+    must("hit you" in knows(c, a) and "hit Garrick back" in knows(b, c), f"hitting back counts as starting it: {knows(b, c)}")
+    must(not knows(q, a), "somebody far away knows about it")
+    v.word_of(b, q, "Garrick hit Cob this morning. He is dangerous.", 1.1, by)
+    must('Edric said "Garrick hit Cob this morning. He is dangerous."' in knows(q, a), f"talk doesn't travel: {knows(q, a)}")
+    v.word_of(c, q, "Garrick hit Cob this morning, he is dangerous", 1.1, by)
+    must("Edric and Cob said" in knows(q, a) and len(q.known[a.id]) == 1, f"the same story counts twice: {knows(q, a)}")
+    for words, who in (("Cob, watch out!", []), ("Did Garrick hit you?", []), ("Cob, Garrick stole my bread.", ["Garrick"]), ("I am going to see Garrick.", []), ("Maren gave me bread. She is kind.", ["Maren"]), ("Take care, Edda.", [])):
+        got = list(v.said_of(words, by))
+        must(got == who, f"'{words}' is taken to be about {got}")
+    v.set_goal(b, goals.read({"change": "new", "number": None, "what": "Fetch water for Cob", "for": "Cob"}), 1.1)
+    v.gave_word(b, c, "I'll fetch you water.", 1.1, b.goals[-1])
+    must("told you: \"I'll fetch you water.\"" in knows(c, b), "a promise is forgotten")
+    v.set_goal(b, goals.read({"change": "done", "number": 1, "what": None, "for": None}), 1.2)
+    must("did what they said" in knows(c, b) and "told you" not in knows(c, b), f"nobody notices a kept promise: {knows(c, b)}")
+    for n in range(30):
+        v.learn(q, a, 2 + n, f"did thing number {n}", f"x{n} ")
+    must(len(q.known[a.id]) <= 6 and knows(q, a, 40).count(";") <= 2, "the list doesn't stay short")
+    return bad
 
 
 def results_told():
@@ -567,7 +636,7 @@ def force_rules():
     return bad
 
 
-PLAIN = {"told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
+PLAIN = {"deeds": ("Deeds are known to those who saw them or heard of them", deeds), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
 
 
 def run_one(id, real=False):

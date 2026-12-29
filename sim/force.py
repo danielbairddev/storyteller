@@ -172,6 +172,7 @@ class Force:
         self.remember(q, t, f"{p.name} tied {q.name} up.", 4)
         self.strike(q, t, f"{p.name} ties you up. You can't walk or fight, but you can talk, and work at the ropes.")
         self.seen_fight(p, q, t, f"{p.name} tie up {q.name}", first=True)
+        self.deed(p, t, "tie", f"tied up {q.name}{self.after_what(q, t)}", q)
         return f"You tied up {q.name}." + (" They can be locked in the jail now." if self.jail() else "")
 
     def shut_in(self, p, q, t):
@@ -186,6 +187,7 @@ class Force:
         self.remember(q, t, f"{p.name} locked {q.name} in the jail.", 5)
         self.strike(q, q.t, f"{p.name} locks you in the jail. Your hands are free, but the door is barred from outside.")
         self.seen_fight(p, q, t, f"{p.name} lock {q.name} in the jail", first=True)
+        self.deed(p, t, "jail", f"locked {q.name} in the jail{self.after_what(q, t)}", q)
         return f"You locked {q.name} in the jail."
 
     def release(self, p, q, t):
@@ -206,6 +208,8 @@ class Force:
             self.remember(q, t, f"{p.name} set {q.name} free.", 4)
         self.strike(q, t, f"{p.name} {'lets you out of the jail' if how == 'jail' else 'unties you' if how == 'tied' else 'lets go of you' if p in had else 'pulls them off you'}. You are free.")
         self.seen_fight(p, q, t, f"{p.name} set {q.name} free", first=True)
+        if p not in had:
+            self.deed(p, t, "free", f"{'let ' + q.name + ' out of the jail' if how == 'jail' else 'set ' + q.name + ' free'}", q)
         return f"You {'let ' + q.name + ' out' if how == 'jail' else 'untied ' + q.name if how == 'tied' else 'let go of ' + q.name if p in had else 'pulled them off ' + q.name}."
 
     def out(self, q, t):
@@ -258,12 +262,13 @@ class Force:
         for w, *_ in self.near(q.x, q.y, t, 26, (p.id, q.id)):
             self.remember(w, t, f"{p.name} killed {q.name}, who couldn't fight back.", 5)
         self.seen_fight(p, q, t, f"{p.name} kill {q.name}", first=True)
+        self.deed(p, t, "kill", f"killed {q.name}, who couldn't fight back", q)
         return f"You killed {q.name}."
 
     # ---- blows ------------------------------------------------------------------------------------------------
     def blow(self, p, q, t):
         M, r, p.struck = self.lives.get(q.id) if self.lives else None, self.r, t
-        fighting = M is not None and M.doing in ("hit", "run")
+        fighting, began = M is not None and M.doing in ("hit", "run"), self.goes_for(p, q, t)
         if not self.captive(q, t) and r.random() < (.32 if fighting else .12) * min(1.5, self.brawn(q) / max(.2, self.brawn(p))):
             self.strike(q, t, f"{p.name} swings at you and misses.")
             self.seen_fight(p, q, t, f"{p.name} swing at {q.name} and miss")
@@ -281,6 +286,7 @@ class Force:
         down = hurt > 21 or q.health < 22
         beaten = " You can't get up or fight back for now." if q.down > t else ""
         self.strike(q, t, f"{p.name} hits you{' and knocks you to the ground' if down else ''}. You are {self.look_of(q) if q.health < 75 else 'bruised but all right'}.{beaten}")
+        self.hit_seen(p, q, t, began)
         self.seen_fight(p, q, t, f"{p.name} {'knock ' + q.name + ' to the ground' if down else 'hit ' + q.name}")
         return f"You hit {q.name}{', who went down' if down else ''}. {q.name} looks {self.look_of(q) if q.health < 75 else 'bruised but all right'}." + (f" {q.name} can't defend themselves any more." if q.down > t else "")
 

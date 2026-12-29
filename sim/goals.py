@@ -73,4 +73,6 @@ class Goals:
         self.note_goal(p, old, how, t, c["what"] if how == "drop" and not same(c["what"], old["what"]) else "")
 
     def note_goal(self, p, g, how, t, why=""):
+        if how == "done" and g["for"]:
+            self.kept_word(p, g, t)
         self.log.append({"k": "goal", "t": round(t, 3), "who": p.id, "id": g["id"], "change": how, "what": g["what"], "for": g["for"], "why": why})

@@ -929,10 +929,10 @@
   },
   {
    "id": 104,
-   "status": "next",
+   "status": "now",
    "area": "Minds",
    "title": "Reputations: what people say about each other",
-   "note": "Whoever hits people or breaks promises should become known for it, also to those who weren't there.",
+   "note": "Everybody remembers what others did in front of them and what they were told about it, with who said it. In 3 of 4 tries with Qwen, somebody was turned away over something the other had only heard about. People rarely bring it up by themselves: 1 of 4 did when asked for news.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -942,6 +942,15 @@
    "area": "Minds",
    "title": "Everybody was told about the bare fields",
    "note": "Farmers read about 180 bare plots wherever they were, and dropped other plans for them. Now only people standing at the fields are told.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 106,
+   "status": "built",
+   "area": "Tools",
+   "title": "Test page hides checks with nothing to watch",
+   "note": "They still show up if one fails, and a link at the bottom of the list brings them back.",
    "stage": 3,
    "updated": "2026-12-29"
   }

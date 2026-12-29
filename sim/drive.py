@@ -23,6 +23,7 @@ from lay import DIRECTION, WAYS, Lay, way
 from mind import FEEL, OWN_SECRET, SEASONS, spoken, text
 from pack import ABOUT_FOOD
 from structures import NAMES, STRUCTURES
+from repute import Repute
 from peoples import RACES, TONGUES, hears
 
 PATIENCE = .9  # village hours somebody waits for the player to answer
@@ -99,7 +100,7 @@ class Life:
         self.choice, self.until = None, 0.0  # what they chose to do, and until when
 
 
-class Drive(Goals, Force, Lay, Digest):
+class Drive(Goals, Force, Lay, Digest, Repute):
     drive, lives, line, convs = False, None, None, None
     window = .5  # village hours the others may run ahead of someone who is still making up their mind
 
@@ -673,6 +674,7 @@ class Drive(Goals, Force, Lay, Digest):
         fed = self.last_meal(p, t)
         out.append(f"You are {self.place_name(p.x, p.y)}{self.whereabouts(p)}. You feel {'ill' if p.ill else self.look_of(p)}{', and very hungry' if p.hunger > 45 else ', and hungry' if p.hunger > 15 else ''}.{fed} {self.carrying(p, True)}" + (f" Your next step was going to be: {p.aim}." if p.aim else ""))
         out.append("You see: " + ("; ".join(f"{q.name} ({self.sort_of(q)}, {q.age}{', ' + self.look_of(q) if q.health < 55 else ''}{', ' + w if (w := self.plight_seen(q, t)) else ''}), {max(1, round(math.hypot(x - p.x, y - p.y)))} steps {way(x - p.x, y - p.y)}, {doing(q)}" for q, x, y, _ in sees[:9]) + (f"; and {len(sees) - 9} more people" if len(sees) > 9 else "") if sees else "nobody") + ".")
+        out += self.known_lines(p, t, sees, just)
         out += self.force_news(p, t)
         out += self.around(p, t)
         near = self.close_by(p)
@@ -876,6 +878,9 @@ class Drive(Goals, Force, Lay, Digest):
         now = min(long, self.beat() * .3) if self.host else long  # with somebody watching, the words are heard as soon as they start speaking
         yield from self.pause(p, now, "talk", how)
         asked = self.deliver(p, who, c["what"], loud, c["thought"])
+        g = p.goals[-1] if p.goals and c.get("goal") and c["goal"]["change"] == "new" else None
+        if g and g["for"] and (q := self.named(g["for"])) in asked and not c["what"].endswith("?"):
+            self.gave_word(p, q, c["what"], p.t, g)
         yield from self.pause(p, min(long - now, self.beat() * 4) if self.host else 0, "talk", how)
         waiting = {q.id for q in asked if self.yours_now(q) and (q is who or len(asked) == 1) or (M := self.lives.get(q.id)) and (M.mull or M.urgent)}
         if waiting:
@@ -899,7 +904,7 @@ class Drive(Goals, Force, Lay, Digest):
         asked = [who] if who in heard else [] if who else sorted((q for q in heard if self.yours_now(q) or (M := self.lives.get(q.id)) and not M.auto), key=dist)[:12 if self.yours_now(p) else 6]
         c = self.conversation(p, who, asked, t)
         row = {"t": round(max(c["t"], t - .015 - .0004 * len(words)), 4), "who": p.id, "say": words, "thought": thought, "in": tongue}
-        got = {}
+        got, names = {}, {q.name: q for q in self.people}
         for q in heard:
             level = q.tongues.get(tongue, 0)
             got[q.id] = hears(words, tongue, level, self.names_known())
@@ -911,6 +916,8 @@ class Drive(Goals, Force, Lay, Digest):
                 tired = len(L.spoken) > 9  # nobody talks for ever
             self.strike(q, t, f'{p.name} {verb} to {"you" if q is who else who.name if who else "everyone"}: "{got[q.id]}"', q in asked and not tired, {"who": p.id, "to": who.id if who else None, "say": got[q.id], "loud": loud, "thought": thought, "in": tongue if got[q.id] != words else None}, stop=q is who)
             self.pick_up(q, tongue, .012, t)
+            if level >= .7:
+                self.word_of(p, q, got[q.id], t, names)
             if level >= .5:
                 for k in list(p.places):
                     if k in words.lower():
@@ -1106,6 +1113,7 @@ class Drive(Goals, Force, Lay, Digest):
             self.raise_skill(who, k, .12 * max(0, p.skills[k] - who.skills[k]) * self.understands(p, who), p.t)
         what = TREE[got]["what"] if got else SKILLS[k]
         self.remember(who, p.t, f"{p.name} spent time teaching {who.name}: {what}.", 3, about=[p.id])
+        self.deed(p, p.t, "teach", f"taught {who.name} {what}", who)
         self.log.append({"k": "deed", "t": round(p.t, 2), "who": p.id, "do": "teach", "text": f"{p.name} teaches {who.name}: {what}", "seen": []})
         return f"You taught {who.name} {what}."
 

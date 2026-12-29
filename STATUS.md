@@ -2,7 +2,7 @@
 
 Made from `viewer/tracker.json` by `python3 status.py`, so change the tracker and not this file. "You" means whoever is playing.
 
-## Being worked on (9)
+## Being worked on (10)
 
 Built or half built, and not proven yet.
 
@@ -15,6 +15,7 @@ Built or half built, and not proven yet.
 - **Overpowering, tying up, locking up or killing somebody** (Player, #101): Somebody hurt or outnumbered can be held, tied up, led away and locked in a jail, or killed as a decision of its own. The same rules hold for you, with buttons above the chat, and nobody is stuck for ever. In the last three tries, Qwen's villagers locked up the attacker twice.
 - **Villagers see the real land around them** (Minds, #102): They are told what lies in each direction, which buildings, plants and animals they can see and how far away, and which places they know. They can walk to any of it. Try it in your world.
 - **Lasting memory: what happened and what they learned** (Minds, #103): When a dozen older things have piled up, Qwen boils them down to a few lines that stay with that person. Click somebody and open Mind to read them. In the test case, all three tries refused bread to somebody who had stolen it two days before.
+- **Reputations: what people say about each other** (Minds, #104): Everybody remembers what others did in front of them and what they were told about it, with who said it. In 3 of 4 tries with Qwen, somebody was turned away over something the other had only heard about. People rarely bring it up by themselves: 1 of 4 did when asked for news.
 
 ## Known problems (12)
 
@@ -33,7 +34,7 @@ Good places to help.
 - **Crowds take 10 to 40 seconds to decide** (Qwen, #64): Still about 20 seconds in a busy village: people share 8 slots, and each person's card is read afresh every time. More prompt cache on the server might help.
 - **People talk more than they do** (Minds, #78): Still true with Qwen: 54 of 90 decisions in a one-minute test were to say something. When somebody shouts, others pile on and repeat each other.
 
-## Next (12)
+## Next (11)
 
 Agreed, not started.
 
@@ -48,7 +49,6 @@ Agreed, not started.
 - **More to carry: tools, weapons and trade goods** (World, #82): Also missing: robbing somebody, walking slower under a heavy load, and drawing the bags on people.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
 - **Combat beyond fists** (World, #87): Today people can hit, hold each other back and run away. Missing: weapons, armour, blocking, wounds that heal slowly, and fighting side by side. Not yet tried with Qwen.
-- **Reputations: what people say about each other** (Minds, #104): Whoever hits people or breaks promises should become known for it, also to those who weren't there.
 
 ## Later (6)
 
@@ -71,7 +71,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (59)
+## Built (60)
 
 - **People who see something react on the spot** (Minds, #59)
 - **Season with Qwen: alderford3** (Recording, #48)
@@ -132,3 +132,4 @@ These work, and wait for the owner to try them or decide something.
 - **Everybody ran off to build** (Minds, #99)
 - **Going to look for somebody led back to the square** (Minds, #100)
 - **Everybody was told about the bare fields** (Minds, #105)
+- **Test page hides checks with nothing to watch** (Tools, #106)

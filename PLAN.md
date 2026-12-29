@@ -126,6 +126,12 @@ The rules are in `sim/force.py`, and are the same for the player and for village
 - This runs beside everything else, so nobody stops for it. Until it is done, the older things are still told word for word.
 - Separate from this, people still keep single memories with a weight, and are told those that fit the moment.
 
+## Reputations
+- Nobody has a score. Everybody keeps their own short list of what others did (`sim/repute.py`): deeds they saw (hitting, tying up, freeing, killing, giving, teaching), what somebody told them they would do, and what they heard from others, word for word and with who said it.
+- It travels only by word of mouth, so it can be one-sided, wrong, or never reach somebody. Starting a fight and hitting back are kept apart.
+- When somebody is in front of them or is being spoken of, they are told the three things about that person that matter most. Nothing tells them what to think of it, or to pass it on.
+- In the viewer, a person's **Mind** shows what they know about others, and **Life** shows what people know about them.
+
 ## Looking inside a villager
 - In the test cases, **Debug** (on by default) puts this beside the scene: click anybody.
 - Click somebody, then **What Qwen sees**: their latest decision, the goals, memories and feelings they had stored, which of those Qwen was told, and the whole request and reply. **Earlier** and **Later** step through their decisions. Test cases link to it.

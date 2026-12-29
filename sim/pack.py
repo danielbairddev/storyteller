@@ -277,6 +277,8 @@ class Pack:
             return f"{who.name} can't carry any more." if self.room(who) < .3 else f"You had none of that to give to {who.name}."
         words = self.in_words(got)
         self.strike(who, t, f"{p.name} gives you {words}. You have it with you now.")
+        if self.drive:
+            self.deed(p, t, "gift", f"gave {who.name} {words}", who)
         self.remember(who, t, f"{p.name} gave {who.name} {words}.", 3, about=[p.id], key=f"gift{p.id}{self.day}")
         self.remember(p, t, f"{p.name} gave {who.name} {words}.", 2, about=[who.id], key=f"gift{who.id}{self.day}")
         self.log.append({"k": "deed", "t": round(t, 2), "who": p.id, "do": "give", "text": f"{p.name} gives {who.name} {words}", "seen": []})

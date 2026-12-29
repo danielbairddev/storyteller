@@ -12,6 +12,7 @@ a{color:var(--accent)}button,select{font:inherit}
 #list h1{font-size:19px;margin:0 6px 2px}#list p{margin:0 6px 10px;color:var(--soft)}
 #cases button{display:grid;grid-template-columns:14px 1fr;gap:8px;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:7px 6px;color:var(--ink);cursor:pointer}
 #cases button:hover{background:#ffffff0d}#cases button.sel{background:#ffffff1c}
+#plain{margin:10px 6px;align-self:flex-start;background:none;border:0;color:var(--soft);text-decoration:underline;cursor:pointer;padding:4px 0}
 .dot{width:10px;height:10px;border-radius:50%;margin-top:6px;background:#5d665a}.dot.ok{background:#8fcf6f}.dot.bad{background:var(--bad)}
 #cases button.plain{cursor:default}#cases small{display:block;color:var(--soft)}
 main{display:flex;flex-direction:column;min-width:0;min-height:0}
@@ -30,6 +31,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 <nav id="list" aria-label="Test cases">
   <h1>Test cases</h1><p><a href="/viewer/tracker.html">Tracker</a> &nbsp; <a href="/">The village</a></p><p id="sum" role="status">Loading</p>
   <div id="cases"></div>
+  <button id="plain" hidden></button>
 </nav>
 <main>
   <section id="tell"><div><h2 id="title"></h2><p id="nowtext"></p><p id="should"></p></div><ul id="checks" aria-label="What is checked"></ul></section>
@@ -45,14 +47,16 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 </main>
 <script type="module">
 const $ = i => document.getElementById(i), esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+let plain = false; try { plain = localStorage.testPlain === "on"; } catch { } // checks with nothing to watch stay out of the list unless one fails
 let data = { cases: [] }, id = location.hash.slice(1), shown = "", playing = true, over = false, asked = 0, refused = "", swap = false;
 // A few cases leave nothing to decide, so those always follow their script.
 const byQwen = c => $("who").value === "real" && !!c?.now && c.free !== false, now = () => data.cases.find(c => c.id === id), real = () => byQwen(now()), got = c => c?.[byQwen(c) ? "real" : "script"], scenes = () => data.cases.filter(c => c.now), eye = () => { try { return $("stage").contentWindow.dbg; } catch { return null; } };
 const mine = () => { const r = data.running; return r && r.only === id && r.real === real() ? r : null; };
 function list() {
-  const l = data.cases.map(c => [c, got(c)]), ran = l.filter(([, r]) => r), good = ran.filter(([, r]) => r.ok).length;
+  const every = data.cases.map(c => [c, got(c)]), dull = every.filter(([c, r]) => !c.now && (!r || r.ok)), l = plain ? every : every.filter(q => !dull.includes(q)), ran = l.filter(([, r]) => r), good = ran.filter(([, r]) => r.ok).length;
   $("sum").textContent = data.running && !data.running.only ? "Running them all…" : ran.length ? `${good} of ${ran.length} passed${ran.length < l.length ? ", the rest hasn't run" : ""}` : "Open one to run it";
   const html = l.map(([c, r]) => { const on = data.running && data.running.only === c.id && data.running.real === byQwen(c); return `<button data-id="${c.id}" class="${c.id === id ? "sel" : ""} ${c.now ? "" : "plain"}"><span class="dot ${r && !on ? r.ok ? "ok" : "bad" : ""}"></span><span>${esc(c.title)}<small>${on ? "being played now" : r ? (r.ok ? "passed" : "failed") + (r.stale && byQwen(c) ? ", with an older version" : "") : "not run yet"}${!c.now ? ", nothing to watch" : $("who").value === "real" && !byQwen(c) ? ", always scripted" : ""}${r?.ok || !r || c.now ? "" : ": " + esc(r.checks.map(q => q.text).join("; ") || r.error)}</small></span></button>`; }).join("");
+  $("plain").hidden = !dull.length; $("plain").textContent = plain ? "Hide checks with nothing to watch" : `Show ${dull.length} checks with nothing to watch`; $("plain").setAttribute("aria-pressed", plain);
   if ($("cases").dataset.h !== html) { $("cases").innerHTML = html; $("cases").dataset.h = html; } $("run").disabled = $("all").disabled = !!data.running;
 }
 function open(k) {
@@ -81,6 +85,7 @@ const step = n => { const l = scenes(), i = l.findIndex(c => c.id === id); open(
 async function load() { data = await (await fetch("/api/tests")).json(); if (!data.running && data.error && !shown) refused = data.error + (/village/.test(data.error) ? " It starts by itself once you leave." : ""); if (!scenes().some(c => c.id === id)) return open(scenes()[0].id); if (!$("title").textContent) return open(id); list(); show(); }
 async function run(only) { asked = Date.now(); const r = await (await fetch("/api/tests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ only, real: only ? byQwen(data.cases.find(c => c.id === only)) : $("who").value === "real" }) })).json(); if (r.cases) { data = r; list(); } else refused = r.error; setTimeout(() => load().catch(() => { }), 500); }
 $("cases").onclick = e => { const b = e.target.closest("button"); if (b && !b.classList.contains("plain")) open(b.dataset.id); };
+$("plain").onclick = () => { plain = !plain; try { localStorage.testPlain = plain ? "on" : "off"; } catch { } list(); };
 $("prev").onclick = () => step(-1); $("next").onclick = () => step(1); $("again").onclick = () => { eye()?.set(0); over = false; playing = true; ticks(); }; $("pause").onclick = () => { playing = !playing; tick(); };
 $("debug").onclick = () => { debug = !debug; try { localStorage.testDebug = debug ? "on" : "off"; } catch { } paint(); };
 $("run").onclick = () => run(id); $("all").onclick = () => run(""); $("who").onchange = () => open(id);
