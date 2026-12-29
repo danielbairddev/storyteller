@@ -254,10 +254,10 @@
   },
   {
    "id": 43,
-   "status": "you",
+   "status": "built",
    "area": "Art",
    "title": "New look: chunky, cute pixel art",
-   "note": "The sample is at http://localhost:8420/samples/style-b.html. People are drawn in layers, so clothes, armour and bags can be swapped. The village changes only once you like it.",
+   "note": "The whole village is drawn this way now: people in layers with what they carry, houses, animals, four seasons. All drawings are under \"All drawings\" in the viewer. Fighting and monsters have no drawings yet.",
    "stage": null,
    "updated": "2026-12-29"
   },
@@ -780,6 +780,15 @@
    "area": "World",
    "title": "Combat beyond fists",
    "note": "Today people can hit, hold each other back and run away. Missing: weapons, armour, blocking, wounds that heal slowly, and fighting side by side. Not yet tried with Qwen.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 88,
+   "status": "built",
+   "area": "Player",
+   "title": "Debug: see where everybody is heading",
+   "note": "Press Debug. Dotted lines on the ground show every route, with what they mean to do at the end of it.",
    "stage": 3,
    "updated": "2026-12-29"
   }

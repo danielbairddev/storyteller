@@ -48,10 +48,10 @@ For recaps and running storylines, open a recording's Story tab and press **Writ
 Recording again without --resume or a new --name replaces the "village" recording.
 
 - `sim/` the world and its rules: `village.py` bodies, work and weather, `sight.py` eyesight and personal maps, `mind.py` memories, thoughts and talk, `kin.py` families, ageing, homes and newcomers, `knowhow.py` skills, teaching, discoveries and language learning, `peoples.py` the four races and their languages, `founders.py` the first villagers' pasts, `story.py` the storyteller, `balance.py` survival checks over several worlds, `model.py` Qwen and its stand-ins
-- `viewer/` the map, played from the recording
+- `viewer/` the map, played from the recording. `pixel.js` draws the people, houses, nature and ground
 - `recordings/` saved histories. `asks.jsonl` in each one holds every request and answer, so nothing is asked twice
-- `sprites/` sprite sheets named by number, such as `01.png`
-- `PLAN.md` the plan, `SPRITE_PROMPT.md` the prompt for making sheets
+- `sprites/` and `SPRITE_PROMPT.md` sheets from an earlier look, no longer used
+- `PLAN.md` the plan
 
 ## Your world
 

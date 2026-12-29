@@ -18,8 +18,8 @@
   <button id="carryon" title="Go to the world you live in">Enter the world</button>
   <button id="jumpin" title="Start a new world from this moment and walk into it. The recording stays as it is">Branch off here</button>
   <button id="recs" hidden title="Look back at days that have passed, or branch off from one">Look back</button>
-  <button id="artopen">Check art</button>
-  <button id="debug" title="See every action the villagers choose, and exactly what they were told">Debug: off</button>
+  <button id="artopen">All drawings</button>
+  <button id="debug" title="See where everybody is heading, every action they choose, and exactly what they were told">Debug: off</button>
   <button onclick="location.href='/viewer/tracker.html'">Tracker</button>
 </nav>
 <aside id="side">
@@ -83,16 +83,10 @@
   <div id="line" title="Click to jump"><canvas id="ticks"></canvas><div id="head"></div></div>
   <span id="status"></span>
 </footer>
-<section id="art" hidden aria-label="Check art">
-  <div class="arthead"><h1>Check art</h1>
-    <label>Show villagers as <select id="race"><option value="human">humans</option><option value="elf">elves</option><option value="dwarf">dwarves</option><option value="orc">orcs</option></select></label>
-    <button id="artclose">Back to the map</button></div>
-  <p>Everything here is drawn at the size it has in the world. Drop a sheet onto its name in the list, or pick a name and choose Add this sheet. Sheets still missing use simple stand-ins.</p>
-  <h2>Side by side</h2>
-  <div class="lineup"><canvas id="lineup"></canvas></div>
+<section id="art" hidden aria-label="All drawings">
+  <div class="arthead"><h1>All drawings</h1><button id="artclose">Back to the map</button></div>
   <h2 id="sheetname"></h2>
   <div class="artbody"><div id="sheets"></div><div><p id="sheetnotes"></p><div id="cells"></div></div></div>
-  <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
 </section>
 <script type="module" src="/viewer/app.js"></script>
 </body>

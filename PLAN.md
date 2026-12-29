@@ -73,10 +73,14 @@ Every person always keeps their own mind and is never simulated in less detail. 
 - They can load up, unload, hand things to each other, and make baskets and backpacks in the workshop. Hunters, traders and travellers start with a backpack, farmers and foragers with a basket.
 - What people forage, fish or hunt goes into their pack. The others only get to eat it once it is in the granary or handed over. A deer is too big for a pack, so the rest is dragged to the granary.
 - The player has buttons for eating, giving, loading up and unloading, under "What you carry".
-- Not yet: tools, weapons and other goods; taking things from somebody by force; a heavy load slowing people down; drawing the bags on people.
+- Not yet: tools, weapons and other goods; taking things from somebody by force; a heavy load slowing people down.
 
-## Style B: the new look (a sample, waiting for the user's yes)
-`samples/style-b.html` draws a whole scene in code. The village still uses the old sheets.
+## Style B: the look of the village
+Approved from `samples/style-b.html`, and used by the viewer since 29 December. `viewer/pixel.js` draws everything in code, and no sheets are used any more.
+- The world is painted small, at 16 pixels to a tile, then blown up by a whole number. Zoom therefore goes in steps, and every pixel on screen has the same size.
+- Children take their skin and hair from their parents. A bag or a load of wood shows when somebody really carries one.
+- Trees are drawn smaller than life, so they hide less.
+- In debug mode, dotted lines on the ground show where everybody is heading and what they mean to do there.
 - Chunky pixels: 16 to a tile, and never two pixel sizes in one picture. Today's sheets have about four times as many.
 - People are about two and a half heads tall, with big heads, simple eyes and a dark outline round the whole figure.
 - Few, strong colours. Every surface has a base, a light and a dark tone, lit from the top left.
@@ -84,7 +88,7 @@ Every person always keeps their own mind and is never simulated in less detail. 
 - Magic and fire are the brightest things on screen.
 - People are drawn in layers: body, clothes, hair, armour, bag, things in their hands. What somebody carries or wears can then be shown, and every race and trade comes from the same parts.
 - The reference is a commercial collection (craftpix.net). Its files may not be passed on, so none can go in this public repository, and its licence forbids using them to develop or train AI, so never upload them to Gemini or any other model. We only follow the general look and draw everything ourselves.
-- Still to draw after a yes: side and back views, walking, working and fighting, the four seasons, water, walls and floors block by block, furniture and animals.
+- Still to draw: fighting and being hurt, monsters, the ox cart, and buildings that aren't put together from walls and roofs, such as a watermill.
 
 ## Recording and playback
 - Everything that happens is saved as it happens, with regular full saves for stopping and resuming.
@@ -94,7 +98,7 @@ Every person always keeps their own mind and is never simulated in less detail. 
 - A written chronicle and a page for every person, with thoughts, conversations and family.
 
 ## Art
-- Sprites are made with Gemini. First a few style samples, then the full set from SPRITE_PROMPT.md once a look is approved. The viewer starts with simple drawn placeholders, so art never holds up the build.
+- Everything is drawn in code, see Style B. Anything without a drawing gets a simple stand-in, so art never holds up the build. The sheets made with Gemini and SPRITE_PROMPT.md belong to the earlier look and are no longer used.
 
 - Direction to revisit: the current pictures are too detailed for a world made of blocks, like an HD texture pack in Minecraft. Move to something simpler and more stylized. Settle this before drawing elves, dwarves, orcs and layered equipment.
 

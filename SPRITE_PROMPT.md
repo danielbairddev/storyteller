@@ -1,5 +1,7 @@
 # Sprite sheet prompt (Style A pixel art, approved)
 
+No longer used: the village is now drawn in code, see "Style B" in PLAN.md.
+
 Send the rules once, then one sheet at a time in the same chat.
 
 ## Rules

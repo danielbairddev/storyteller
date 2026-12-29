@@ -1,4 +1,5 @@
-// Every picture the viewer draws. A sprite sheet is used when there is one; otherwise a simple drawn stand-in.
+// The list of everything the viewer can draw.
+import { thing, figure, looksOf } from "/viewer/pixel.js";
 const PEOPLE_A = ["child", "woman farmer", "man farmer", "elder"], PEOPLE_B = ["smith", "hunter", "trader", "fighter"];
 const RACES = ["human", "elf", "dwarf", "orc"], VIEWS = ["front", "side", "back", "work"];
 const people = (r, rows) => rows.flatMap(p => VIEWS.map(v => `${r} ${p} ${v}`));
@@ -154,118 +155,16 @@ function placeholder(n) {
 }
 
 // ---- cutting sprite sheets up ---------------------------------------------------------------
-const cut = {}, stand = {}, tex = {}, report = {};
-// The approved Style A sample already holds some usable pictures.
-const SAMPLE = { "human woman farmer front": 0, "human woman farmer side": 4, "human woman farmer back": 5, "human woman farmer work": 6, "oak": 12, "wheat 3": 13, "glowing crystal": 14, "sheep": 15 };
-const image = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("That picture could not be opened.")); i.src = src; });
-
-function removeBackground(ctx, W, H) {
-  const img = ctx.getImageData(0, 0, W, H), d = img.data, mid = [], notes = [];
-  for (const [x, y] of [[4, 4], [W - 5, 4], [4, H - 5], [W - 5, H - 5], [W >> 1, 3], [3, H >> 1]]) { const i = (y * W + x) * 4; mid.push([d[i], d[i + 1], d[i + 2], d[i + 3]]); }
-  if (mid.every(c => c[3] < 20)) return notes;
-  const med = k => mid.map(c => c[k]).sort((a, b) => a - b)[3], [R, G, B] = [med(0), med(1), med(2)], magenta = Math.min(R, B) - G > 130;
-  if (magenta) {
-    const full = (Math.min(R, B) - G) * .9;
-    for (let i = 0; i < d.length; i += 4) {
-      const m = Math.min(d[i], d[i + 2]) - d[i + 1]; if (m < 14) continue;
-      if (m < 60) { d[i] -= m * .85; d[i + 2] -= m * .85; continue; } // a faint pink tinge on the edges
-      const f = Math.min(1, m / full); if (f > .72) { d[i + 3] = 0; continue; }
-      // a pixel mixed with background: take the pink back out of it
-      d[i] = Math.max(0, (d[i] - f * R) / (1 - f)); d[i + 1] = Math.max(0, (d[i + 1] - f * G) / (1 - f)); d[i + 2] = Math.max(0, (d[i + 2] - f * B) / (1 - f)); d[i + 3] = 255 * (1 - f);
-    }
-  } else { // any other plain colour: clear it inwards from the edges
-    notes.push("The background isn't magenta, so edges may be rough.");
-    const near = i => Math.abs(d[i] - R) + Math.abs(d[i + 1] - G) + Math.abs(d[i + 2] - B) < 60, seen = new Uint8Array(W * H), todo = [];
-    for (let x = 0; x < W; x++) todo.push(x, x + (H - 1) * W); for (let y = 0; y < H; y++) todo.push(y * W, y * W + W - 1);
-    while (todo.length) { const p = todo.pop(); if (seen[p] || !near(p * 4)) continue; seen[p] = 1; d[p * 4 + 3] = 0; const x = p % W; if (x) todo.push(p - 1); if (x < W - 1) todo.push(p + 1); if (p >= W) todo.push(p - W); if (p < W * (H - 1)) todo.push(p + W); }
-  }
-  ctx.putImageData(img, 0, 0); return notes;
+// Everything comes from pixel.js. What has no drawing there yet falls back to the simple stand-ins above.
+const stand = {};
+export function pic(name, v = 0, f = 0) {
+  const t = thing(name, v, f); if (t) return t; const m = name.match(/^(human|elf|dwarf|orc) (.*) (front|side|back|work)$/);
+  if (m) { const k = m[2].replace("woman ", "").replace("man ", ""); return figure(looksOf({ id: name.replace(/ \w+$/, ""), race: m[1], sex: /woman|child/.test(m[2]) ? "f" : "m", age: k === "child" ? 8 : k === "elder" ? 70 : 32, role: k }), m[3], 0, { smith: "craft", hunter: "hunt" }[k] || "farm"); }
+  if (!stand[name]) { const c = placeholder(name); stand[name] = { c, ax: c.width / 2, ay: c.height, tall: c.height - 2, wide: c.width - 2 }; } return stand[name];
 }
-const halve = c => { const o = new OffscreenCanvas(Math.max(1, c.width >> 1), Math.max(1, c.height >> 1)), g = o.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, o.width, o.height); return o; };
-function mips(c) { const m = [c]; while (m.at(-1).width > 12 && m.at(-1).height > 12 && m.length < 6) m.push(halve(m.at(-1))); return m; }
-
-async function loadSheet(n, src, names) {
-  const im = await image(src), W = im.naturalWidth, H = im.naturalHeight, c = new OffscreenCanvas(W, H), g = c.getContext("2d", { willReadFrequently: true });
-  g.drawImage(im, 0, 0); const cw = W / 4, ch = H / 4, notes = [];
-  if (Math.abs(W / H - 1) > .05) notes.push("The picture isn't square, so check that the cuts line up.");
-  if (TEXTURES.has(n)) {
-    names.forEach((name, i) => { // mirrored so edges always meet
-      const s = 128, t = new OffscreenCanvas(s * 2, s * 2), q = t.getContext("2d"), x = i % 4 * cw, y = (i >> 2) * ch;
-      for (const [fx, fy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { q.save(); q.translate(fx * s * 2, fy * s * 2); q.scale(fx ? -1 : 1, fy ? -1 : 1); q.drawImage(c, x + cw * .04, y + ch * .04, cw * .92, ch * .92, 0, 0, s, s); q.restore(); }
-      tex[name] = t; cut[name] = { mips: [t], w: s * 2, h: s * 2, texture: true };
-    });
-  } else {
-    notes.push(...removeBackground(g, W, H)); const d = g.getImageData(0, 0, W, H).data, found = [];
-    for (let i = 0; i < 16; i++) {
-      const X0 = Math.round(i % 4 * cw), Y0 = Math.round((i >> 2) * ch), X1 = Math.round((i % 4 + 1) * cw), Y1 = Math.round(((i >> 2) + 1) * ch), rows = new Uint16Array(Y1 - Y0), cols = new Uint16Array(X1 - X0);
-      for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) if (d[(y * W + x) * 4 + 3] > 90) { rows[y - Y0]++; cols[x - X0]++; }
-      const edge = (a, r) => { const s = r ? [...a.keys()].reverse() : [...a.keys()]; return s.find(k => a[k] > 1); }, l = edge(cols), r = edge(cols, 1), t = edge(rows), b = edge(rows, 1), name = names[i]; if (!name) continue;
-      if (l === undefined || r - l < 6 || b - t < 6) { notes.push(`${name} is missing.`); continue; }
-      if (l < 2 || t < 2 || r > cols.length - 3 || b > rows.length - 3) notes.push(`${name} may be cut off at the edge of its box.`);
-      const s = new OffscreenCanvas(r - l + 1, b - t + 1); s.getContext("2d").drawImage(c, X0 + l, Y0 + t, s.width, s.height, 0, 0, s.width, s.height); found.push([name, s]);
-    }
-    // people on one sheet share a scale, so a child stays smaller than an adult
-    const tall = f => f.map(([, s]) => s.height).sort((a, b) => a - b), adults = tall(found.filter(([k]) => !/ child /.test(k) && /(front|side|back)$/.test(k)));
-    const per = adults.length ? adults[adults.length >> 1] : 1;
-    for (const [name, s] of found) cut[name] = { mips: mips(s), w: s.width, h: s.height, per };
-  }
-  report[n] = notes; return notes;
-}
-export async function loadArt(list) {
-  for (const k in cut) delete cut[k]; for (const k in tex) delete tex[k]; for (const k in report) delete report[k];
-  const names = Array(16); for (const k in SAMPLE) names[SAMPLE[k]] = k;
-  await loadSheet(0, "/samples/style-a.jpeg", names).catch(() => { }); report[0] = [];
-  await Promise.all(Object.entries(list).map(([n, src]) => loadSheet(+n, src, SHEETS[n][1]).catch(e => { report[n] = [e.message]; })));
-}
-export const notesFor = n => report[n], texture = n => tex[n], hasArt = n => !!cut[n];
-// Fall back to the front view, then to the drawn stand-in.
-export function sprite(name) {
-  const s = cut[name]; if (s) return s;
-  if (!stand[name]) { const c = placeholder(name); stand[name] = { mips: [c], w: c.width, h: c.height, pixel: true }; }
-  return stand[name];
-}
-// Until each people has its own drawings, the human ones are reshaped: dwarves short and broad, elves tall and slim, orcs big and green.
-export function raceSprite(race, name) {
-  const own = name.replace(/^human/, race); if (race === "human") return name; if (cut[own] && !cut[own].from) return own; const s = cut[name]; if (!s) return own; if (cut[own]?.from === s) return own;
-  const k = { elf: .9, dwarf: 1.3, orc: 1.12 }[race], c = s.mips[0], o = new OffscreenCanvas(Math.round(c.width * k), c.height), g = o.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, o.width, o.height);
-  const im = g.getImageData(0, 0, o.width, o.height), d = im.data;
-  for (let i = 0; i < d.length; i += 4) { const r = d[i], a = d[i + 1], b = d[i + 2]; if (d[i + 3] < 30 || !(r > 120 && r > a + 18 && a > b + 6 && r - b < 125 && a > r * .55)) continue; // skin
-    if (race === "orc") { d[i] = r * .56; d[i + 1] = a * .98; d[i + 2] = b * .62; } else if (race === "elf") { d[i] = r * .97 + 6; d[i + 1] = a * 1.05; d[i + 2] = Math.min(255, b * 1.16); } }
-  g.putImageData(im, 0, 0); cut[own] = { mips: mips(o), w: o.width, h: o.height, per: s.per, from: s }; return own;
-}
-// Draw standing on (x, y) at true size. px is the size of one tile on screen.
-export function draw(ctx, name, x, y, px, { flip = false, alpha = 1, cropTop = 0, cropBottom = 0, grow = 1 } = {}) {
-  const s = sprite(name), z = sizeOf(name); let h, w;
-  if (z.person) h = s.pixel ? s.h / 16 : z.h * s.h / s.per; else if (z.h) h = z.h; else h = z.w * s.h / s.w;
-  h *= px * grow; w = h * s.w / s.h;
-  let m = 0; while (m < s.mips.length - 1 && s.mips[m].width > w * 1.9) m++;
-  const c = s.mips[m]; ctx.imageSmoothingEnabled = !s.pixel || w < s.w;
-  if (alpha < 1) ctx.globalAlpha = alpha;
-  const sy = c.height * cropTop, sh = c.height * (1 - cropTop - cropBottom), dh = h * (1 - cropTop - cropBottom), dy = y - h + h * cropTop;
-  if (flip) { ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(c, 0, sy, c.width, sh, -w / 2, dy, w, dh); ctx.restore(); } else ctx.drawImage(c, 0, sy, c.width, sh, x - w / 2, dy, w, dh);
-  if (alpha < 1) ctx.globalAlpha = 1;
-  return { w, h };
-}
-
-// ---- wall, floor, roof and ground textures ----------------------------------------------------
-const blockCache = {};
-export function clearBlocks() { for (const k in blockCache) delete blockCache[k]; }
-const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f(n >> 8 & 255)},${f(n & 255)})`; };
-export { shade };
-// part: "face" (1 x 2 tiles, seen from the front), "top", "floor" or "roof"
-export function block(mat, part, v = 0) {
-  const key = mat + part + v; if (blockCache[key]) return blockCache[key];
-  const w = 16, h = part === "face" ? 34 : 16, art = texture(part === "roof" ? "-" : mat === "timber" && part === "floor" ? "planks" : mat);
-  if (art && part !== "top") { const c = new OffscreenCanvas(64, h * 4), g = c.getContext("2d"); g.drawImage(art, v % 2 * 64, v % 3 * 32, 64, part === "face" ? 128 : 64, 0, 0, 64, h * 4); return blockCache[key] = c; }
-  const p = new Pix(w, h, 31 + v * 17 + mat.length), base = { timber: "#94683a", wattle: "#c8b283", stone: "#8f8a82", planks: "#a97a45", "straw earth": "#a08350", "packed earth": "#8a6b48", flagstone: "#989388", thatch: "#d0a548", shingle: "#7d5636" }[mat] || "#94683a";
-  p.r(0, 0, w, h, base);
-  if (part === "top") p.r(0, 0, w, h, shade(base, .62)).r(0, 0, w, 2, shade(base, .8));
-  else if (mat === "timber" && part === "face") { for (let y = 0; y < h; y += 6) p.r(0, y, w, 1, shade(base, .6)).r(0, y + 1, w, 1, shade(base, 1.22)).r(p.rnd() * 12, y + 3, 4, 1, shade(base, .82)); }
-  else if (mat === "planks") { for (let y = 0; y < h; y += 5) p.r(0, y, w, 1, shade(base, .72)).r(p.rnd() * 13, y + 1, 1, 4, shade(base, .76)).r(p.rnd() * 10, y + 3, 5, 1, shade(base, 1.12)); }
-  else if (mat === "wattle") { p.r(0, h - 9, w, 9, "#9c8557"); for (let y = h - 9; y < h; y += 3) p.r(0, y, w, 1, "#6f5a36"); p.r(0, 0, w, 2, "#6b4527"); for (let i = 0; i < 9; i++) p.r(p.rnd() * 15, 3 + p.rnd() * (h - 14), 2, 1, shade(base, .88)); if (v % 3 === 0) p.r(0, 0, 3, h, "#6b4527"); }
-  else if (mat === "stone" || mat === "flagstone") { const s = part === "floor" ? 8 : 6; for (let y = 0; y < h; y += s) { p.r(0, y, w, 1, shade(base, .62)); for (let x = (y / s % 2) * 4; x < w; x += 8) p.r(x, y, 1, s, shade(base, .62)).r(x + 1, y + 1, 6, 1, shade(base, 1.18)).r(x + 2, y + 2, 5, s - 3, shade(base, .92 + p.rnd() * .16)); } }
-  else if (mat === "thatch") { for (let i = 0; i < 46; i++) p.r(p.rnd() * 16, p.rnd() * 16, 1, 3, shade(base, .72 + p.rnd() * .5)); p.r(0, 15, w, 1, shade(base, .62)); }
-  else if (mat === "shingle") { for (let y = 0; y < h; y += 5) { p.r(0, y + 4, w, 1, shade(base, .55)); for (let x = (y / 5 % 2) * 3; x < w; x += 6) p.r(x, y, 1, 5, shade(base, .6)).r(x + 1, y, 5, 1, shade(base, 1.2)); } }
-  else for (let i = 0; i < 22; i++) p.r(p.rnd() * 15, p.rnd() * 15, mat === "straw earth" ? 3 : 2, 1, mat === "straw earth" && i % 2 ? "#d9b860" : shade(base, .85 + p.rnd() * .3));
-  return blockCache[key] = p.c;
+// Draw something standing on (x, y). px is the size of one tile, and 16 is one to one.
+export function draw(ctx, name, x, y, px = 16, { flip = false, alpha = 1, v = 0, f = 0 } = {}) { return stamp(ctx, pic(name, v, f), x, y, px / 16, flip, alpha); }
+export function stamp(ctx, s, x, y, k = 1, flip = false, alpha = 1) {
+  const w = s.c.width * k, h = s.c.height * k, X = Math.round(x - (flip ? s.c.width - s.ax : s.ax) * k), Y = Math.round(y - s.ay * k); if (alpha < 1) ctx.globalAlpha = alpha;
+  if (flip) { ctx.save(); ctx.translate(X + w, Y); ctx.scale(-1, 1); ctx.drawImage(s.c, 0, 0, w, h); ctx.restore(); } else ctx.drawImage(s.c, X, Y, w, h); if (alpha < 1) ctx.globalAlpha = 1; return s;
 }

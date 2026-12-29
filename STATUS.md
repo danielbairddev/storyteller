@@ -55,7 +55,7 @@ Agreed, not started.
 - **Missing pictures** (Art, #22): Later buildings (sheet 10), workshop furniture (sheet 17) and four ruins.
 - **Send positions, weather and animals to the TV** (TV viewer, #23): Offered to the TV viewer's Claude. You decide.
 
-## Waiting for the owner (8)
+## Waiting for the owner (7)
 
 These work, and wait for the owner to try them or decide something.
 
@@ -64,11 +64,10 @@ These work, and wait for the owner to try them or decide something.
 - **Feedback on stage 3** (Stage 3, #3): Stage 4 waits for this.
 - **Your world: step in and out whenever you like** (Player, #19): http://localhost:8420 opens the same world every time. Leave and come back as yourself. Time stands still while nobody is there. If the program stops, it goes back to the start of that day.
 - **Possession: take over a villager** (Player, #20): Works: control them, read their thoughts and memories, ask what they would say, hand them back. Waiting for your feedback.
-- **New look: chunky, cute pixel art** (Art, #43): The sample is at http://localhost:8420/samples/style-b.html. People are drawn in layers, so clothes, armour and bags can be swapped. The village changes only once you like it.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Compare models side by side** (Qwen, #83): http://localhost:8420/viewer/models.html puts the same 40 moments from your village to whichever model is running. Give it a name and press Test it, for every model you try.
 
-## Built (44)
+## Built (46)
 
 - **Season with Qwen: alderford3** (Recording, #48)
 - **Season with Qwen: alderford2 (stopped at day 4 of 24)** (Recording, #1)
@@ -76,6 +75,7 @@ These work, and wait for the owner to try them or decide something.
 - **Stopping a season is clean and instant** (Recording, #44)
 - **The run's name is in every villager request** (TV viewer, #45)
 - **No more mixed "you" and "she" in villagers' descriptions** (Wording, #4)
+- **New look: chunky, cute pixel art** (Art, #43)
 - **One village, block by block** (World, #24)
 - **Furnished interiors at true scale** (World, #25)
 - **Record, stop, resume and play back** (Recording, #26)
@@ -114,3 +114,4 @@ These work, and wait for the owner to try them or decide something.
 - **Everyone carries things: food, firewood, baskets and backpacks** (World, #81)
 - **TV viewer told about the new wording** (TV viewer, #85)
 - **Gathered food goes into the pack** (World, #86)
+- **Debug: see where everybody is heading** (Player, #88)

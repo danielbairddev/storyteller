@@ -4,6 +4,7 @@ const DO = { talk: "to talk to", gather: "to call everyone to the fire", hoard: 
 export const deedText = (r, name) => `${DO[r.do] || r.do}${r.with && /talk|give|teach|court/.test(r.do) ? " " + name(r.with) : ""}${r.about ? `: ${r.about.replace(/\.$/, "")}` : ""}`;
 export let talks = [], rows = [];
 let packs = [];
+export const packOf = (id, t) => { const r = packs.findLast(r => r.who === id && r.t <= t); return r ? { bag: r.bag || (r.has.backpack ? "backpack" : r.has.basket ? "basket" : null), wood: r.has.wood || 0 } : null; };
 // What somebody carries, in words
 export function carries(id, t) {
   const r = packs.findLast(r => r.who === id && r.t <= t); if (!r) return "";
