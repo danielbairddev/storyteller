@@ -29,7 +29,7 @@ Good places to help.
 - **Crowds take 10 to 40 seconds to decide** (Qwen, #64): Still about 20 seconds in a busy village: people share 8 slots, and each person's card is read afresh every time. More prompt cache on the server might help.
 - **People talk more than they do** (Minds, #78): In a busy day with Qwen, 276 of 519 decisions were to say something. Groups can say "let's go" several times before anybody walks. People now keep walking when they overhear something, which should help. Not yet checked with Qwen.
 
-## Next (12)
+## Next (11)
 
 Agreed, not started.
 
@@ -44,7 +44,6 @@ Agreed, not started.
 - **Should the world live on while you're away?** (Player, #65): Today it stands still. It could run at full speed until you come back.
 - **More to carry: tools, goods, and what people gather** (World, #82): Gathered food still goes straight to the granary. Tools, weapons, robbing somebody, slow walking under a heavy load, and drawing the bags on people are missing too.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
-- **Tell the TV viewer about the new wording** (TV viewer, #85): No hours, bedtime or sleep any more, a line on what people carry, and new choices take, put and give. The note is written, and goes out when the desktop is back.
 
 ## Later (7)
 
@@ -68,7 +67,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Compare models side by side** (Qwen, #83): http://localhost:8420/viewer/models.html puts the same 40 moments from your village to whichever model is running. Give it a name and press Test it, for every model you try.
 
-## Built (42)
+## Built (43)
 
 - **Season with Qwen: alderford3** (Recording, #48)
 - **Season with Qwen: alderford2 (stopped at day 4 of 24)** (Recording, #1)
@@ -112,3 +111,4 @@ These work, and wait for the owner to try them or decide something.
 - **Real time: the clock never waits for anyone to think** (Speed, #79)
 - **No day and night, and nobody sleeps** (World, #80)
 - **Everyone carries things: food, firewood, baskets and backpacks** (World, #81)
+- **TV viewer told about the new wording** (TV viewer, #85)
