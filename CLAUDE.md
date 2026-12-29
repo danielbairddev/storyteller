@@ -1,7 +1,7 @@
 # Alderford: a medieval fantasy simulation played by a local Qwen model
 
 - `PLAN.md` holds the design, decisions and to-do list. Keep it up to date.
-- `viewer/tracker.json` is the feature and issue tracker the user follows at http://localhost:8420/viewer/tracker.html. Update it whenever something is started, finished, found broken or suggested. `status` is now, you (waiting for the user), weak, next, later or built. Keep each `id`.
+- `viewer/tracker.json` is the feature and issue tracker the user follows at http://localhost:8420/viewer/tracker.html. Update it whenever something is started, finished, found broken or suggested. `status` is now, you (waiting for the user), weak, next, later or built. Keep each `id`. Then run `python3 status.py`, which writes `STATUS.md` for readers on GitHub.
 - Work in stages. Show something at the end of each one, say plainly what works and what doesn't, then wait for feedback.
 - The simulation always runs at full detail. Make it faster by sending requests side by side, never by skipping things.
 - Villagers think, talk and are described in plain, modern English.

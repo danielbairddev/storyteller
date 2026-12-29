@@ -1,0 +1,106 @@
+# Status
+
+Made from `viewer/tracker.json` by `python3 status.py`, so change the tracker and not this file. "You" means whoever is playing.
+
+## Being worked on (8)
+
+Built or half built, and not proven yet.
+
+- **Qwen in the driver's seat: villagers choose every action themselves** (Minds, #56): Works in live worlds and new seasons: villagers over four choose every action from what they see, hear and remember. The very young, the ill and people on arrival day still follow simple rules. Not yet run for a whole season with Qwen.
+- **Pick a fight with someone who fights back** (Minds, #58): Built and tested with canned replies: hit back, run, or hold someone back. Not yet tried with Qwen.
+- **People who see something react on the spot** (Minds, #59): Works for speech and fights: whoever sees or hears it breaks off and reacts. Fights not yet tried with Qwen.
+- **Fork the timeline: jump into a recording at any moment, hop out, and carry on from there** (Player, #49): Works: jump in from a recording's latest save, leave, and let the season carry on from there. Missing: picking any moment in seasons started before today, and switching timelines in the viewer.
+- **Tell your character what to do, and Qwen plans it** (Player, #74): Write "get food from the granary" and press Do it. Steps show as they happen, using only what your character knows. Walking takes back control. Tested with canned replies; not yet tried with Qwen.
+- **Walk in as a god, for testing** (Player, #75): Everyone knows who you are and has seen proof, but still decides for themselves. Not yet tried with Qwen.
+- **/shout and /whisper** (Player, #76): They replace the menu for how loud you speak. Not yet looked at in the page.
+- **The village hangs while people decide** (Qwen, #77): People further away were held back whenever someone near you was deciding, with slots empty, until time stopped. Fixed: everyone waits in one line, those near you first. In a one-minute test with pretend answers, 59 answers instead of 44, and the longest wait fell from 31 to 10 seconds. Not yet in a live world.
+
+## Known problems (11)
+
+Good places to help.
+
+- **Slows down as the village grows** (Engine, #5): About 30 seconds per village year with 35 people, before Qwen. Path-finding and eyesight take most of it.
+- **Population may grow too fast** (World, #6): About 3% a year over ten years. That becomes thousands in 150 years unless war, disease or land limits it.
+- **Hunger mostly ends after year 2** (World, #7): Stores settle around 40 days of food. Possibly too comfortable.
+- **Ruins are found too quickly** (World, #8): Some are found on the first day, now that people see further.
+- **Villagers sometimes invent small details** (Minds, #9): Such as snow that isn't there, or a place nobody has been.
+- **Newcomers learn the language perfectly** (Minds, #10): Everyone speaks it fully within a few years, even old people.
+- **Slots aren't full** (Qwen, #11): About 3.5 of 8 busy with two seasons recording. With one season it will be fewer.
+- **Some old-fashioned phrases still slip through** (Wording, #42): "Don't fret", and private thoughts can get poetic. Rule tightened for the next recording; not checked yet.
+- **Newcomers not yet seen talking with Qwen** (Races, #46): Tested only with canned replies so far. The dwarves arrive on day 6 of alderford3.
+- **You can't do anything but walk, look, talk and sleep yet** (Player, #54): You can walk, look, talk, shout, lead people, hit and sleep by hand. Work, carrying food, eating and giving only happen through "Do it" (see: Tell your character what to do).
+- **Crowds take 10 to 40 seconds to decide** (Qwen, #64): Twelve people reacting at once share 8 slots, and each person's card is read afresh every time. Waiting in line is fairer now; the answers themselves are as slow as before.
+
+## Next (9)
+
+Agreed, not started.
+
+- **Elevation** (World, #12): Hills, valleys, cliffs and mines in stacked 1-metre layers. Comes before stage 4.
+- **Many settlements** (World, #13): Trade, promises, loyalty, war, and whatever people organise themselves.
+- **Magic, ruins and key moments** (Magic, #14): The rest of the 80 to 100 discoveries.
+- **A long run, then branching history** (Recording, #15)
+- **A bigger map with two isolated settlements** (World, #50): After jump-in works. Needs a fresh world. Measure the speed before committing.
+- **Give your character things to do** (Player, #55): First version: write it and press Do it. Still missing: doing these things by hand, getting hungry, and carrying things yourself.
+- **Compare thinking levels for decisions** (Qwen, #61): Off, low and medium on the same moments: quality and waiting time. Runs when nobody is playing.
+- **Short recordings of the baseline tests** (Viewer, #63): Rally, fetch others, fight, onlookers. The first tries got in the way of your own game, so they run once Qwen is free.
+- **Should the world live on while you're away?** (Player, #65): Today it stands still. It could run at full speed until you come back.
+
+## Later (7)
+
+- **Hundreds of people or more** (Engine, #16): Shared routes, cheaper eyesight for routine work, and higher daily limits on talks.
+- **Let unrelated people run ahead separately** (Qwen, #17): Fills more slots than finishing each day together.
+- **Simple creatures without minds** (Creatures, #18): Cows, chickens and wild animals with rules for hunger, fear, herding and breeding.
+- **Simpler, more stylized art** (Art, #43): The detailed textures clash with the blocky world, like HD packs in Minecraft. Flatter textures, fewer colours. Settle this before drawing the races and equipment.
+- **Layered people and equipment** (Art, #21): Bodies, clothes, armour and tools drawn separately. Elf, dwarf and orc art waits for this; they are tinted humans until then.
+- **Missing pictures** (Art, #22): Later buildings (sheet 10), workshop furniture (sheet 17) and four ruins.
+- **Send positions, weather and animals to the TV** (TV viewer, #23): Offered to the TV viewer's Claude. You decide.
+
+## Waiting for the owner (6)
+
+These work, and wait for the owner to try them or decide something.
+
+- **Rally a group to go and do something** (Minds, #57): Works with Qwen: people come, ask why, refuse, or fetch others. Followers now keep up with you. Try it.
+- **Talk to a group, or call out to someone further away** (Player, #60): Works: speak to one person or everyone near. Start a message with /shout to be heard across the village, or /whisper for only those right beside you.
+- **Feedback on stage 3** (Stage 3, #3): Stage 4 waits for this.
+- **Your world: step in and out whenever you like** (Player, #19): http://localhost:8420 opens the same world every time. Leave and come back as yourself. Time stands still while nobody is there. If the program stops, it goes back to the last midnight.
+- **Possession: take over a villager** (Player, #20): Works: control them, read their thoughts and memories, ask what they would say, hand them back. Waiting for your feedback.
+- **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
+
+## Built (36)
+
+- **Season with Qwen: alderford3** (Recording, #48)
+- **Season with Qwen: alderford2 (stopped at day 4 of 24)** (Recording, #1)
+- **Season with Qwen: alderford (stopped at day 8 of 24)** (Recording, #2)
+- **Stopping a season is clean and instant** (Recording, #44)
+- **The run's name is in every villager request** (TV viewer, #45)
+- **No more mixed "you" and "she" in villagers' descriptions** (Wording, #4)
+- **One village, block by block** (World, #24)
+- **Furnished interiors at true scale** (World, #25)
+- **Record, stop, resume and play back** (Recording, #26)
+- **Private thoughts and separate-mind talks** (Minds, #27)
+- **Memories, feelings, gossip and secrets** (Minds, #28)
+- **Real line of sight and personal maps** (World, #29)
+- **Waits when Qwen is offline** (Qwen, #30)
+- **Courtship, couples, births, ageing and death** (Families, #31)
+- **Dwarves, elves and orcs arrive** (Races, #32)
+- **Languages people slowly learn** (Races, #33)
+- **Skills, apprentices and teaching** (Know-how, #34)
+- **First 22 discoveries, which can be lost** (Know-how, #35)
+- **Side-by-side requests** (Qwen, #36)
+- **Plain, modern English** (Wording, #37)
+- **Storyteller** (Story, #38)
+- **Notes to the TV viewer's Claude** (TV viewer, #39)
+- **Villagers know who is a child** (Minds, #40)
+- **This tracker** (Project, #41)
+- **Survives dropped connections with several requests open** (Qwen, #47)
+- **Time slows for conversations and says why** (Player, #52)
+- **The player's replies go first** (Speed, #53)
+- **Debug view: every action villagers choose** (Player, #62)
+- **You choose whether you walk in as a man or a woman** (Player, #66)
+- **Time stopped when somebody was killed while deciding** (Engine, #67)
+- **Closing a village failed with Qwen** (Engine, #68)
+- **Your own words show in plain English** (Viewer, #69)
+- **Start the storyteller with a button** (Story, #70)
+- **Public repository without anything private** (Project, #71)
+- **The chat stays where you scrolled** (Player, #72)
+- **Choose your own pace: free, or tied to village time** (Player, #73)

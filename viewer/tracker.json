@@ -41,7 +41,7 @@
    "status": "you",
    "area": "Player",
    "title": "Talk to a group, or call out to someone further away",
-   "note": "Works: speak to one person or everyone near, quietly, normally or shouting across the village.",
+   "note": "Works: speak to one person or everyone near. Start a message with /shout to be heard across the village, or /whisper for only those right beside you.",
    "stage": null,
    "updated": "2026-12-29"
   },
@@ -527,7 +527,7 @@
    "status": "weak",
    "area": "Player",
    "title": "You can't do anything but walk, look, talk and sleep yet",
-   "note": "You can now also shout, talk to a group, lead people and hit. Still missing: work, food, carrying and giving.",
+   "note": "You can walk, look, talk, shout, lead people, hit and sleep by hand. Work, carrying food, eating and giving only happen through \"Do it\" (see: Tell your character what to do).",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -536,9 +536,9 @@
    "status": "next",
    "area": "Player",
    "title": "Give your character things to do",
-   "note": "Forage, carry, give, help build, and get hungry like everyone else.",
+   "note": "First version: write it and press Do it. Still missing: doing these things by hand, getting hungry, and carrying things yourself.",
    "stage": 3,
-   "updated": "2026-12-28"
+   "updated": "2026-12-29"
   },
   {
    "id": 61,
@@ -572,7 +572,7 @@
    "status": "weak",
    "area": "Qwen",
    "title": "Crowds take 10 to 40 seconds to decide",
-   "note": "Twelve people reacting at once share 8 slots, and each person's card is read afresh every time. More prompt cache on the desktop might help.",
+   "note": "Twelve people reacting at once share 8 slots, and each person's card is read afresh every time. Waiting in line is fairer now; the answers themselves are as slow as before.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -636,6 +636,60 @@
    "area": "Project",
    "title": "Public repository without anything private",
    "note": "Recordings, addresses and the adventure stay on this computer.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 72,
+   "status": "built",
+   "area": "Player",
+   "title": "The chat stays where you scrolled",
+   "note": "Scroll up and it holds still. A bubble shows how much is new below and takes you there.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 73,
+   "status": "built",
+   "area": "Player",
+   "title": "Choose your own pace: free, or tied to village time",
+   "note": "The \"My pace\" button. In village time your walking, blows and words slow down, stop and speed up with everyone else.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 74,
+   "status": "now",
+   "area": "Player",
+   "title": "Tell your character what to do, and Qwen plans it",
+   "note": "Write \"get food from the granary\" and press Do it. Steps show as they happen, using only what your character knows. Walking takes back control. Tested with canned replies; not yet tried with Qwen.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 75,
+   "status": "now",
+   "area": "Player",
+   "title": "Walk in as a god, for testing",
+   "note": "Everyone knows who you are and has seen proof, but still decides for themselves. Not yet tried with Qwen.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 76,
+   "status": "now",
+   "area": "Player",
+   "title": "/shout and /whisper",
+   "note": "They replace the menu for how loud you speak. Not yet looked at in the page.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 77,
+   "status": "now",
+   "area": "Qwen",
+   "title": "The village hangs while people decide",
+   "note": "People further away were held back whenever someone near you was deciding, with slots empty, until time stopped. Fixed: everyone waits in one line, those near you first. In a one-minute test with pretend answers, 59 answers instead of 44, and the longest wait fell from 31 to 10 seconds. Not yet in a live world.",
    "stage": 3,
    "updated": "2026-12-29"
   }

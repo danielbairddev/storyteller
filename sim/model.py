@@ -52,8 +52,8 @@ def player_is(what):
 
 
 def let_player_first():
-    """Everyone else holds back new requests while the player is talking. That way answers come in seconds, and nothing is lost."""
-    return not getattr(URGENT, "on", False) and lately("talking")
+    """Other programs hold back new requests while the live world needs Qwen. The live world itself only keeps two seats free for whoever is close to the player."""
+    return not PLAYING["here"] and lately("talking")
 
 
 def lately(what):
@@ -63,15 +63,44 @@ def lately(what):
         return False
 
 
+QUEUE, TICKETS = [], threading.Lock()  # this program's own requests waiting for a seat
+
+
+@contextlib.contextmanager
+def in_line():
+    """First come, first served, except that whatever is close to the player goes ahead. Nobody is left waiting by bad luck."""
+    with TICKETS:
+        in_line.n += 1
+        me = (not getattr(URGENT, "on", False), in_line.n)
+        QUEUE.append(me)
+    try:
+        yield lambda: min(QUEUE, default=me) == me
+    finally:
+        with TICKETS:
+            QUEUE.remove(me)
+
+
+in_line.n = 0
+
+
 @contextlib.contextmanager
 def seat(spare=0):
     """One lock file per slot, shared by every program of this project, so that together they never ask for more than there are slots.
     spare: only sit down if this many other seats are free too, which lets the storyteller give way to the villagers."""
     folder = FOLDER
     os.makedirs(folder, exist_ok=True)
+    with in_line() as my_turn:
+        mine = find_seat(folder, spare, my_turn)
+    try:
+        yield
+    finally:
+        mine.close()
+
+
+def find_seat(folder, spare, my_turn):
     while True:
-        while let_player_first():
-            time.sleep(.4)
+        while let_player_first() or not my_turn():
+            time.sleep(.05 if PLAYING["here"] else .2)
         held = []
         n, seats = qwen_slots(), range(qwen_slots())
         if not getattr(URGENT, "on", False):
@@ -92,12 +121,8 @@ def seat(spare=0):
         for f in held[1 if ok else 0:]:
             f.close()
         if ok:
-            try:
-                yield
-            finally:
-                held[0].close()
-            return
-        time.sleep(.25 if not spare else 1.5)
+            return held[0]
+        time.sleep(.1 if not spare else 1.5)
 
 
 def qwen(system, prompt, effort, spare=0):
@@ -152,6 +177,10 @@ def fake(system, prompt, effort):
         k = "eat" if "eaten yet" in prompt and n % 4 == 1 else "sleep" if "time for bed" in prompt and n % 2 else k
         return json.dumps({"thought": "(canned) Let's see.", "do": k, "who": "everyone" if n % 5 == 0 and k == "say" else near[n % len(near)] if near else "Cob", "what": "(canned) Come with me to the river." if k in ("say", "court") else "river",
                            "loud": ["normal", "normal", "quiet", "shout"][n // 3 % 4], "hours": 1 + n % 3, "aim": None, "remember": "(canned) Something happened." if n % 9 == 0 else None, "feel": {"who": near[0], "by": n % 5 - 2, "why": "(canned)"} if near and n % 6 == 0 else None}), 60
+    if kind == "order":
+        do = re.search(r"Steps they can use now: (.*)\.", prompt)[1].split(", ")
+        steps = [{"do": k, "who": None, "what": "the village fire" if k == "go" else None, "loud": "normal", "hours": .5} for k in ("go", "take", "eat") if k in do]
+        return json.dumps({"steps": [] if "DONE SO FAR" in prompt else steps, "more": False, "note": None}), 60
     d = {"think": {"thought": "(canned) I hope nobody asks about the granary."}, "line": {"thought": "(canned) I should be careful.", "say": say, "share": ["glowing relic"] if n % 3 == 0 else [], "end": n % 5 == 0},
          "after": {"remember": "(canned) We spoke, and it mattered.", "feel": n % 5 - 2, "why": "(canned) the way they spoke", "yes": n % 3 > 0, "next": None if n % 2 else {"do": "explore", "days": 2}},
          "name": {"thought": "(canned) It worked!", "name": ["bright-stuff", "old trick", "Edda's way"][n % 3], "share": ["everyone", "family", "nobody"][n % 3], "remember": ""},

@@ -1,10 +1,32 @@
-# World simulation, stage 3
+# Alderford
 
-Watch the recorded history:
+A medieval fantasy village where every villager is a separate mind. A local Qwen model decides what each of them does, one action at a time, from what that person sees, hears and remembers. You can watch the recorded history, or walk in, talk to people and take somebody over. The long-term goal is many settlements, and watching empires rise and fall.
 
+It is an early, one-village version. [STATUS.md](STATUS.md) says what works, what is half tested and what is open. [PLAN.md](PLAN.md) has the design and the reasons behind it.
+
+## Try it
+
+You need Python 3.14 (the version it is built with) and `pip install numpy`. No recordings come with the repository, so make one first. This one needs no model; people say canned lines:
+
+    python3 sim/run.py --days 4 --minds fake --name myworld
     python3 serve.py
 
-Then open http://localhost:8420
+Then open http://localhost:8420/?run=myworld to watch it. To walk into it:
+
+    python3 sim/live.py --copy myworld --minds fake
+
+Then open http://localhost:8421/play
+
+## Helping out
+
+- Pick something from **Known problems** or **Next** in [STATUS.md](STATUS.md), and open an issue saying what you're taking.
+- The simulation always runs at full detail. Make it faster by sending requests side by side, never by skipping things.
+- Villagers think, talk and are described in plain, modern English.
+- After changing the engine, record the same seed before and after. The recordings should be identical unless you meant to change them.
+- Never commit `recordings/`: they hold what people typed while playing. Your model's address goes in `qwen.txt`, which git ignores.
+- Update `viewer/tracker.json`, then run `python3 status.py`.
+
+## Recording
 
 Record a new history (a different seed gives a different world and different luck):
 
@@ -37,7 +59,10 @@ Open http://localhost:8420. It opens the same world every time, right where you 
 
 - Villagers choose everything they do themselves. Each one is told only what they see, hear, feel and remember, picks an action, and the engine carries it out.
 - Walk with WASD, the arrow keys or by clicking. Hold Shift to run.
-- Press Enter to speak to everyone near, or E for whoever is closest. Pick who you speak to and how loudly: a shout carries across the village. F hits whoever is right beside you.
+- Press Enter to speak to everyone near, or E for whoever is closest. Pick who you speak to. Start with `/shout` to be heard across the village, or `/whisper` for only those right beside you. F hits whoever is right beside you.
+- Write what you want done, such as "get food from the granary", and press **Do it** (Shift Enter). Qwen works out the steps from what your character knows, and they carry them out. Walk anywhere to take over again.
+- **My pace** ties your walking and actions to the village's clock, or lets you move freely while it slows down.
+- Walk in as a stranger, as someone they trust, or, for testing, as a god.
 - People who go along with you keep up with your pace.
 - While people close to you are deciding, or you are writing, time slows to a third and a badge by the clock says who it is waiting for. The bar at the bottom shows what Qwen is working on.
 - **Debug** lists every action as it is chosen, with the thought, the result, the raw reply and exactly what that person was told.

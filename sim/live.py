@@ -93,6 +93,7 @@ class Host:
         self.limit, self.speed, self.skip, self.seen, self.rate = self.now, 1.0, v.day * DAY + 5.5 if not v.player else 0, 0.0, 0.0
         self.hour = HOUR
         self.swung, self.crowd = 0.0, False
+        self.tied = False  # the player's own pace follows the village's clock
         self.away = False  # nobody has touched the page for a while
         self.mind, self.mindver, self.mindat = None, 0, 0.0
         self.easy, self.why = 1.0, ""  # how far time is held back because people are still deciding
@@ -140,7 +141,9 @@ class Host:
             many = [v.by_id(i) for i, L in (v.lives or {}).items() if L.mull]
             lag = max((self.now - p.t for p in many), default=0) / v.window
             names = lambda l: ", ".join(p.name for p in l[:3]) + (f" and {len(l) - 3} more" if len(l) > 3 else "")
-            if close:
+            if v.scheme and v.scheme["asking"]:
+                self.slow = (CROWD, "you are working out how to do that")
+            elif close:
                 self.slow = (CROWD, f"{names(close)} {'is' if len(close) == 1 else 'are'} deciding what to do")
             elif waiting := v.waiting_for_me():
                 self.slow = (CROWD, f"{names(waiting)} {'is' if len(waiting) == 1 else 'are'} waiting for your answer")
@@ -163,7 +166,7 @@ class Host:
     def busy(self):
         """What is being waited for, in words, for the page to show."""
         going = list(self.v.model.going.values())
-        words = {"line": ("reply", "replies"), "act": ("decision", "decisions"), "think": ("private thought", "private thoughts"), "idea": ("suggestion", "suggestions"), "after": ("second thought", "second thoughts"), "decide": ("decision", "decisions"), "year": ("look back over the season", "looks back over the season"), "name": ("name for a discovery", "names for discoveries")}
+        words = {"line": ("reply", "replies"), "act": ("decision", "decisions"), "think": ("private thought", "private thoughts"), "idea": ("suggestion", "suggestions"), "order": ("plan", "plans"), "after": ("second thought", "second thoughts"), "decide": ("decision", "decisions"), "year": ("look back over the season", "looks back over the season"), "name": ("name for a discovery", "names for discoveries")}
         n = {}
         for k, _ in going:
             n[k] = n.get(k, 0) + 1
@@ -193,7 +196,7 @@ class Host:
                 told = time.time()
                 if not PLAYING["behind"]:
                     player_is("around")
-                if not PLAYING["behind"] and (self.v.chat or self.v.drive and self.crowd):  # whoever is close to the player is answered first
+                if not PLAYING["behind"] and (self.v.chat or self.v.model and self.v.model.going):  # tests and the storyteller wait until this world needs nothing
                     player_is("talking")
             now = time.monotonic()
             dt, last = min(.2, now - last), now
@@ -298,7 +301,7 @@ class Host:
     def legs(self, cid, whole=False):
         out, sent = {}, self.sent.setdefault(cid, {})
         for key in self.v.legs:
-            if key == self.v.me and not whole:
+            if key == self.v.me and not whole and not (self.v.player and self.v.led(self.v.player)):
                 continue
             t = self.tail(key, whole)
             mark = json.dumps(t[-4:])
@@ -333,13 +336,21 @@ class Host:
         slow = {"to": 0, "why": "nobody has touched this page for a few minutes. Move the mouse to carry on"} if self.away else {"to": 0, "why": self.why or "the village is working out what happens next"} if self.stuck > .4 and self.state == "open" else {"to": self.slow[0], "why": self.slow[1]} if self.slow and not self.skip else {"to": round(self.easy, 2), "why": self.why} if self.easy < .9 and self.state == "open" else None
         chat = v.chat or v.said_last
         return {"now": round(self.now, 4), "rate": self.rate, "speed": self.speed, "skip": bool(self.skip), "busy": self.busy(), "slow": slow, "state": self.state, "waiting": self.waiting, "today": v.frame(), "day": v.day,
-                "me": me and {"id": me.id, "x": me.x, "y": me.y, "jump": self.jump, "home": v.buildings[me.home]["kind"], "bed": me.bed, "villager": not me.player}, "mindver": self.mindver, "news": self.news, "talks": talks, "chat": v.heard_as(chat) if chat else None, "drive": v.drive, "feed": list(v.feed), "hint": v.idea, "deciding": [p.id for p in v.near_minds(self.now)], "health": round(me.health) if me else None, "walkver": self.walkver, "mver": self.mver}
+                "me": me and {"id": me.id, "x": v.at(me, self.now)[0], "y": v.at(me, self.now)[1], "jump": self.jump, "home": v.buildings[me.home]["kind"], "bed": me.bed, "villager": not me.player}, "mindver": self.mindver, "news": self.news, "talks": talks, "chat": v.heard_as(chat) if chat else None, "drive": v.drive, "feed": list(v.feed), "hint": v.idea, "plan": v.plan_seen() if v.drive else None, "deciding": [p.id for p in v.near_minds(self.now)], "health": round(me.health) if me else None, "walkver": self.walkver, "mver": self.mver}
+
+    looked = None
 
     def tick(self, d):
         v = self.v
         back = self.seen and time.time() - self.seen > 6
         self.seen, self.away = time.time(), float(d.get("idle") or 0) > AWAY
-        if v.player and self.state == "open" and not self.skip and d.get("jump") == self.jump and "x" in d:
+        self.tied = bool(d.get("tied"))
+        if v.player and v.led(v.player):  # the village walks them, and they look about on the way
+            x, y, _ = v.at(v.player, self.now)
+            if (int(x), int(y)) != self.looked:
+                self.looked = (int(x), int(y))
+                v.look(v.player, x, y, self.now)
+        elif v.player and self.state == "open" and not self.skip and d.get("jump") == self.jump and "x" in d:
             if not v.moved(float(d["x"]), float(d["y"]), bool(d.get("moving")), self.now):
                 self.jump += 1
         c = v.chat
@@ -408,7 +419,7 @@ class Host:
                 return {"error": f"Somebody here is already called {name}, or used to be."}
             if self.skip:
                 return {"error": "The village isn't up yet. Try again in a moment."}
-            v.join(name, "m" if d.get("sex") == "m" else "f", max(18, min(70, int(d.get("age") or 25))), d.get("race") if d.get("race") in ("human", "elf", "dwarf", "orc") else "human", self.now, bool(d.get("trusted")))
+            v.join(name, "m" if d.get("sex") == "m" else "f", max(18, min(70, int(d.get("age") or 25))), d.get("race") if d.get("race") in ("human", "elf", "dwarf", "orc") else "human", self.now, "god" if d.get("standing") == "god" else "trusted" if d.get("trusted") else "")
             self.jump, self.walkat = self.jump + 1, 0.0
         elif self.state != "open" or self.skip:
             return {"error": "Not just now. Try again in a moment."}
@@ -442,7 +453,15 @@ class Host:
             why = v.speak(words, d.get("to"), loud, self.now) if words else None
             if why:
                 return {"error": why}
+        elif what == "plan" and v.drive:
+            words = " ".join(str(d.get("text", "")).split())[:400]
+            why = v.take_orders(words, self.now) if words else None
+            if why:
+                return {"error": why}
+        elif what == "halt":
+            v.stop_plan(self.now)
         elif what == "hit" and v.drive:
+            v.stop_plan(self.now)
             if time.time() - self.swung < .8:
                 return {"ok": True}
             self.swung = time.time()
@@ -462,6 +481,7 @@ class Host:
             if 5 <= h < 18:
                 return {"error": "It's too early to go to bed."}
             v.end_chat("")
+            v.stop_plan(self.now)
             me.x, me.y = me.bed
             v.legs[me.id].append([round(self.now, 3), round(self.now - h + (6.6 if h < 5 else 30.6), 3), "sleep", list(me.bed), "Asleep"])
             self.skip, self.jump = self.now - h + (6.6 if h < 5 else 30.6), self.jump + 1

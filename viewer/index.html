@@ -45,7 +45,7 @@
   <div class="pair"><label>You are a <select id="joinsex" required><option value="" selected disabled>choose</option><option value="f">woman</option><option value="m">man</option></select></label>
   <label>People <select id="joinrace"><option value="human">human</option><option value="elf">elf</option><option value="dwarf">dwarf</option><option value="orc">orc</option></select></label>
   <label>Age <input id="joinage" type="number" min="18" max="70" value="27"></label></div>
-  <label class="check" id="trustbox" hidden><input id="jointrust" type="checkbox"> They already know and trust me</label>
+  <label id="trustbox" hidden>How they know you<select id="jointrust"><option value="">a stranger</option><option value="trusted">someone they know and trust</option><option value="god">a god, here in person</option></select></label>
   <p id="joinsay" role="status"></p>
   <button class="go">Walk in</button>
   <button type="button" id="orbe">Or take over a villager</button>
@@ -57,15 +57,17 @@
 </section>
 <section id="chat" hidden aria-label="Conversation">
   <div class="chathead"><strong id="chatwho"></strong><button id="bye" title="End the talk (Esc)">Goodbye</button></div>
+  <div id="plan" hidden aria-live="polite" aria-label="What your character is doing"></div>
   <div id="chatlines" aria-live="polite"></div>
-  <form id="sayform"><span id="sayhow" hidden><select id="sayto" aria-label="Who you speak to"></select><select id="sayloud" aria-label="How loud"><option value="normal">normal voice</option><option value="quiet">quietly</option><option value="shout">shouting</option></select></span><input id="say" maxlength="400" autocomplete="off" aria-label="What you say" placeholder="Say something"><button type="button" id="suggest" hidden title="Ask what they would say themselves. You can change it before you say it">What would they say?</button><button class="go">Say</button></form>
+  <div id="morebox"><button type="button" id="more" hidden title="Go to the newest message"></button></div>
+  <form id="sayform"><span id="sayhow" hidden><select id="sayto" aria-label="Who you speak to"></select><button type="button" id="punch" hidden></button></span><input id="say" maxlength="400" autocomplete="off" aria-label="What you say" placeholder="Say something"><button type="button" id="suggest" hidden title="Ask what they would say themselves. You can change it before you say it">What would they say?</button><button type="button" id="order" hidden title="Your character works out how to do what you wrote, and does it (Shift Enter)">Do it</button><button class="go">Say</button></form>
 </section>
 <div id="hint" hidden></div>
-<button id="punch" hidden></button>
 <footer id="playbar" hidden aria-label="Playing">
   <span class="grow" id="pnote" role="status"></span>
   <span id="pbusy" class="soft" title="What Qwen is working on right now"></span>
   <span id="pspeed" role="group" aria-label="Speed of time"><button data-speed="1">1×</button><button data-speed="3">3×</button><button data-speed="10">10×</button></span>
+  <button id="tied" title="Free: you walk and act at a normal pace even when the village slows down to think. Village time: you slow down, stop and speed up with everyone else">My pace: free</button>
   <button id="possess" title="Become someone who lives here">Take over</button>
   <button id="sleep" title="After dark, sleep until morning">Sleep</button>
   <button id="myeyes" title="Dark places are out of your sight">Only what I see: on</button>

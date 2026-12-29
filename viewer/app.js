@@ -34,7 +34,7 @@ function world(time) {
 }
 // Where someone is, and what they're doing, at a moment.
 function at(id, time, c) {
-  if (live && id === live.me) return live.where();
+  if (live && id === live.me && !live.led) return live.where();
   const L = c.legs[id]; if (!L || !L.length || time < L[0][0]) return null; let a = 0, b = L.length - 1;
   while (a < b) { const m = (a + b + 1) >> 1; if (L[m][0] <= time) a = m; else b = m - 1; }
   const [t0, t1, act, p, why] = L[a]; if (act !== "walk" || p.length < 4) return { x: p[0], y: p[1], act, why, leg: a, L };
@@ -92,7 +92,7 @@ function objectName(o, i, s, se, look) {
   const c = s.o[i]; if (c === "gone") return null; if (c === "tree stump") return "tree stump"; if (o.k === "berry bush") return `berry bush ${c === "picked" ? 4 : [2, 3, 3, 1][se]}`;
   if (o.k === "oak") return look === 4 ? "oak snow" : se === 2 ? "oak autumn" : se === 3 ? "dead tree" : "oak"; if (o.k === "birch" && se === 3) return "dead tree"; return o.k;
 }
-const roleRow = (p, age, role = roleOf(p, t)) => age < Math.min(13, grownAt(p)) ? "child" : role === "traveller" ? "trader" : role === "elder" || age > (p.old ?? 62) ? "elder" : ["smith", "hunter", "trader", "fighter"].includes(role) ? role : p.sex === "f" ? "woman farmer" : "man farmer";
+const roleRow = (p, age, role = roleOf(p, t)) => age < Math.min(13, grownAt(p)) ? "child" : role === "traveller" || role === "god" ? "trader" : role === "elder" || age > (p.old ?? 62) ? "elder" : ["smith", "hunter", "trader", "fighter"].includes(role) ? role : p.sex === "f" ? "woman farmer" : "man farmer";
 const WORK = new Set(["farm", "forage", "chop", "build", "craft", "cook", "hunt", "explore", "fish"]);
 
 function frame(now) {

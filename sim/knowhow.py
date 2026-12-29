@@ -4,7 +4,7 @@ import math
 from peoples import RACES, TONGUES, fluency, hears, share
 
 SKILLS = {"farm": "farming", "forage": "finding wild food", "fish": "fishing", "hunt": "hunting", "wood": "felling timber", "build": "building", "craft": "working with tools and metal"}
-ROLE_SKILL = {"farmer": "farm", "forager": "forage", "hunter": "hunt", "fighter": "hunt", "builder": "build", "smith": "craft", "trader": "craft", "traveller": "craft", "elder": "farm", "child": "farm"}
+ROLE_SKILL = {"farmer": "farm", "forager": "forage", "hunter": "hunt", "fighter": "hunt", "builder": "build", "smith": "craft", "trader": "craft", "traveller": "craft", "god": "craft", "elder": "farm", "child": "farm"}
 SKILL_ROLE = {"farm": "farmer", "forage": "forager", "hunt": "hunter", "build": "builder", "craft": "smith", "wood": "builder", "fish": "forager"}
 
 # The first branches of the tree. job = the work in which it can be noticed, needs = what that person must already know,

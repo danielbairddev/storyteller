@@ -138,6 +138,10 @@ class Drive:
     def driven(self, p):
         return False
 
+    def led(self, p):
+        """The player's own character, carrying out something the player told them to do."""
+        return False
+
     def answering(self, L):
         return False
 
@@ -265,7 +269,7 @@ class Drive:
     def strike(self, p, t, what, urgent=True, line=None):
         """p notices something. If it can't wait, they break off what they are doing and decide what to do about it."""
         L = self.lives.get(p.id) if self.lives else None
-        if self.driven(p) or p.player:
+        if self.driven(p) or p.player or self.led(p):
             self.told(p, t, what, line, urgent)
             return
         if not L or L.auto and p.age < 5:
@@ -405,7 +409,7 @@ class Drive:
 
     @staticmethod
     def sort_of(q):
-        return ("boy" if q.sex == "m" else "girl") if q.child else "man" if q.sex == "m" else "woman"
+        return "god" if q.role == "god" else ("boy" if q.sex == "m" else "girl") if q.child else "man" if q.sex == "m" else "woman"
 
     def choices(self, p, L, t, sees):
         """Everything that is really possible for them now."""

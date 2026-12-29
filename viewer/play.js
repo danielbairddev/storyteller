@@ -10,6 +10,15 @@ const free = (x, y) => { const i = Math.floor(y) * wide + Math.floor(x); return 
 const own = () => !!S.me?.villager && !!mind && mind.id === me; // inside a villager, with their mind open
 const name = id => id === me ? "You" : A.esc(M?.byId[id]?.name ?? "Someone");
 
+// ---- your own pace: free, or tied to the village's clock -----------------------------------------------------
+let tied = localStorage.getItem("tied") === "1", waiting = [], swung = -1;
+const pulse = () => (S.rate || 0) * hour; // 1 when an hour of village time takes its usual twenty seconds
+async function deed(what, d) { // when tied, nothing you do happens while time stands still, and a blow takes its time
+  if (!tied) return act(what, d); if (what === "hit") { if (A.now() - swung < .05) return; swung = A.now(); }
+  if (S.rate) return act(what, d); if (what === "hit" && waiting.some(w => w[0] === "hit")) return; waiting.push([what, d]); tell("You'll do that as soon as time moves again.", 4);
+}
+function pace(on) { tied = on; localStorage.setItem("tied", on ? "1" : "0"); const b = A.$("tied"); b.textContent = `My pace: ${on ? "village time" : "free"}`; b.setAttribute("aria-pressed", on); if (!on) for (const w of waiting.splice(0)) act(...w); }
+
 // ---- keeping up with the world -------------------------------------------------------------------------
 function takeRows(r) {
   for (const k of ["events.json", "minds.json", "lore.json"]) if (r[k]?.length) { rows[k] = (rows[k] || []).concat(r[k]).sort((a, b) => a.t - b.t); if (k === "events.json") A.events(rows[k]); else if (k === "minds.json") A.mind.load(rows[k]); else A.mind.setLore(rows[k]); }
@@ -21,13 +30,14 @@ function takeState(s) {
   if ("mind" in s) mind = s.mind; if (s.news && s.news !== news) tell(s.news, 12); news = s.news ?? null;
   if (s.manifest) { M = s.manifest; A.set(M); } if (s.seen) live.seen = s.seen;
   me = s.me?.id ?? null; live.me = me; if (s.me && s.me.jump !== pos.jump) { Object.assign(pos, { x: s.me.x, y: s.me.y, jump: s.me.jump, moving: false }); path = []; }
+  live.led = !!s.plan?.on; if (!live.led && live.after) { const f = live.after; live.after = null; f(); } if (s.rate) for (const w of waiting.splice(0)) act(...w);
   if (s.chat && !s.chat.over) { if (shownChat !== s.chat.n) { shownChat = s.chat.n; A.$("say").value = ""; lastSay = ""; path = []; setTimeout(() => A.$("say").focus(), 30); } }
   for (const k of s.talks) for (const [i, l] of k.lines.entries()) { const id = `${k.n}.${i}`; if (!overheard.some(o => o.id === id)) overheard.push({ id, t: s.now, ...l }); }
 }
 async function poll() {
   if (polled || live.gone) return; polled = true;
   try {
-    const s = await post("tick", { cid, have, x: +pos.x.toFixed(2), y: +pos.y.toFixed(2), moving: pos.moving, jump: pos.jump, typing: performance.now() - typing < 8000, idle: Math.round((performance.now() - touched) / 1000), mindver: S.mindver, walkver: S.walkver, mver: S.mver });
+    const s = await post("tick", { cid, have, x: +pos.x.toFixed(2), y: +pos.y.toFixed(2), moving: pos.moving, jump: pos.jump, tied, typing: performance.now() - typing < 8000, idle: Math.round((performance.now() - touched) / 1000), mindver: S.mindver, walkver: S.walkver, mver: S.mver });
     if (s.elsewhere) { live.gone = true; S = { ...S, rate: 0, slow: null, busy: null }; polled = false; return dock(); } if (s.error) throw new Error(s.error); have = s.have; takeRows(s.rows);
     for (const [id, tail] of Object.entries(s.legs)) { const L = live.chunk.legs[id] ||= []; while (tail.length && L.length && L.at(-1)[0] >= tail[0][0] - .0005) L.pop(); L.push(...tail); }
     clockAt = performance.now(); takeState(s); live.lost = false;
@@ -41,14 +51,20 @@ function route(x0, y0, x1, y1) {
   for (let n = 0; edge.length && n < 260 && !from.has(b); n++) { const next = []; for (const q of edge) { const x = q % wide, y = q / wide | 0; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const r = (y + j) * wide + x + i; if (from.has(r) || !free(x + i + .5, y + j + .5) || i && j && !(free(x + i + .5, y + .5) && free(x + .5, y + j + .5))) continue; from.set(r, q); next.push(r); const d = Math.hypot(x + i - x1, y + j - y1); if (d < near) { near = d; best = r; } } } edge = next; }
   const out = []; for (let q = from.has(b) ? b : best; q !== a && q !== -1 && q !== undefined; q = from.get(q)) out.unshift([q % wide + .5, (q / wide | 0) + .6]); if (from.has(b) && out.length) out[out.length - 1] = [x1, y1]; return out;
 }
+let halting = 0; // taking back control takes a moment, and one request is enough
+const halt = () => { if (performance.now() - halting > 1000) { halting = performance.now(); act("halt"); } };
 function feet(dt) {
+  if (live.led) { const a = A.at(me, A.now(), live.chunk); if (a) Object.assign(pos, { x: a.x, y: a.y, moving: a.act === "walk", dx: a.dx ?? pos.dx, dy: a.dy ?? pos.dy }); if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].some(k => keys.has(k))) halt(); return; }
+  if (tied) dt *= pulse(); for (let n = Math.max(1, Math.ceil(dt * RUN / .4)), i = 0; i < n; i++) stride(dt / n);
+}
+function stride(dt) {
   if (!me || live.gone || S.skip || S.state !== "open") { pos.moving = false; return; }
   let dx = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0), dy = (keys.has("s") || keys.has("arrowdown") ? 1 : 0) - (keys.has("w") || keys.has("arrowup") ? 1 : 0), run = keys.has("shift");
   if (dx || dy) { path = []; goal = null; } else {
     if (goal) { const g = A.at(goal, A.now(), live.chunk); if (!g) goal = null; else if (Math.hypot(g.x - pos.x, g.y - pos.y) < 1.9) { const to = goal; goal = null; path = []; if (S.drive) address(to); else act("talk", { to }); } else if (!path.length || Math.hypot(g.x - path.at(-1)[0], g.y - path.at(-1)[1]) > 2) { path = route(pos.x, pos.y, g.x, g.y); if (!path.length) { goal = null; tell("You can't get there from here."); } } run = goal && Math.hypot(g?.x - pos.x, g?.y - pos.y) > 9; }
     while (path.length && Math.hypot(path[0][0] - pos.x, path[0][1] - pos.y) < .12) path.shift(); if (path.length) { dx = path[0][0] - pos.x; dy = path[0][1] - pos.y; }
   }
-  const len = Math.hypot(dx, dy); if (!len) { pos.moving = false; return; }
+  const len = Math.hypot(dx, dy); if (!len || !dt) { pos.moving = false; return; }
   const step = Math.min((run ? RUN : WALK) * dt, path.length ? len : 9), mx = dx / len * step, my = dy / len * step, ox = pos.x, oy = pos.y;
   if (free(pos.x + mx, pos.y + my)) { pos.x += mx; pos.y += my; } else if (mx && free(pos.x + mx, pos.y)) pos.x += mx; else if (my && free(pos.x, pos.y + my)) pos.y += my; else path = [];
   const d = Math.hypot(pos.x - ox, pos.y - oy); pos.moving = d > .001; pos.dist += d; if (d > .001) { pos.dx = pos.x - ox; pos.dy = pos.y - oy; }
@@ -60,6 +76,34 @@ let shown = []; // the list keeps its rows while the mouse is over it, so nobody
 const still = () => { const all = folk(); if (shown.length && A.$("panel").matches(":hover")) return shown.map(id => all.find(q => q.p.id === id) || { p: M.byId[id], a: { act: "gone" }, d: 99 }); const l = all.slice(0, 12).sort((a, b) => a.p.name < b.p.name ? -1 : 1); shown = l.map(q => q.p.id); return l; };
 const nearest = () => folk().find(q => q.d < 3.4 && q.a.act !== "sleep" && A.ageOf(q.p, A.now()) >= 4);
 
+// ---- the box with what is said --------------------------------------------------------------------------------
+// It follows the newest line. Scroll up to read and it holds still, and a bubble counts what is new further down.
+const lines = { reading: false, first: 0, last: 0, read: 0, from: [] };
+const atEnd = el => el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+function bubble() {
+  const el = A.$("chatlines"), b = A.$("more"); if (!el.clientHeight) return;
+  lines.reading = !atEnd(el); if (!lines.reading) lines.read = lines.last; b.hidden = !lines.reading; if (!lines.reading) return;
+  const fresh = lines.from.filter(n => n > lines.read).length, w = fresh ? `${fresh} new \u2193` : "Latest \u2193"; b.classList.toggle("go", !!fresh); if (b.textContent !== w) b.textContent = w;
+}
+function toEnd() { const el = A.$("chatlines"); el.scrollTop = el.scrollHeight; bubble(); }
+function pour(l, line, rest) { // each line has a number, n, that only goes up
+  const el = A.$("chatlines"), end = l.at(-1)?.n ?? lines.last, spoke = l.some(r => r.who === me && r.n > lines.last), stay = !!el.clientHeight && !atEnd(el) && !spoke && end >= lines.last;
+  const top = el.scrollTop, held = stay && [...el.querySelectorAll("[data-n]")].find(p => p.offsetTop + p.offsetHeight > el.offsetTop + top), was = held ? held.offsetTop : 0;
+  el.innerHTML = l.map(line).join("") + rest; Object.assign(lines, { first: l[0]?.n ?? 0, last: end, from: l.filter(r => r.who !== me).map(r => r.n) });
+  if (!stay) return toEnd(); const same = held && el.querySelector(`[data-n="${held.dataset.n}"]`); el.scrollTop = top + (same ? same.offsetTop - was : 0); bubble();
+}
+
+// ---- telling your own character what to do -----------------------------------------------------------------------
+let planKey = "", planOff = "", planEnd = 0;
+function planned() {
+  const p = S.plan, el = A.$("plan"), id = p && p.text + p.steps.length + p.note; if (p?.over && !planEnd) planEnd = performance.now(); if (!p?.over) planEnd = 0;
+  el.hidden = !p || p.over && (planOff === id || performance.now() - planEnd > 25000); if (el.hidden) return; const key = JSON.stringify(p); if (key === planKey) return; planKey = key;
+  const mark = { done: "\u2713", now: "\u25b8", failed: "\u2717", stopped: "\u2013", next: "\u00b7" };
+  el.innerHTML = `<div class="chathead"><b>${A.esc(p.text)}</b><button type="button" data-plan="${p.over ? "close" : "stop"}">${p.over ? "Close" : "Stop"}</button></div>` + p.steps.map(q => `<p class="${q.state}"><span>${mark[q.state]}</span> ${A.esc(q.label)}${q.how && q.state === "failed" ? `<small>${A.esc(q.how)}</small>` : ""}</p>`).join("") + (p.asking ? `<p class="soft">Working out ${p.steps.length ? "what to do next" : "how to do that"}</p>` : p.note ? `<p class="soft">${A.esc(p.note)}</p>` : "");
+  el.dataset.id = id;
+}
+function order() { const v = A.$("say").value.trim(); if (!v) { A.$("say").focus(); return tell("Write what you want done first, such as: get food from the granary."); } A.$("say").value = ""; typing = -1e9; A.$("say").blur(); path = []; goal = null; keys.clear(); act("plan", { text: v }); }
+
 // ---- speaking to anyone, when everybody decides for themselves ------------------------------------------------
 function address(to) { const s = A.$("sayto"); fillTo(true, to); s.value = to || ""; if (s.value !== (to || "")) s.value = ""; A.$("say").focus(); }
 function fillTo(force, plus) {
@@ -68,13 +112,13 @@ function fillTo(force, plus) {
 }
 const target = () => folk().find(q => q.d < 2.3 && q.a.act !== "gone");
 function voices() { // what has been heard, said and seen around you, and a box to speak that is always there
-  const $ = A.$, on = !!me && S.state === "open" && !S.skip && !taking, box = $("chat"); box.hidden = !on; box.classList.add("open"); $("sayhow").hidden = false; $("trustbox").hidden = false; if (!on) { $("punch").hidden = true; $("hint").hidden = true; return; }
-  fillTo(); const now = A.now(), l = S.feed.filter(r => now - r.t < 2.5).slice(-14), wait = S.deciding.map(name), h = S.hint, key = JSON.stringify([l.map(r => [r.n, now - r.t > .8]), wait, spoil, h?.asking]);
-  if (key !== said) { said = key; const el = $("chatlines"); el.innerHTML = l.map(r => { const old = now - r.t > .8 ? " old" : ""; if (r.text) return `<p class="note${r.big ? " big" : ""}${old}">${A.esc(r.text)}</p>`; const how = `${r.loud === "shout" ? "shouting" : r.loud === "quiet" ? "quietly" : ""}${r.to && r.to !== me ? ` to ${name(r.to)}` : r.to ? " to you" : r.who === me ? " to everyone" : ""}`.trim(); return `<p class="${r.who === me ? "mine" : ""}${old}">${spoil && r.thought ? `<i>Thinks: ${A.esc(r.thought)}</i>` : ""}<b>${name(r.who)}</b>${how ? ` <span class="soft">${how}</span>` : ""}<b>:</b> ${A.esc(r.say)}${r.in ? ` <span class="soft">(in ${A.esc(M.tongues[r.in])})</span>` : ""}</p>`; }).join("") + (wait.length ? `<p class="soft">${wait.slice(0, 5).join(", ")}${wait.length > 5 ? ` and ${wait.length - 5} more` : ""} ${wait.length > 1 ? "are" : "is"} deciding what to do</p>` : ""); el.scrollTop = el.scrollHeight; }
-  const sug = $("suggest"); sug.hidden = !own(); sug.disabled = !!h?.asking; { const w = h?.asking ? "Thinking" : `What would ${M.byId[me].name} say?`; if (sug.textContent !== w) sug.textContent = w; }
+  const $ = A.$, on = !!me && S.state === "open" && !S.skip && !taking, box = $("chat"); box.hidden = !on; box.classList.add("open"); $("sayhow").hidden = false; $("trustbox").hidden = false; if (!on) { $("punch").hidden = true; $("hint").hidden = true; lines.reading = false; said = ""; $("plan").hidden = true; return; }
+  fillTo(); const now = A.now(), l = lines.reading ? S.feed.filter(r => r.n >= lines.first) : S.feed.filter(r => now - r.t < 2.5).slice(-14), wait = S.deciding.map(name), h = S.hint, key = JSON.stringify([l.map(r => [r.n, now - r.t > .8]), wait, spoil, h?.asking]);
+  if (key !== said) { said = key; pour(l, r => { const old = now - r.t > .8 ? " old" : ""; if (r.text) return `<p data-n="${r.n}" class="note${r.big ? " big" : ""}${old}">${A.esc(r.text)}</p>`; const how = `${r.loud === "shout" ? "shouting" : r.loud === "quiet" ? "whispering" : ""}${r.to && r.to !== me ? ` to ${name(r.to)}` : r.to ? " to you" : r.who === me ? " to everyone" : ""}`.trim(); return `<p data-n="${r.n}" class="${r.who === me ? "mine" : ""}${old}">${spoil && r.thought ? `<i>Thinks: ${A.esc(r.thought)}</i>` : ""}<b>${name(r.who)}</b>${how ? ` <span class="soft">${how}</span>` : ""}<b>:</b> ${A.esc(r.say)}${r.in ? ` <span class="soft">(in ${A.esc(M.tongues[r.in])})</span>` : ""}</p>`; }, wait.length ? `<p class="soft">${wait.slice(0, 5).join(", ")}${wait.length > 5 ? ` and ${wait.length - 5} more` : ""} ${wait.length > 1 ? "are" : "is"} deciding what to do</p>` : ""); }
+  planned(); const sug = $("suggest"); sug.hidden = !own(); sug.disabled = !!h?.asking; { const w = h?.asking ? "Thinking" : `What would ${M.byId[me].name} say?`; if (sug.textContent !== w) sug.textContent = w; }
   if (h?.say) { const id = h.n + h.say; if (id !== ideaAt) { ideaAt = id; address(h.to); $("say").value = h.say; typing = performance.now(); } }
   const n = nearest(), t = target(); live.near = n?.p.id ?? null; $("hint").hidden = true; const p = $("punch"); p.hidden = !t; if (t) { const w = `Hit ${t.p.name} (F)`; if (p.textContent !== w) p.textContent = w; p.dataset.to = t.p.id; }
-  const ph = `Say something${n ? "" : ". Nobody is right beside you"}`; if ($("say").placeholder !== ph) $("say").placeholder = ph; A.panel(false);
+  const ph = n ? "Say something, or start with /shout or /whisper" : "Nobody is right beside you. /shout to be heard far away"; if ($("say").placeholder !== ph) $("say").placeholder = ph; A.panel(false);
 }
 
 // ---- taking someone over -------------------------------------------------------------------------------
@@ -107,7 +151,7 @@ function dock() {
   if (S.drive) return voices();
   if (open) {
     const other = c.who.find(i => i !== me), key = JSON.stringify([c, spoil]); $("chatwho").textContent = M.byId[other]?.name ?? "";
-    if (key !== drawn) { drawn = key; const el = $("chatlines"); el.innerHTML = c.lines.map(l => `<p class="${l.who === me ? "mine" : ""}">${spoil && l.thought ? `<i>Thinks: ${A.esc(l.thought)}</i>` : ""}<b>${name(l.who)}:</b> ${A.esc(l.say)}${l.in ? ` <span class="soft">(in ${A.esc(M.tongues[l.in])})</span>` : ""}</p>`).join("") + (c.idea && c.idea.n === c.lines.length ? `<i>${A.esc(M.byId[me].name)} thinks: ${A.esc(c.idea.thought)}</i>` : "") + (c.asking ? `<p class="soft">${name(c.asking)} is thinking</p>` : c.note ? `<p class="soft">${A.esc(c.note)}</p>` : c.lines.length ? "" : `<p class="soft">${name(other)} stops and looks at you.</p>`); el.scrollTop = el.scrollHeight; }
+    if (key !== drawn) { drawn = key; pour(c.lines.map((l, i) => ({ ...l, n: c.n * 1000 + i })), l => `<p data-n="${l.n}" class="${l.who === me ? "mine" : ""}">${spoil && l.thought ? `<i>Thinks: ${A.esc(l.thought)}</i>` : ""}<b>${name(l.who)}:</b> ${A.esc(l.say)}${l.in ? ` <span class="soft">(in ${A.esc(M.tongues[l.in])})</span>` : ""}</p>`, (c.idea && c.idea.n === c.lines.length ? `<i>${A.esc(M.byId[me].name)} thinks: ${A.esc(c.idea.thought)}</i>` : "") + (c.asking ? `<p class="soft">${name(c.asking)} is thinking</p>` : c.note ? `<p class="soft">${A.esc(c.note)}</p>` : c.lines.length ? "" : `<p class="soft">${name(other)} stops and looks at you.</p>`)); }
     $("sayform").querySelector("button.go").disabled = !!c.asking; const sug = $("suggest"); sug.hidden = !own(); sug.disabled = !!c.asking || c.musing; { const w = c.musing ? "Thinking" : `What would ${M.byId[me].name} say?`; if (sug.textContent !== w) sug.textContent = w; }
     if (c.idea && c.idea.n === c.lines.length) { const id = `${c.n}.${c.idea.n}.${c.idea.say}`; if (id !== ideaAt) { ideaAt = id; $("say").value = c.idea.say; typing = performance.now(); $("say").focus(); } }
   } else if (c && c.over && c.note && lastSay !== c.n + c.note) { lastSay = c.n + c.note; tell(c.note, 7); }
@@ -120,27 +164,33 @@ const live = {
     A = api; const h = await post("hello", { cid }), $ = A.$; M = h.manifest; hour = h.hour; wide = h.map.w; live.chunk = { ...h.base, changes: h.changes, days: h.days, legs: h.legs };
     have = h.have; M.fields ||= h.map.fields; A.set(M); takeRows(h.rows); takeState({ ...h, walkver: undefined, mver: undefined }); clockAt = performance.now(); live.now = h.now; document.title = "In the village";
     const tabs = [...document.querySelectorAll("[data-tab]")]; tabs[0].hidden = false; tabs.forEach(q => q.setAttribute("aria-selected", q === tabs[0]));
-    $("join").onsubmit = async e => { e.preventDefault(); const r = await post("join", { name: $("joinname").value, sex: $("joinsex").value, race: $("joinrace").value, age: $("joinage").value, trusted: S.drive && $("jointrust").checked }); $("joinsay").textContent = r.error || ""; if (!r.error) { document.activeElement?.blur(); tell("Walk with WASD, the arrow keys, or by clicking. Hold Shift to run.", 14); } };
+    $("join").onsubmit = async e => { e.preventDefault(); const r = await post("join", { name: $("joinname").value, sex: $("joinsex").value, race: $("joinrace").value, age: $("joinage").value, trusted: S.drive && !!$("jointrust").value, standing: S.drive ? $("jointrust").value : "" }); $("joinsay").textContent = r.error || ""; if (!r.error) { document.activeElement?.blur(); tell("Walk with WASD, the arrow keys, or by clicking. Hold Shift to run.", 14); } };
     $("possess").onclick = () => { if (S.me?.villager) act("release"); else openTake(!taking); }; $("orbe").onclick = () => openTake(true); $("takeclose").onclick = () => openTake(false); $("suggest").onclick = () => act("suggest");
     $("takelist").onclick = e => { const b = e.target.closest("[data-be]"); if (b) become(b.dataset.be); };
     for (const k of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(k, () => { touched = performance.now(); }, { passive: true, capture: true });
-    $("sayform").onsubmit = e => { e.preventDefault(); const v = $("say").value.trim(); if (!v || !S.drive && S.chat?.asking) return; $("say").value = ""; typing = -1e9; act("say", S.drive ? { text: v, to: $("sayto").value || null, loud: $("sayloud").value } : { text: v }); }; $("punch").onclick = () => act("hit", { to: $("punch").dataset.to }); $("say").oninput = () => typing = performance.now();
+    $("chatlines").onscroll = bubble; $("more").onclick = () => { $("more").blur(); toEnd(); };
+    $("sayform").onsubmit = e => { e.preventDefault(); let v = $("say").value.trim(), loud = "normal"; if (!v || !S.drive && S.chat?.asking) return;
+      if (S.drive && v[0] === "/") { const [, how, rest] = v.match(/^\/(\S*)\s*(.*)$/s); loud = { shout: "shout", whisper: "quiet" }[how.toLowerCase()]; if (!loud) return tell("Start with /shout or /whisper, or just write what you want to say."); if (!rest) return tell(`Write what you want to ${how.toLowerCase()} after /${how.toLowerCase()}.`); v = rest; }
+      $("say").value = ""; typing = -1e9; deed("say", S.drive ? { text: v, to: $("sayto").value || null, loud } : { text: v }); }; $("punch").onclick = () => deed("hit", { to: $("punch").dataset.to }); $("say").oninput = () => typing = performance.now();
+    $("order").hidden = S.plan === undefined; if (S.plan === undefined) $("jointrust").querySelector("[value=god]").remove(); $("order").onclick = order; $("say").onkeydown = e => { if (S.drive && e.key === "Enter" && e.shiftKey) { e.preventDefault(); order(); } };
+    $("plan").onclick = e => { const k = e.target.dataset.plan; if (k === "stop") act("halt"); else if (k) { planOff = $("plan").dataset.id; $("plan").hidden = true; } }; $("tied").onclick = () => { $("tied").blur(); pace(!tied); }; pace(tied);
     $("bye").onclick = () => { act("bye"); $("say").blur(); }; $("sleep").onclick = () => act("sleep"); $("pspeed").onclick = e => e.target.dataset.speed && act("speed", { speed: +e.target.dataset.speed });
     $("myeyes").onclick = () => { $("myeyes").textContent = `Only what I see: ${A.eyes(!A.eyes()) ? "on" : "off"}`; }; $("spoil").onclick = () => { spoil = !spoil; A.all(spoil); document.body.classList.toggle("spoil", spoil); $("spoil").textContent = `Secrets: ${spoil ? "shown" : "hidden"}`; if (!spoil) tabs[0].click(); A.panel(true); };
     $("leave").onclick = () => { act("leave"); tell("You walked out. The village carries on, and you can come back whenever you like.", 12); };
     $("again").onclick = async e => { const b = e.target.closest("[data-back]"); if (b) { await act("join", { back: b.dataset.back }); document.activeElement?.blur(); } };
     $("recs").hidden = false; $("recs").onclick = () => { location.href = `http://localhost:8420/?run=${encodeURIComponent(M.name)}`; };
-    addEventListener("keydown", e => { if (e.key === "Escape" && taking) return openTake(false); if (e.key === "Escape" && S.chat && !S.chat.over) { act("bye"); $("say").blur(); return; } if (e.key === "Escape" && S.drive) { $("say").blur(); typing = -1e9; return; } if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.toLowerCase(); if (k.startsWith("arrow") || k === " ") e.preventDefault(); if (S.drive && (k === "enter" || k === "t")) { e.preventDefault(); address(null); } else if (S.drive && k === "f" && !e.repeat && !$("punch").hidden) act("hit", { to: $("punch").dataset.to }); else if (k === "e" && live.near) { e.preventDefault(); if (S.drive) address(live.near); else act("talk", { to: live.near }); } else keys.add(k); });
+    addEventListener("keydown", e => { if (e.key === "Escape" && taking) return openTake(false); if (e.key === "Escape" && S.chat && !S.chat.over) { act("bye"); $("say").blur(); return; } if (e.key === "Escape" && S.drive) { $("say").blur(); typing = -1e9; return; } if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.toLowerCase(); if (k.startsWith("arrow") || k === " ") e.preventDefault(); if (S.drive && (k === "enter" || k === "t")) { e.preventDefault(); address(null); } else if (S.drive && k === "f" && !e.repeat && !$("punch").hidden) deed("hit", { to: $("punch").dataset.to }); else if (k === "e" && live.near) { e.preventDefault(); if (S.drive) address(live.near); else act("talk", { to: live.near }); } else keys.add(k); });
     addEventListener("keyup", e => { keys.delete(e.key.toLowerCase()); }); addEventListener("blur", () => keys.clear()); setInterval(poll, 130); return h;
   },
   step(dt, t) { // time as the world tells it, smoothed between messages
     feet(dt); const target = S.now + (S.rate || 0) * Math.min(.6, (performance.now() - clockAt) / 1000), off = target - t; return Math.abs(off) > .4 ? target : t + (S.rate || 0) * dt + off * Math.min(1, dt * 3);
   },
-  where() { const asleep = S.skip && me, talk = S.chat && !S.chat.over; return { x: pos.x, y: pos.y, act: asleep ? "sleep" : pos.moving ? "walk" : talk ? "talk" : "stand", dx: pos.dx, dy: pos.dy, dist: pos.dist, why: asleep ? "Asleep" : "", leg: 0, L: live.chunk.legs[me] || [] }; },
+  led: false, after: null,
+  where() { const a = live.led && A.at(me, A.now(), live.chunk); if (a) return a; const asleep = S.skip && me, talk = S.chat && !S.chat.over; return { x: pos.x, y: pos.y, act: asleep ? "sleep" : pos.moving ? "walk" : talk ? "talk" : "stand", dx: pos.dx, dy: pos.dy, dist: pos.dist, why: asleep ? "Asleep" : "", leg: 0, L: live.chunk.legs[me] || [] }; },
   unseen(s, a) { if (!A.eyes() || !me) return () => false; const v = A.view(s); return q => !v[Math.floor(q.y) * wide + Math.floor(q.x)] && Math.hypot(q.x - pos.x, q.y - pos.y) > 1.5; },
   close(id) { return id === live.near || S.chat && !S.chat.over && S.chat.who.includes(id) && id !== me || S.talks?.some(k => k.who.includes(id)); },
   facing(id, a, at) { if (a.act !== "talk") return null; const k = [S.chat && !S.chat.over ? S.chat : null, ...(S.talks || [])].find(k => k?.who.includes(id)), q = k && at(k.who.find(i => i !== id)); return q ? q.x < a.x : null; },
-  tap(id, x, y) { if (!me || S.skip) return; if (S.chat && !S.chat.over) return; if (id && id !== me) { const p = M.byId[id], a = A.at(id, A.now(), live.chunk); if (a?.act === "sleep") return tell(`${p.name} is asleep.`); goal = id; path = []; } else { goal = null; path = route(pos.x, pos.y, x, y); } },
+  tap(id, x, y) { if (!me || S.skip) return; if (S.chat && !S.chat.over) return; if (live.led) { live.after = () => live.tap(id, x, y); return halt(); } if (id && id !== me) { const p = M.byId[id], a = A.at(id, A.now(), live.chunk); if (a?.act === "sleep") return tell(`${p.name} is asleep.`); goal = id; path = []; } else { goal = null; path = route(pos.x, pos.y, x, y); } },
   bubbles(s) {
     const want = new Map(), on = [...(S.talks || [])]; live.speaking = null;
     for (const k of on) { const l = k.lines.at(-1); if (l) want.set(l.who, `<b>${name(l.who)}</b>${spoil && l.thought ? `<i>${A.esc(l.thought)}</i>` : ""}${A.esc(l.say)}`); if (k.asking && k.asking !== l?.who) want.set(k.asking, "…"); }
@@ -156,12 +206,12 @@ const live = {
     if (!me || !M.byId[me]) return `<h2>${S.state === "open" ? "Not in the village yet" : "Closing"}</h2><p class="soft">${S.state === "open" ? "Choose a name and walk in." : "The world carries on without you."}</p>`;
     const p = M.byId[me], m = A.mind.mindAt(me, 1e9), f = still(), house = M.people.filter(q => q.home === p.home && q.id !== me && A.isAlive(q, A.now())).map(q => q.name), told = m.mem.filter(r => r.src || / showed | overheard |talked with/.test(r.text)).slice(-14).reverse(), places = Object.entries(m.places), who = id => name(id);
     if (own()) return inside(p, f, house, who);
-    return `<h2>${A.esc(p.name)}</h2><p class="soft">${A.ageOf(p, A.now())}, ${p.race}, a traveller. ${house.length ? `You have a bed with ${A.esc(house.slice(0, 3).join(", "))}.` : ""}</p>` +
+    return `<h2>${A.esc(p.name)}</h2><p class="soft">${A.ageOf(p, A.now())}, ${p.role === "god" ? "a god in human form" : `${p.race}, a traveller`}. ${house.length ? `You have a bed with ${A.esc(house.slice(0, 3).join(", "))}.` : ""}</p>` +
       `<h3>Close by</h3>${f.map(q => `<button class="who" data-walk="${q.p.id}"><span>${A.esc(q.p.name)}</span><span>${q.a.act === "gone" ? "out of sight" : q.a.act === "sleep" ? "asleep" : q.d < 3.4 ? "talk" : `${Math.round(q.d)} m, walk over`}</span></button>`).join("") || `<p class="soft">Nobody in sight.</p>`}` +
       (overheard.length && !S.drive ? `<h3>You heard</h3>` + overheard.slice(-10).reverse().map(l => `<div class="mem"><small>${A.clock(l.t)}</small><b>${who(l.who)}:</b> ${A.esc(l.say)}</div>`).join("") : "") +
       (told.length ? `<h3>What you know</h3>` + told.map(r => `<div class="mem"><small>${r.src ? `From ${who(r.src)}` : A.dateOf(r.t)}</small>${A.esc(r.text)}</div>`).join("") : "") +
       (places.length ? `<h3>Places you know</h3>` + places.map(([k, q]) => `<div class="mem">${A.esc(k[0].toUpperCase() + k.slice(1))}${q.by ? ` <span class="soft">heard from ${who(q.by)}</span>` : ""}</div>`).join("") : "") +
-      `<h3>Controls</h3><p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows to walk, <kbd>Shift</kbd> to run</p><p>Click the ground to go there, or someone to talk to them</p>${S.drive ? "<p><kbd>Enter</kbd> speak to everyone near, <kbd>E</kbd> to whoever is closest, <kbd>F</kbd> hit whoever is right beside you, <kbd>Esc</kbd> stop writing</p>" : "<p><kbd>E</kbd> talk, <kbd>Esc</kbd> goodbye, scroll to zoom</p>"}`;
+      `<h3>Controls</h3><p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows to walk, <kbd>Shift</kbd> to run</p><p>Click the ground to go there, or someone to talk to them</p>${S.drive ? "<p><kbd>Enter</kbd> speak to everyone near, <b>/shout</b> or <b>/whisper</b> first to change your voice, <kbd>E</kbd> to whoever is closest, <kbd>F</kbd> hit whoever is right beside you, <kbd>Esc</kbd> stop writing</p><p>Write what you want done and press <b>Do it</b>, or <kbd>Shift</kbd> <kbd>Enter</kbd>, and your character works out how. Walk anywhere to take over again</p>" : "<p><kbd>E</kbd> talk, <kbd>Esc</kbd> goodbye, scroll to zoom</p>"}`;
   },
 };
 export default live;

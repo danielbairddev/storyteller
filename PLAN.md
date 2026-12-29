@@ -76,6 +76,7 @@ Measured on Qwen with real villager prompts: about 5.5 seconds a request (5 to s
      - In seasons, others may go on for half an hour of village time while somebody thinks. In live worlds time slows, and the page says who it waits for.
      - Measured: about 270 decisions a day for 20 people, 2 to 3 at once on average, 10 to 40 s each when a crowd reacts together. A person's card is read afresh each time; only the shared rules are reused.
      - **The user's baseline tests:** rally a group (works with Qwen); ask people to fetch others and bring them back (people go, the full round trip still has to be checked); pick a fight with someone who fights back, and onlookers who react (built, not yet tried with Qwen).
+     - **Telling your character what to do (built, `KIND:order` in `sim/player.py`).** The player writes what they want done. Qwen answers with up to six of the same actions villagers use, from what the character knows. If a step fails, it plans again with what went wrong, at most three times. Any movement by the player stops it. This is the first piece of "How playing would work" below. Not yet: reordering steps, or time running fast meanwhile.
      - Next: compare thinking levels (off, low, medium) on the same moments, for quality and waiting time.
    - **One ongoing world is the front door.** You step in and out of it. Recordings are for looking back and branching off.
    - After jump-in works: a bigger map with two isolated settlements, if it doesn't slow the simulation much. Measure first.

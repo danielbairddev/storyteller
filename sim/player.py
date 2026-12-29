@@ -1,12 +1,28 @@
 """Somebody at the keyboard, inside the village: as a traveller of their own, or in the place of a villager.
 A traveller walks, sees and talks like anyone else, but the village's own rules (meals, illness, love, work) leave them alone.
 A villager who is taken over stays part of the village. They still eat, age and fall ill, and keep their own mind. Only what they do is no longer up to them."""
+import hashlib
 import math
+import re
 import time
+from drive import DRIVE, Life
 from mind import FEEL, OWN_SECRET, SYSTEM, text
 from peoples import RACES, hears
 from village import Person, Village, DAY, YEAR
 from world import ROAD
+
+ORDERS = """You work out how one person in a small village long ago gets something done. They have already decided what they want. You turn it into steps they can carry out. What is written below is everything they know.
+Rules:
+- As few steps as will do, 1 to 6, in order. Do only what was asked, nothing extra.
+- Every step includes the walking it needs. Only use "go" when getting somewhere is the point.
+- Use only people and places that are written below. If something they need to know is missing, the first step is to ask somebody close by, or to go and look, and "more" is true.
+- Words they say are plain, everyday modern English, 1-2 short sentences.
+- If it can't be done at all, give no steps and say why in "note".
+What the steps mean:
+""" + "\n".join(l for l in DRIVE.split('What the choices for "do" mean:\n')[1].split("\nReply with")[0].split("\n") if not l.startswith("- on:")) + """
+Reply with one JSON object and nothing else:
+{"steps": [{"do": one of the steps they can use now, "who": a name, "everyone" or null, "what": see above, or null, "loud": "quiet", "normal" or "shout", "hours": how long, 0.25 to 4}], "more": true only if the rest can be worked out after these steps, "note": null, or one short sentence if there is something they should know}"""
+WENT_WRONG = re.compile(r"couldn't|don't know how|isn't there|nothing you could do|found no way|didn't work out|is asleep|is dead|nothing to eat|nothing to give|wasn't right|too busy|didn't stay")
 
 REACH, PART, CRAWL = 4.2, 6.5, 1.5  # tiles to start talking, tiles that end a talk, most hours two villagers stand talking
 
@@ -29,7 +45,7 @@ class LiveVillage(Village):
     real_time, me, counting, open = True, None, False, ()
 
     near, person_card, give_bed, witness, menu = (guest_counts(n) for n in ("near", "person_card", "give_bed", "witness", "menu"))
-    act_job, deliver, find_place = (guest_counts(n) for n in ("act_job", "deliver", "find_place"))
+    act_job, spread, find_place = (guest_counts(n) for n in ("act_job", "deliver", "find_place"))
     window = .8  # in a live world people may stand and think for longer before time has to wait for them
 
     def alive(self):
@@ -47,7 +63,7 @@ class LiveVillage(Village):
 
     def driven(self, p):
         """A villager the player has taken over."""
-        return self.host is not None and p.id == self.me and not p.player
+        return self.host is not None and p.id == self.me and not p.player and not self.led(p)
 
     def answering(self, L):
         return self.host is not None and self.me in L.listen and self.host.typing > time.time()
@@ -57,12 +73,14 @@ class LiveVillage(Village):
 
     def hurry(self, p):
         me = self.player if self.host else None
-        if not me or not self.drive or not self.host.rate or math.hypot(p.x - me.x, p.y - me.y) > 45:
+        if not me or not self.drive or not self.host.rate or self.host.tied or math.dist((p.x, p.y), self.at(me, self.host.now)[:2]) > 45:
             return 1
         return max(1, min(3, 1 / self.host.hour / self.host.rate))
 
     def yours(self, p):
-        return p.player or self.driven(p)
+        return (p.player or self.driven(p)) and not self.led(p)
+
+    yours_now = yours
 
     # ---- taking someone over ----------------------------------------------------------------------------
     def take_over(self, q, t):
@@ -105,6 +123,8 @@ class LiveVillage(Village):
 
     def let_go(self, t):
         """Give a villager back to themselves. They pick up the rest of the day from wherever they were left."""
+        self.stop_plan(t)
+        self.scheme = None
         q = self.by_id(self.me)
         if not q or q.player:
             return
@@ -190,10 +210,13 @@ class LiveVillage(Village):
         q = self.by_id(to) if to else None
         if q and (not q.alive or q is me):
             q = None
-        me.t, self.idea = t, None
+        was, self.idea = (me.t, me.x, me.y), None
+        me.x, me.y, _ = self.at(me, t)
+        me.t = t
         self.note_down({"t": round(t, 3), "who": me.id, "to": q.id if q else None, "say": words, "loud": loud, "thought": "", "in": None})
-        n = self.fed
-        asked = self.deliver(me, q, words, loud)
+        asked = self.spread(me, q, words, loud)
+        if self.led(me):  # they are on their way somewhere, and carry on
+            me.t, me.x, me.y = was
         L = self.lives.get(me.id)
         if L:
             self.jot(L, t, f'You said to {q.name if q else "everyone in earshot"}: "{words}"')
@@ -213,6 +236,169 @@ class LiveVillage(Village):
             return f"{q.name} is out of reach."
         me.t = t
         self.note_down({"t": round(t, 3), "text": self.blow(me, q, t), "big": True})
+
+    def deliver(self, p, who, words, loud, thought=""):
+        if self.led(p):  # the page shows what they say for the player
+            self.note_down({"t": round(p.t, 3), "who": p.id, "to": who.id if who else None, "say": words, "loud": loud, "thought": "", "in": None})
+        return self.spread(p, who, words, loud, thought)
+
+    # ---- told what to do: Qwen works out the steps, and the character carries them out ------------------------
+    scheme = None
+
+    def led(self, p):
+        return self.host is not None and self.scheme is not None and self.scheme["on"] and p.id == self.me
+
+    def take_orders(self, words, t):
+        """The player says in their own words what they want done."""
+        p = self.player
+        if not self.drive or not self.lives:
+            return "The village is asleep. Wait for the morning."
+        self.stop_plan(t)
+        L = self.lives.get(p.id)
+        if L is None or L.gone:  # travellers aren't part of the village's day, so they have none yet
+            new = Life(False)
+            new.token = L.token + 1 if L else 0
+            L = self.lives[p.id] = new
+        self.scheme = {"text": words, "steps": [], "at": 0, "asking": True, "on": False, "over": False, "note": "", "tries": 0, "more": False}
+        self.host.spawn(self.work_out, p, L, self.scheme)
+
+    def stop_plan(self, t, note="You stopped."):
+        s, p = self.scheme, self.player
+        if not s or s["over"]:
+            return
+        L = self.lives.get(self.me) if self.lives else None
+        if s["on"] and p and L:
+            L.listen = None
+            self.hold(p, L, t)
+            self.drop(L)
+        for q in s["steps"]:
+            if q["state"] == "now":
+                q["state"] = "stopped"
+        self.plan_over(p, L, note)
+
+    def plan_over(self, p, L, note):
+        s = self.scheme
+        s.update(on=False, over=True, asking=False, note=note)
+        if p:
+            p.moving, p.haste = False, 1
+        if L:
+            L.gen, L.listen, L.quick, L.job = None, None, False, ""
+            L.token += 1
+            if p and self.driven(p):
+                self.turn_at(p, L)
+        self.host.jump += 1
+
+    def heard_lately(self):
+        """What the player's character has heard, said and seen in the last hours."""
+        names = {q.id: q.name for q in self.people}
+        return [r["text"] if r.get("text") else f'{"You" if r["who"] == self.me else names.get(r["who"], "Somebody")} said to {"you" if r["to"] == self.me else names.get(r["to"], "everyone")}: "{r["say"]}"' for r in self.feed if self.host.now - r["t"] < 12][-14:]
+
+    def plan_job(self, p, L, s):
+        t = self.host.now
+        x, y, _ = self.at(p, t)
+        sees = sorted(self.near(x, y, t, 24, (p.id,)), key=lambda q: math.hypot(q[1] - x, q[2] - y))
+        lately = self.heard_lately()
+        told = " ".join(lately + [m["text"] for m in p.mem])
+        lines = self.brief(p, t, [q for q, *_ in sees[:9]]).split("\n")
+        do = [k for k in self.choices(p, L, t, sees) if k not in ("on", "sleep", "court", "accept", "play")]
+        spots = {"the granary": self.door_of(self.buildings[6]), "the workshop": self.door_of(self.buildings[7]), "the village fire": self.fire, "the fields": (self.fields[0]["x"], self.fields[0]["y"])}
+        if p.player:  # a traveller only knows who and what they have come across
+            wide = len(self.cost[0])
+            knows = [k for k, (a, b) in spots.items() if p.seen >> (int(b) * wide + int(a)) & 1 or k.split()[-1] in told.lower()]
+            if "the granary" not in knows:
+                do = [k for k in do if k not in ("take", "count")]
+            close = {q.id for q, *_ in sees}
+            met = [q.name for q in self.alive() if q is not p and (q.id in close or q.name in told)]
+            lines = [f"People you know of: {', '.join(met) or 'nobody yet'}." if l.startswith("Others here:") else l for l in lines]
+        else:
+            knows = list(spots)
+        out = ["\n".join(lines), "", f"NOW: {self.hour_name(t % 24)}, {self.weather['sky']}. You are {self.place_name(x, y)}." + (f" You last heard the granary held {p.stores[0]} days of food." if p.stores else ""),
+               f"Places you know in the village: {', '.join(knows + ['your home'])}.",
+               "You see: " + (", ".join(f"{q.name} ({self.sort_of(q)}, {max(1, round(math.hypot(a - x, b - y)))} steps away)" for q, a, b, _ in sees[:9]) or "nobody") + "."]
+        if lately:
+            out.append("LATELY:\n" + "\n".join(f"- {w}" for w in lately))
+        out.append(f"WHAT THEY WANT DONE: {s['text']}")
+        if s["at"]:
+            out.append("DONE SO FAR:\n" + "\n".join(f"- {q['label']}: {q['how'] or 'done'}" for q in s["steps"][:s["at"]]) + "\nGive only the steps still to come. No steps if it is finished, or if it has become impossible.")
+        out.append("Steps they can use now: " + ", ".join(do) + "." + self.ref() + "\nKIND:order")
+
+        def check(d):
+            l = d.get("steps")
+            if not isinstance(l, list) or not all(isinstance(q, dict) for q in l):
+                return None
+            got = [self.check_act(q, do) for q in l[:6]]
+            return None if None in got else {"steps": got, "more": d.get("more") is True and bool(got), "note": text(d.get("note"), 200)}
+        return ORDERS, "\n".join(out), "none", check
+
+    def work_out(self, p, L, s):
+        s["asking"], job, got = True, self.plan_job(p, L, s), None
+        s["mark"] = hashlib.md5((job[0] + job[1]).encode()).hexdigest()[:12]
+        try:
+            got = self.model.ask([job], urgent=True)[0]
+        finally:
+            s["asking"] = False
+        if self.scheme is not s or s["over"] or not self.lives or self.lives.get(p.id) is not L or self.player is not p:
+            return
+        if not got:
+            return self.plan_over(p, L, "Couldn't work out how to do that. Try saying it another way.")
+        s["steps"] = s["steps"][:s["at"]] + [{"c": c, "label": self.step_label(c), "state": "next", "how": ""} for c in got["steps"]]
+        s["more"], s["note"] = got["more"], got["note"]
+        if not got["steps"]:
+            return self.plan_over(p, L, got["note"] or ("Done." if s["at"] else "There's no way to do that right now."))
+        s["on"] = True
+        self.next_step(p, L)
+
+    def next_step(self, p, L):
+        s, now = self.scheme, self.host.now
+        if now > p.t + .005:
+            self.legs[p.id].append([round(p.t, 3), round(now, 3), "stand", [round(p.x, 2), round(p.y, 2)], "Working out what to do"])
+            p.t = now
+        if p.t >= self.sunrise + 22.5:
+            return self.plan_over(p, L, "It's too late in the day to go on.")
+        if s["at"] >= len(s["steps"]):
+            if s["more"] and s["tries"] < 3:
+                s["tries"] += 1
+                s["asking"] = True
+                return self.host.spawn(self.work_out, p, L, s)
+            return self.plan_over(p, L, s["note"] or "Done.")
+        step = s["steps"][s["at"]]
+        c, step["state"] = step["c"], "now"
+        who = self.named(c["who"])
+        self.log.append({"k": "act", "t": round(p.t, 3), "who": p.id, "ask": s["mark"], "do": c["do"], "thought": "", "args": {k: c[k] for k in ("who", "what", "loud", "hours") if c[k]}})
+        L.act = s["mark"]
+        L.listen, L.doing, L.gen = None, c["do"], self.carry_out(p, L, {**c, "who": who.name if who else c["who"]})
+        self.turn_at(p, L)
+
+    def finish(self, p, L, how):
+        if not self.led(p):
+            return super().finish(p, L, how)
+        s = self.scheme
+        L.gen, L.quick, L.job = None, False, ""
+        if how:
+            self.jot(L, p.t, how)
+        self.came_of(p, L, p.t, how or "done")
+        step, wrong = s["steps"][s["at"]], bool(how and WENT_WRONG.search(how.split(': "')[0]))
+        step.update(state="failed" if wrong else "done", how=how or "")
+        s["at"] += 1
+        if wrong and s["tries"] >= 3:
+            return self.plan_over(p, L, how)
+        if wrong:  # think again, knowing what went wrong
+            s["steps"], s["more"] = s["steps"][:s["at"]], True
+        self.next_step(p, L)
+
+    @staticmethod
+    def step_label(c):
+        who, what, to = c["who"], c["what"], "everyone" if not c["who"] or c["who"].lower() == "everyone" else c["who"]
+        work = {"farm": "Work in the fields", "forage": "Gather wild food", "fish": "Go fishing", "hunt": "Go hunting", "wood": "Cut wood", "build": "Help with the building", "craft": "Mend tools", "watch": "Keep watch", "explore": "Go exploring", "try": "Follow up something odd"}
+        if c["do"] in work:
+            return f"{work[c['do']]} for about {c['hours']:g} hour{'' if c['hours'] == 1 else 's'}"
+        return {"say": f'{"Shout" if c["loud"] == "shout" else "Say"} to {to}: "{what}"', "go": f"Go to {what or who or 'your home'}", "eat": "Eat at home", "rest": "Sit down for a while", "join": f"Go along with {who}", "give": f"Bring {who} food from home",
+                "take": "Get food from the granary and carry it home", "count": "Count what's in the granary", "teach": f"Teach {who}", "hit": f"Hit {who}", "stop": f"Hold {who} back", "run": f"Get away from {who}"}.get(c["do"], c["do"].capitalize())
+
+    def plan_seen(self):
+        """The plan, for the page."""
+        s = self.scheme
+        return s and {**{k: s[k] for k in ("text", "asking", "on", "over", "note")}, "steps": [{k: q[k] for k in ("label", "state", "how")} for q in s["steps"]]}
 
     def hint(self):
         """Ask the villager who is taken over what they would say themselves."""
@@ -240,7 +426,7 @@ class LiveVillage(Village):
     def near_minds(self, t):
         """Those close to the player who are making up their mind about something that just happened."""
         me = self.player
-        return [p for i, L in self.lives.items() if L.mull and (L.urgent or L.late) and (p := self.by_id(i)).alive and math.hypot(p.x - me.x, p.y - me.y) < 14] if self.lives and me else []
+        return [p for i, L in self.lives.items() if L.mull and (L.urgent or L.late) and (p := self.by_id(i)).alive and math.dist((p.x, p.y), self.at(me, t)[:2]) < 14] if self.lives and me else []
 
     def suggest(self):
         """What would they say themselves? The player can use it, change it, or ignore it."""
@@ -262,7 +448,7 @@ class LiveVillage(Village):
     def inside(self):
         """Everything in the head of the one taken over, for the page. Nobody else's."""
         p = self.player
-        if not p or not self.driven(p):
+        if not p or p.player:
             return None
         names = {q.id: q.name for q in self.people}
         do = {"talk": "talk to", "court": "ask to share a life with", "give": "bring food to", "teach": "teach", "gather": "call everyone to the fire", "hoard": "take extra food in secret", "count": "count the granary", "try": "follow up something odd", "wood": "cut timber", "farm": "work the fields", "craft": "mend tools", "watch": "keep watch", "forage": "gather wild food", "fish": "go fishing", "hunt": "go hunting", "build": "help with the building", "explore": "go exploring"}
@@ -273,7 +459,7 @@ class LiveVillage(Village):
                 "mem": [[self.ago(m), m["text"], names.get(m["src"]) if m["src"] else None, m["w"]] for m in sorted(p.mem, key=lambda m: (m["old"], -m["t"]))]}
 
     # ---- coming and going --------------------------------------------------------------------------
-    def join(self, name, sex, age, race, t, trusted=False):
+    def join(self, name, sex, age, race, t, standing=""):
         """Walk in along the road, and be offered a bed in the house with the most room."""
         near = [q for q in self.reachable() if 15 < math.hypot(q[0] - self.fire[0], q[1] - self.fire[1]) < 22]
         built = lambda q: any(b["x"] - 3 < q[0] < b["x"] + b["w"] + 3 and b["y"] - 5 < q[1] < b["y"] + b["d"] + 3 for b in self.buildings)
@@ -283,7 +469,7 @@ class LiveVillage(Village):
             folk.setdefault(q.home, []).append(q)
         free = {h: len(self.sleepers(self.buildings[h])) - len(l) for h, l in folk.items() if self.buildings[h]["kind"] != "shelter" and any(not q.child for q in l)}
         home = max(free, key=lambda h: (free[h], -h))
-        p = Person(f"p{len(self.people)}", name, sex, age, "traveller", home, 1.0, race)
+        p = Person(f"p{len(self.people)}", name, sex, age, "god" if standing == "god" else "traveller", home, 1.0, race)
         p.player, p.dob, p.came, p.t, p.x, p.y, p.moving = True, t - (age + .5) * YEAR * DAY, round(t, 2), t, x + .5, y + .6, False
         self.new_mind(p)
         self.new_skills(p, t)
@@ -296,11 +482,15 @@ class LiveVillage(Village):
         self.give_bed(p, t)
         for q in self.alive():
             q.bonds[p.id] = [0, f"a traveller who came to the village on day {self.day % 24 + 1} of this season, and is still a stranger"]
-            if trusted:
+            if standing == "god":
+                q.bonds[p.id] = [5, f"{name} is a god, standing here in a body like yours. You have seen the proof yourself, and so has everyone else"]
+                self.remember(q, t, f"Today {name}, the god that everyone in Alderford has prayed to all their lives, walked into the village in person. There is no doubt about it: the sky went bright, the fire rose without wood, and {name} knew every one of them by name.", 5, about=[p.id])
+                self.remember(q, t, f"On the pass, when all seemed lost, everyone prayed to {name}, and the snow stopped at once and the way opened.", 5, about=[p.id], old=True)
+            elif standing:
                 q.bonds[p.id] = [2 if q.child else 3, f"{name} got people through the worst of it on the pass"]
                 self.remember(q, t, f"On the pass, {name} went back twice for people who had fallen behind, and told everyone the truth when it was bad. {name} is somebody worth listening to.", 5, about=[p.id], old=True)
         host = [q.name for q in folk[home] if not q.child][:2]
-        self.event(t, f"{name}, {'who everyone knows from the pass' if trusted else 'a traveller'}, walks into Alderford. {' and '.join(host)} {'offer' if len(host) > 1 else 'offers'} them a bed.", 3, (p.x, p.y), (p.id,))
+        self.event(t, f"{name}, {'a god in human form' if standing == 'god' else 'who everyone knows from the pass' if standing else 'a traveller'}, walks into Alderford. {' and '.join(host)} {'offer' if len(host) > 1 else 'offers'} them a bed.", 3, (p.x, p.y), (p.id,))
         self.look(p, p.x, p.y, t)
         return p
 
@@ -592,4 +782,4 @@ class LiveVillage(Village):
 
     def __getstate__(self):
         """Conversations still going on when the world is saved are let go."""
-        return {k: v for k, v in self.__dict__.items() if k not in ("open", "chat", "said_last", "counting", "thinking", "today", "lives", "line", "convs", "feed", "idea")}
+        return {k: v for k, v in self.__dict__.items() if k not in ("open", "chat", "said_last", "counting", "thinking", "today", "lives", "line", "convs", "feed", "idea", "scheme")}
