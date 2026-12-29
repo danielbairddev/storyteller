@@ -21,14 +21,14 @@ td small{display:block;color:var(--soft)}.good{color:#9fcf7f}.poor{color:var(--b
 <body>
 <main>
 <header><h1>Compare models</h1><a href="/viewer/tracker.html">Tracker</a><a href="/">Back to the village</a></header>
-<p class="soft">Puts the same 40 moments from your village to the model that is running now, as many at once as it has slots. Takes a minute or two. Load another model, give it a name and test again.</p>
-<form id="form"><label>Name for this model<input id="label" maxlength="40" placeholder="such as 14B Q4" required></label><label>Thinking<select id="think"><option value="none">off, as in the game</option><option value="low">low</option><option value="medium">medium</option></select></label><button class="go">Test it</button><span id="say" role="status"></span></form>
+<p class="soft">Puts the same 40 moments from your village to a model, as many at once as it has slots. Takes a minute or two. The list comes from the desktop: whatever is loaded there can be tested. Close the village first, because they share the model.</p>
+<form id="form"><label>Model<select id="model" required></select></label><label>Thinking<select id="think"><option value="none">off, as in the game</option><option value="low">low</option><option value="medium">medium</option></select></label><label>Answers<select id="form2"><option value="free">written freely, as in the game</option><option value="fixed">in a fixed form</option><option value="short">fixed and short, no thoughts</option></select></label><button class="go">Test it</button><span id="say" role="status"></span></form>
 <div class="scroll" id="table"></div>
 <div id="moments"></div>
 </main>
 <script type="module">
 const $ = i => document.getElementById(i), esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-let seen = "", asked = false;
+let seen = "", models = "", asked = false;
 const people = r => Math.floor(r / NEED * 20 / 5) * 5; let NEED = 1.2;
 function draw(d) {
   NEED = d.needed; const t = d.tests;
@@ -36,10 +36,11 @@ function draw(d) {
   $("moments").innerHTML = t.length ? d.moments.map((m, i) => `<div class="moment"><h2>${esc(m.who[0])}, ${esc(m.who[1])}: ${esc(m.kind)}</h2><pre>${esc(m.now || "Nothing in particular has happened. What do they do next?")}</pre><div class="answers">${t.map(q => { const a = q.answers[i]; return `<div><b>${esc(q.label)}, ${a.sec} s</b>${a.bad ? `<span class="poor">Unusable: ${esc(a.bad)}</span>` : `<i>${esc(a.thought)}</i>${esc(a.do)}${a.who ? ` ${esc(a.who)}` : ""}${a.what ? `: ${esc(a.what)}` : ""}${a.unknown ? `<span class="poor"> (unknown: ${esc(a.unknown.join(", "))})</span>` : ""}`}</div>`; }).join("")}</div></div>`).join("") : "";
 }
 async function load() {
-  const text = await (await fetch("/api/models")).text(), d = JSON.parse(text); $("form").querySelector("button").disabled = d.running;
+  const text = await (await fetch("/api/models")).text(), d = JSON.parse(text), was = $("model").value, opts = d.available.map(m => `<option value="${esc(m.id)}" ${m.on ? "" : "disabled"}>${esc(m.id)}${m.on ? "" : " (not loaded)"}</option>`).join("") + (d.available.some(m => m.on) ? "" : `<option value="" selected>The desktop isn't answering</option>`);
+  if (opts !== models) { models = opts; $("model").innerHTML = opts; if (d.available.some(m => m.on && m.id === was)) $("model").value = was; } $("form").querySelector("button").disabled = d.running;
   $("say").textContent = d.running ? "Testing. This takes a minute or two." : asked && d.error ? d.error : ""; if (text !== seen) { seen = text; draw(d); }
 }
-$("form").onsubmit = async e => { e.preventDefault(); asked = true; const r = await (await fetch("/api/models", { method: "POST", body: JSON.stringify({ label: $("label").value, think: $("think").value }) })).json(); if (r.error) $("say").textContent = r.error; load(); };
+$("form").onsubmit = async e => { e.preventDefault(); asked = true; const r = await (await fetch("/api/models", { method: "POST", body: JSON.stringify({ model: $("model").value, think: $("think").value, form: $("form2").value }) })).json(); if (r.error) $("say").textContent = r.error; load(); };
 load(); setInterval(() => load().catch(() => { }), 3000);
 </script>
 </body>

@@ -12,8 +12,8 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 // ---- the recording ----------------------------------------------------------------------------
 async function refresh() {
   const m = await json(`/recordings/${rec}/manifest.json`);
-  if (M && m.chunks === M.chunks && m.end === M.end && m.complete === M.complete && !m.waiting === !M.waiting && !m.stopped === !M.stopped) return; if (M && (m.chunks < M.chunks || m.seed !== M.seed)) return location.reload();
-  m.byId = Object.fromEntries(m.people.map(p => [p.id, p])); m.fields ||= map.fields; M = m; events = (await (await fetch(`/recordings/${rec}/events.json`)).text()).trim().split("\n").filter(Boolean).map(l => JSON.parse(l)).sort((a, b) => a.t - b.t);
+  if (M && m.chunks === M.chunks && m.end === M.end && m.upto === M.upto && m.complete === M.complete && !m.waiting === !M.waiting && !m.stopped === !M.stopped) return; if (M && (m.chunks < M.chunks || m.seed !== M.seed)) return location.reload();
+  m.byId = Object.fromEntries(m.people.map(p => [p.id, p])); m.fields ||= map.fields; if (scene) { const c = await json(`/recordings/${rec}/chunk_00000.json`); chunks.set(0, c); S = { n: -1 }; } M = m; events = (await (await fetch(`/recordings/${rec}/events.json`)).text()).trim().split("\n").filter(Boolean).map(l => JSON.parse(l)).sort((a, b) => a.t - b.t);
   const lines = async f => { const r = await fetch(`/recordings/${rec}/${f}`); return r.ok ? (await r.text()).trim().split("\n").filter(Boolean).map(l => JSON.parse(l)).sort((a, b) => a.t - b.t) : []; };
   mind.load(await lines("minds.json")); mind.setLore(await lines("lore.json")); $("minds").textContent = M.minds ? `Minds: ${M.minds}` : "Simple rules, no thoughts"; $("thoughts").hidden = !M.minds; document.querySelector("[data-tab=talk]").hidden = !M.minds;
   M.byId = Object.fromEntries(M.people.map(p => [p.id, p])); M.fields ||= map.fields; drawTicks(); panel(true);
@@ -83,7 +83,7 @@ const WORK = new Set(["farm", "forage", "chop", "build", "craft", "cook", "hunt"
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now; if (!M || !map) return;
   const talk = !live && speed <= 10 && inFocus(); if (live) { t = live.step(dt, t); const a = live.me && live.where(); if (a) { const k = Math.min(1, dt * 7); cam.x += (a.x - cam.x) * k; cam.y += (a.y - .8 - cam.y) * k; } } else if (playing && !stalled) { t += talk ? dt * speed / Math.min(speed, 1) * readRate(talk) : dt * speed * HOURS_PER_SEC; if (t >= M.end - .01) { t = M.end - .01; if (M.complete) setPlay(false); } }
-  const s = world(t); stalled = !s; if (!s) { $("status").textContent = "Loading"; return; }
+  if (scene && M.upto != null) t = Math.min(t, M.upto); const s = world(t); stalled = !s; if (!s) { $("status").textContent = "Loading"; return; }
   if (follow && sel?.p) { const a = at(sel.p, t, s.c); if (a) { cam.x += (a.x - cam.x) * Math.min(1, dt * 6); cam.y += (a.y - .8 - cam.y) * Math.min(1, dt * 6); } }
   render(s, dt); ui(s);
 }
@@ -112,7 +112,7 @@ function render(s, dt) {
   const real = { x: cam.x, y: cam.y, z: snap(cam.z), W, H }; cam.z = real.z; under = point && [wx(point[0]), wy(point[1])]; const bw = 2 * Math.ceil(W / real.z * Q / 2 + 1), bh = 2 * Math.ceil(H / real.z * Q / 2 + 1);
   if (low.width < bw || low.height < bh || low.width > bw * 1.6) { low.width = bw; low.height = bh; } W = bw; H = bh; cam.x = Math.round(cam.x * Q) / Q; cam.y = Math.round(cam.y * Q) / Q; cam.z = Q; ctx = lowCtx;
   try { world2d(s, dt, real.z); } finally { const at = [cam.x, cam.y]; Object.assign(cam, { x: real.x, y: real.y, z: real.z }); W = real.W; H = real.H; ctx = screen2d; const k = real.z / Q, r = devicePixelRatio || 1, on = v => Math.round(v * r) / r; ctx.imageSmoothingEnabled = k * r < .99; ctx.imageSmoothingQuality = "medium"; ctx.drawImage(low, 0, 0, bw, bh, on(sx(at[0]) - bw / 2 * k), on(sy(at[1]) - bh / 2 * k), bw * k, bh * k); }
-  light(s); sight(s); if (debug) trails(s); bubble(s);
+  light(s); sight(s); if (debug || scene) trails(s); if (scene) labels(s); bubble(s);
   for (const [p, a, top] of hits) if (sel?.p === p.id || hover === p.id || real.z > 46 || live?.close(p.id)) { ctx.font = "600 13px Avenir Next, sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "#1d211ccc"; ctx.strokeText(p.name, sx(a.x), sy(top) - 6); ctx.fillStyle = sel?.p === p.id ? "#ffd98a" : "#fff"; ctx.fillText(p.name, sx(a.x), sy(top) - 6); }
 }
 function world2d(s, dt, Z) { // Z is the zoom on screen, z the size of a tile in the small picture
@@ -170,6 +170,17 @@ function shadow(x, y, r, alpha = 1) { if (!r) return; ctx.fillStyle = `rgba(38,2
 function ring(x, y, r) { ctx.fillStyle = "#ffd98a"; const X = Math.round(sx(x)), Y = Math.round(sy(y)); for (let a = 0; a < 48; a++) ctx.fillRect(X + Math.round(Math.cos(a / 48 * 6.283) * r), Y + Math.round(Math.sin(a / 48 * 6.283) * r * .42), 1, 1); }
 // Debug: everybody's way to where they are heading, with what they mean to do there.
 const TRAIL = ["#ffd45e", "#7ee0ff", "#ff9ac1", "#a8f07a", "#ffa04e", "#c9a6ff", "#6ff0c8", "#ff7a6b"], colourOf = id => TRAIL[(+id.slice(1) || 0) % TRAIL.length];
+// In a test case everybody has a name and what they are doing written under them.
+const scene = params.has("scene");
+function labels(s) {
+  ctx.textAlign = "center"; const put = [];
+  for (const p of M.people) {
+    const a = isAlive(p, t) && at(p.id, t, s.c); if (!a) continue; const l = a.L?.[a.leg], why = a.act === "walk" || /^(Standing about|Sitting down for a rest)$/.test(l?.[4]) ? "" : l?.[4] || "", X = sx(a.x); let Y = sy(a.y) + 15; if (X < 0 || X > W || Y < 0 || Y > H) continue;
+    ctx.font = "600 13px Avenir Next, sans-serif"; const wide = Math.max(ctx.measureText(p.name).width, ctx.measureText(why).width) + 12, tall = why ? 34 : 18;
+    for (const b of put.sort((c, d) => c[1] - d[1])) if (X - wide / 2 < b[0] + b[2] && b[0] < X + wide / 2 && Y - 13 < b[1] + b[3] && b[1] < Y - 13 + tall) Y = b[1] + b[3] + 14; put.push([X - wide / 2, Y - 13, wide, tall]);
+    ctx.fillStyle = "#1d211ccc"; ctx.fillRect(X - wide / 2, Y - 13, wide, tall); ctx.fillStyle = "#fff"; ctx.fillText(p.name, X, Y); ctx.font = "500 12px Avenir Next, sans-serif"; ctx.fillStyle = "#d8d2bd"; if (why) ctx.fillText(why, X, Y + 15);
+  }
+}
 function trails(s) {
   const px = Math.max(1.5, Math.min(3, cam.z / Q)), ends = [];
   for (const p of M.people) {
@@ -373,9 +384,9 @@ $("artopen").onclick = () => { $("art").hidden = false; setPlay(false); artView(
 // ---- start -------------------------------------------------------------------------------------------------
 (async () => {
   if (live) { document.body.classList.add("live"); resize(); setSpeed(1); const h = await live.start({ $, esc, json, at, isAlive, ageOf, jobOf, clock, dateOf, mind, view: s => { const a = live.where(); return mind.view(a.x, a.y, mind.rangeAt(nightless(t) ? 12 : t, s.day.sky, season(t) === 3), map, s.wall, S.v); }, screen: (x, y) => [sx(x), sy(y)], size: () => [W, H], state: () => S, now: () => t, set: m => { m.byId = Object.fromEntries(m.people.map(p => [p.id, p])); M = m; }, events: l => { events = l; }, eyes: v => { if (v !== undefined) eyes = v; return eyes; }, all: v => { showThoughts = v; }, panel, select: id => { tab = "people"; sel = { p: id }; panel(true); } }); map = h.map; t = h.now; cam.x = map.village[0]; cam.y = map.village[1]; cam.z = 40; resize(); requestAnimationFrame(frame); return; }
-  resize(); setSpeed(1); const runs = await json("/api/recordings"); const asked = rec; if (!runs.includes(rec)) { rec = runs[0]; if (params.get("run") && rec) { const n = $("status"), say = document.createElement("div"); say.textContent = `"${asked}" hasn't saved its first days yet. Showing "${rec}" for now; reload in a few minutes.`; say.className = "muted"; n.before(say); setTimeout(() => say.remove(), 20000); } } $("rec").innerHTML = runs.map(r => `<option ${r === rec ? "selected" : ""}>${esc(r)}</option>`).join(""); if (!rec) { $("date").textContent = "No recording yet. Run: python3 sim/run.py"; return; }
-  map = await json(`/recordings/${rec}/map.json`); await refresh(); t = +(params.get("t") ?? 7.2); resize(); requestAnimationFrame(frame);
+  if (scene) document.body.classList.add("scene"); resize(); setSpeed(1); const runs = await json("/api/recordings"); const asked = rec; if (!runs.includes(rec) && !scene) { rec = runs[0]; if (params.get("run") && rec) { const n = $("status"), say = document.createElement("div"); say.textContent = `"${asked}" hasn't saved its first days yet. Showing "${rec}" for now; reload in a few minutes.`; say.className = "muted"; n.before(say); setTimeout(() => say.remove(), 20000); } } $("rec").innerHTML = runs.filter(r => r === rec || !r.startsWith("test-case-")).map(r => `<option ${r === rec ? "selected" : ""}>${esc(r)}</option>`).join(""); if (!rec) { $("date").textContent = "No recording yet. Run: python3 sim/run.py"; return; }
+  map = await json(`/recordings/${rec}/map.json`); await refresh(); t = +(params.get("t") ?? 7.2); resize(); if (scene && M.view) { const [x0, y0, x1, y1] = M.view; cam.x = (x0 + x1) / 2; cam.y = (y0 + y1) / 2; const fit = Math.max(10, Math.min(64, W / (x1 - x0 + 8), H / (y1 - y0 + 7))); raw = cam.z = snap(fit) > fit * 1.05 ? snap(fit * .6) : snap(fit); } requestAnimationFrame(frame);
   askTeller(); setInterval(() => readStory().catch(() => { }), 8000);
-  setInterval(() => { if (!M.complete) refresh().catch(() => { }); }, 3000);
-  Object.assign(window, { dbg: { cam, set: v => t = v, get t() { return t; }, setPlay, setSpeed, select: id => { sel = { p: id }; follow = true; panel(true); }, stats: () => { const s = world(t), a = performance.now(); for (let i = 0; i < 20; i++) render(s, .016); return +((performance.now() - a) / 20).toFixed(1); } } });
+  setInterval(() => { if (!M.complete) refresh().catch(() => { }); }, scene ? 800 : 3000);
+  Object.assign(window, { dbg: { cam, set: v => t = v, get t() { return t; }, get M() { return M; }, setPlay, setSpeed, select: id => { sel = { p: id }; follow = true; panel(true); }, stats: () => { const s = world(t), a = performance.now(); for (let i = 0; i < 20; i++) render(s, .016); return +((performance.now() - a) / 20).toFixed(1); } } });
 })().catch(e => { $("date").textContent = "Could not load the recording"; console.error(e); });

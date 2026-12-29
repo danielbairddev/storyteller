@@ -39,8 +39,8 @@ SMALL = {k for k, q in STRUCTURES.items() if "thing" in q} | {"fence", "wall", "
 
 # What the things themselves are good for: how people call them, what they can do there (told to them), how it looks, and which use_ function it calls
 USES = {
-    "campfire": ("campfire", "cook a hot meal", "cook", "cook"), "stone hearth with a fire": ("hearth", "cook a hot meal", "cook", "cook"),
-    "bread oven": ("oven", "bake bread, which goes further than grain", "cook", "bake"),
+    "campfire": ("campfire", "warm up, or cook for company", "cook", "cook"), "stone hearth with a fire": ("hearth", "warm up, or cook for company", "cook", "cook"),
+    "bread oven": ("oven", "bake", "cook", "bake"),
     "stone well": ("well", "drink and wash", "fetch", "wash"),
     "stone altar": ("altar", "pray", "rest", "pray"), "statue": ("statue", "stand and remember", "rest", "pray"),
     "bench": ("bench", "sit with whoever is there", "rest", "sit"), "feasting table": ("table", "sit with whoever is there", "rest", "sit"), "large carved chair": ("carved chair", "sit in it for all to see", "rest", "sit"),
@@ -87,10 +87,10 @@ class Structures:
             (x, n), (x2, n2) = self.bridge_at(y), self.bridge_at(y + 1)
             a, b = min(x, x2), max(x + n, x2 + n2)
             if 2 < n and b - a < 22 and b < len(self.terrain[0]) - 3 and all(self.cost[j][i] for j in (y, y + 1) for i in (a - 1, a - 2, b, b + 1)) and (a - 2, y) in self.reachable():
-                return self.found("bridge", a, y, b - a, 2, t)
+                return self.break_ground("bridge", a, y, b - a, 2, t)
         return None
 
-    def found(self, kind, x, y, w, d, t):
+    def break_ground(self, kind, x, y, w, d, t):
         b = {"id": len(self.buildings), "kind": kind, "x": x, "y": y, "w": w, "d": d, "p": 0, "todo": [], "seen": False, "pantry": 0.0, "from": round(t, 2)}
         self.buildings.append(b)
         if kind != "bridge":
@@ -131,7 +131,7 @@ class Structures:
         room = self.inside_of(w, at) if by in ("in", "inside") and "thing" in STRUCTURES[kind] else None
         if by in ("in", "inside") and "thing" in STRUCTURES[kind] and not room and re.search("|".join(q["words"] for k, q in STRUCTURES.items() if k not in SMALL), where):
             return f"There is no room for {one(kind)} in there, or no such building yet."
-        b = self.lay_bridge(p.t, at) if kind == "bridge" else self.found(kind, *room, w, d, p.t) if room else self.lay_out(kind, p.t, beside=at)
+        b = self.lay_bridge(p.t, at) if kind == "bridge" else self.break_ground(kind, *room, w, d, p.t) if room else self.lay_out(kind, p.t, beside=at)
         if not b:
             return f"There is no good place for {one(kind)} there."
         p.site, b["by"], b["seen"], b["total"] = b["id"], p.id, True, len(b["todo"])

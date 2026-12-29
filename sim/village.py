@@ -57,7 +57,10 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
     real_time, host, piece, today = False, None, None, None
     nightless = None  # the day from which on there is no day and night any more
 
+    eased = False
+
     def __init__(self, seed=7, model=None, talks=2, choices=2, strangers=True):
+        self.eased = True
         self.seed, self.r, self.strangers = seed, random.Random(seed), strangers
         self.homes, self.roles, self.unions = [], [], []
         w = make_world(seed)
@@ -1037,6 +1040,7 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
             self.food[k] *= 1 - rot
             rots[k] = rot
         if self.drive:
+            self.chores()
             self.packs_overnight(rots)
         if self.season < 2 and self.can("cheese"):
             self.food["meat"] += .3 * sum(a["alive"] and a["k"] == "sheep" for a in self.animals)

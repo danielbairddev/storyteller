@@ -81,6 +81,8 @@ class Host:
         v.model, v.host, v.run = LiveModel(a.minds, self.out, used if a.resumed else 0, self), self, a.name
         self.qwen = a.minds == "qwen"  # the world is without its model for a moment while it is being saved
         v.drive = v.drive or not a.rules  # everyone decides for themselves
+        if v.drive and not v.eased:
+            v.ease()
         self.origin = v.origin = getattr(v, "origin", None) if a.resumed else a.origin
         self.all = {k: [json.loads(l) for l in open(os.path.join(self.out, k)) if l.strip()] for k in record.LOGS}
         self.pos, self.days = dict.fromkeys(record.LOGS, 0), list(v.frames)

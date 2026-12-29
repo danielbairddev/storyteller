@@ -88,3 +88,4 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
 #punch{border-color:#a8573f}#join .check{display:flex;gap:8px;align-items:center}#join .check input{width:auto}
 @media(max-width:820px){#now #pace{max-width:calc(100vw - 28px)}#chat,#hint,#join,#take{left:50%}#takelist{grid-template-columns:1fr}#chat{width:94vw}#playbar{overflow-x:auto}}
 .hands{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.hands:empty{display:none}.hands button{font-size:13px}
+.scene #side,.scene #bar,.scene #view,.scene #heads{display:none!important}.scene #map{width:100vw;height:100vh}

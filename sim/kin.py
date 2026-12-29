@@ -305,7 +305,7 @@ class Kin:
         at = self.clear_ground(w, d, 14, 44, side, beside)
         if not at:
             return None
-        return self.found(kind, *at, w, d, t)
+        return self.break_ground(kind, *at, w, d, t)
 
     def more_fields(self, t):
         """Before each spring, new ground is marked for clearing if there are more mouths than the fields can feed."""

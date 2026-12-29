@@ -44,6 +44,17 @@ Status: approved. Stages 1 to 3 are built. Stage 3 is waiting for feedback; stag
 - Each request holds only what that person knows. Requests go out side by side, never more than Qwen has slots: a day's conversations are worked out together that evening, with the lines inside each one still taking turns.
 - A storyteller reads the recording as it grows and writes recaps and running storylines. It never affects the villagers, and only uses slots they leave free.
 - No separate thinking for everyday actions, since the thought is part of the answer. Low for private thoughts, high for turning points. To be compared.
+- Two small models can share the work, set on the second line of `qwen.txt`: `fixed` makes the server only allow answers in the right form, `plans` sends slow thinking to a second model at `/plan/v1`. Neither is on by default.
+- Measured on 29 December 2026 with 40 moments from a village, 8 at once, where 20 busy people need 1.2 decisions a second:
+
+| Setup | Decisions a second | Middle | Slow (90%) | Unusable |
+|---|---|---|---|---|
+| 4B, written freely | 1.17 | 3.1 s | 3.7 s | 3 of 40 |
+| 4B, fixed form | 1.88 | 3.0 s | 3.7 s | 2 of 40 |
+| 4B, fixed and short, no thoughts | 3.12 | 2.1 s | 2.9 s | 0 of 40 |
+| 4B, fixed form, while a 9B plans beside it | 0.86 | 7.3 s | 9.9 s | 1 of 40 |
+
+- A plan takes the 9B 30 to 39 seconds and the 4B 10 to 11. Both share one graphics card, so planning on the 9B more than halves the speed of everybody else. One model with the fixed form is the better setup for now.
 - Answers are checked. A bad answer is retried, then the person falls back to routine behaviour, and this is logged.
 - If Qwen is unreachable, the simulation pauses, keeps checking, and carries on from the same moment.
 
@@ -77,15 +88,23 @@ Every person always keeps their own mind and is never simulated in less detail. 
 
 ## Food stays in the background
 - People eat along the way from their pack, their shelves or the granary, without having to decide it. They only hear about food when the granary is down to a few days, or when they have gone without.
+- The village feeds itself through small daily chores that nobody has to decide on. How much comes in depends on how many hands there are, the season and how good the year is. Less comes in once the stores are full.
+- A world from before this change gets its stores filled once, so nobody starts out in the middle of a famine.
 - Whatever people gather goes 1.6 times as far as with `--rules`, because they spend less of their time on it.
 - A real shortage still hurts: with empty stores hunger climbs day by day.
 - The granary is shared, so taking food is never called stealing. Others only take note of a big load when food is short.
 - The same thing remembered several times over is shown once, so nobody gets stuck on one thought.
 
 ## Building
-- Anybody of 13 or older can start a cottage, barn, hall, shrine, watchtower, workshop or sheep pen, and say where. The closest open ground is used. No more than four may be unfinished at once.
+- `sim/structures.py` holds one list of everything villagers can build and use: homes, barn, hall, shrine, watchtower, library, bakery, workshop, sheep pen, bridge, fence, wall, well, campfire, oven, bench, table, market stall, altar, statue, notice board, lantern and loom. A new entry there is offered to villagers, can be placed, built and used, and is tested, without touching anything else.
+- Anybody of 13 or older can start one and say where. The closest open ground is used. No more than four may be unfinished at once.
 - Whoever builds always brings at least one load of timber and gets to use it, however far the walk.
-- Not yet: bridges, walls, roads, taking something down, building with stone.
+- Not yet: walls that join up into an enclosure, roads, taking something down.
+
+## Test cases
+- `sim/scenes.py` holds short scenes: a few villagers in a place, what happens, and what should follow. `python3 sim/scenes.py` runs them all in a few seconds and fails if one does. `--only rally,fight` picks some.
+- With `--real`, Qwen decides for everybody except whoever sets the scene going. Those results vary from run to run, so they show how villagers tend to behave and are not a pass mark for the code.
+- http://localhost:8420/viewer/tests.html plays the same scenes. Opening one starts it. Qwen decides unless scripted is picked, and the scene is shown while it is being decided. The latest run of each case is kept in `recordings/`. Qwen's scenes wait while somebody is in the village, because both need the same model.
 
 ## Style B: the look of the village
 Approved from `samples/style-b.html`, and used by the viewer since 29 December. `viewer/pixel.js` draws everything in code, and no sheets are used any more.

@@ -22,6 +22,7 @@ Then open http://localhost:8421/play
 - Pick something from **Known problems** or **Next** in [STATUS.md](STATUS.md), and open an issue saying what you're taking.
 - The simulation always runs at full detail. Make it faster by sending requests side by side, never by skipping things.
 - Villagers think, talk and are described in plain, modern English.
+- Run `python3 sim/scenes.py` before you send a change. It plays short test cases with scripted villagers, and needs no model. Watch them at http://localhost:8420/viewer/tests.html.
 - After changing the engine, record the same seed before and after. The recordings should be identical unless you meant to change them.
 - Never commit `recordings/`: they hold what people typed while playing. Your model's address goes in `qwen.txt`, which git ignores.
 - Update `viewer/tracker.json`, then run `python3 status.py`.

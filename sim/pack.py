@@ -28,6 +28,7 @@ def is_wood(what):
 
 def days(n):
     return "less than half a day" if n < .4 else "half a day" if n < .8 else "a day" if n < 1.5 else f"{round(n)} days"
+ABOUT_FOOD = re.compile(r"\b(eat|ate|eaten|food|hungry|hunger|bread|granary|starv|grain|meal|ration)\w*", re.I)
 
 
 class Pack:
@@ -130,6 +131,34 @@ class Pack:
         if got >= want * .5:
             p.fed = max(p.fed, t0 + 12)
         return 1 - got / want
+
+    def nibble(self, p, t):
+        """Nobody has to decide to eat. Once it has been a while, they have something from wherever there is food."""
+        if p.player or p.infant or t - (p.fed if p.fed is not None else t) < 14 or not (self.fed_for(p) > .3 or self.buildings[p.home]["pantry"] > .5 or self.total_food() > 1):
+            return
+        fed, short = p.fed, self.everyday_meal(p, t - DAY)
+        p.fed = t if short < .5 else fed
+        p.hunger = max(0, p.hunger - 40 * (1 - short))
+
+    def chores(self):
+        """Hens, gardens, nets and snares that everybody sees to in passing bring in most of what a village needs. Less in winter or a bad year, and hardly any while the stores are full.
+        What people set out to gather comes on top of it."""
+        hands = sum(p.age >= 13 and not p.ill and p.health >= 35 for p in self.alive())
+        need = self.need()
+        year = min(1, .5 + .5 * getattr(self, "luck", 1))
+        got = need * min(1, hands / max(1, .5 * len(self.alive()))) * (.6 if self.season == 3 else 1.15) * year * (1 if self.total_food() < 10 * need else .4)
+        self.food["grain"] += got * .5
+        self.food["roots"] += got * .5
+
+    def ease(self):
+        """For worlds saved before food moved to the background: fill the stores once, and let go of yesterday's quarrels about it."""
+        self.eased = True
+        self.food["grain"] += max(0, 14 * self.need() - self.total_food())
+        for p in self.alive():
+            p.hunger, p.health, p.stores, p.diary, p.news, p.going = 0, max(p.health, 60), None, [], [], None
+            p.fed = self.day * DAY - 6.0
+            if p.aim and ABOUT_FOOD.search(p.aim):
+                p.aim = ""
 
     def act_eat(self, p, L, c, who, end):
         want, shelves = self.hungry_for(p, p.t), self.buildings[p.home]

@@ -5,6 +5,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, "sim"))
 import compare
+import scenes
 KINDS = {b"\x89PNG": "png", b"\xff\xd8\xff": "jpeg", b"RIFF": "webp"}
 
 
@@ -63,6 +64,30 @@ def tester():
     return {"running": code is None, "error": TESTER[1]}
 
 
+CASES = []  # the test cases that are running, or the last ones, and what went wrong
+
+
+def cases():
+    """Every test case, how it went last time, and whether they are running now."""
+    code = CASES[0].poll() if CASES else 0
+    if code and not CASES[1]:
+        last = (CASES[0].stderr.read().strip().split("\n") or [""])[-1]
+        CASES[1] = last or "-"
+    done, code_at = scenes.results(), max(os.path.getmtime(os.path.join(ROOT, "sim", f)) for f in os.listdir(os.path.join(ROOT, "sim")) if f.endswith(".py"))
+    for q in done.values():
+        for r in q.values():
+            r["stale"] = r.get("ts", 0) < code_at  # from before the last change to the simulation
+    now = CASES[2] if code is None else None
+    if now and now["only"]:  # it can be watched as soon as its first moments are written down
+        now["run"] = f"test-case-{now['only']}" + ("-real" if now["real"] else "")
+        try:
+            now["ready"] = os.path.getmtime(os.path.join(ROOT, "recordings", now["run"], "manifest.json")) >= now["began"]
+        except OSError:
+            now["ready"] = False
+    return {"running": now or False, "error": CASES[1].strip("-") if CASES else "", "cases": [{"id": s.id, "title": s.title, "now": s.now, "should": s.should, "hours": s.hours, "free": bool(s.free), **done.get(s.id, {})} for s in scenes.SCENES]
+            + [{"id": k, "title": t, **done.get(k, {})} for k, (t, _) in scenes.PLAIN.items()]}
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=ROOT, **k)
@@ -92,7 +117,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/story":
             return self.reply(teller(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("run", [""])[0]))
         if path == "/api/models":
-            return self.reply({**compare.results(), **tester()})
+            return self.reply({**compare.results(), **tester(), "available": compare.available()})
+        if path == "/api/tests":
+            return self.reply(cases())
         if path == "/":
             self.path = "/viewer/index.html" if "run=" in self.path else "/viewer/enter.html"
         elif not re.match(r"/(viewer|recordings|sprites|samples)/[^.]", path) or path.endswith((".pickle", ".gz")):
@@ -106,7 +133,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         """Open the world you live in, or start a new one that branches off a recording."""
-        if self.path not in ("/api/world", "/api/jump", "/api/story", "/api/models") or not self.from_here():
+        if self.path not in ("/api/world", "/api/jump", "/api/story", "/api/models", "/api/tests") or not self.from_here():
             return self.reply({"error": "not found"}, 404)
         try:
             d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 10_000)) or b"{}")
@@ -114,12 +141,27 @@ class Handler(SimpleHTTPRequestHandler):
         except (ValueError, TypeError, AttributeError):
             return self.reply({"error": "That request couldn't be read."}, 400)
         base = os.path.join(ROOT, "recordings")
+        if self.path == "/api/tests":
+            only = str(d.get("only", ""))
+            if only and only not in [s.id for s in scenes.SCENES] + list(scenes.PLAIN):
+                return self.reply({"error": "There is no such test case."}, 400)
+            busy, real = cases()["running"], bool(d.get("real"))
+            if busy and only and busy["only"] and (busy["only"], busy["real"]) != (only, real):  # they flipped on to another one
+                CASES[0].terminate()
+                CASES[0].wait(5)
+                busy = False
+            if not busy:
+                CASES[:] = [subprocess.Popen([sys.executable, os.path.join(ROOT, "sim", "scenes.py"), *(["--only", only] if only else []), *(["--real"] if d.get("real") else [])], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True), "", {"only": only, "real": real, "began": time.time()}]
+            return self.reply(cases())
         if self.path == "/api/models":
-            label, think = " ".join(str(d.get("label", "")).split())[:40], d.get("think", "none")
-            if not label or think not in ("none", "low", "medium", "high"):
-                return self.reply({"error": "Give the model a name first."}, 400)
+            think, form, m = d.get("think", "none"), d.get("form", "free"), next((m for m in compare.available() if m["id"] == d.get("model")), None)
+            if not m or think not in ("none", "low", "medium", "high") or form not in compare.FORMS:
+                return self.reply({"error": "Pick one of the models first."}, 400)
+            if not m["on"]:
+                return self.reply({"error": f"{m['id']} isn't loaded on the desktop right now."}, 400)
             if not tester()["running"]:
-                TESTER[:] = [subprocess.Popen([sys.executable, os.path.join(ROOT, "sim", "compare.py"), "--label", label, "--think", think], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True), ""]
+                TESTER[:] = [subprocess.Popen([sys.executable, os.path.join(ROOT, "sim", "compare.py"), "--label", compare.label_of(m["id"], think, form), "--think", think, "--form", form,
+                                               "--url", compare.model.address().rstrip("/").removesuffix("/v1") + m["path"]], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True), ""]
             return self.reply(tester())
         if self.path == "/api/story":
             if not re.fullmatch(r"[\w-]+", run) or not os.path.exists(os.path.join(base, run, "minds.json")):

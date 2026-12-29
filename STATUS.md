@@ -2,17 +2,16 @@
 
 Made from `viewer/tracker.json` by `python3 status.py`, so change the tracker and not this file. "You" means whoever is playing.
 
-## Being worked on (5)
+## Being worked on (4)
 
 Built or half built, and not proven yet.
 
 - **Qwen in the driver's seat: villagers choose every action themselves** (Minds, #56): Works in live worlds and new seasons: villagers over four choose every action from what they see, hear and remember. The very young, the ill and people on arrival day still follow simple rules. Not yet run for a whole season with Qwen.
-- **Pick a fight with someone who fights back** (Minds, #58): Built and tested with canned replies: hit back, run, or hold someone back. Not yet tried with Qwen.
-- **People who see something react on the spot** (Minds, #59): Works for speech and fights: whoever sees or hears it breaks off and reacts. Fights not yet tried with Qwen.
+- **Pick a fight with someone who fights back** (Minds, #58): Works in the scripted test case. In the first tries with Qwen, one villager begged and held the attacker back but never hit back.
 - **Fork the timeline: jump into a recording at any moment, hop out, and carry on from there** (Player, #49): Works: jump in from a recording's latest save, leave, and let the season carry on from there. Missing: picking any moment in seasons started before today, and switching timelines in the viewer.
 - **Tell your character what to do, and Qwen plans it** (Player, #74): Write "get food from the granary" and press Do it. Steps show as they happen, using only what your character knows. Walking takes back control. Works with canned replies; not yet tried with Qwen, which was offline.
 
-## Known problems (12)
+## Known problems (13)
 
 Good places to help.
 
@@ -27,9 +26,10 @@ Good places to help.
 - **Newcomers not yet seen talking with Qwen** (Races, #46): Tested only with canned replies so far. The dwarves arrive on day 6 of alderford3.
 - **You can do little by hand yet** (Player, #54): You can walk, look, talk, shout, lead people, hit, eat, give, load up and unload. Work such as fishing or building only happens through "Do it".
 - **Crowds take 10 to 40 seconds to decide** (Qwen, #64): Still about 20 seconds in a busy village: people share 8 slots, and each person's card is read afresh every time. More prompt cache on the server might help.
-- **People talk more than they do** (Minds, #78): In a busy day with Qwen, 276 of 519 decisions were to say something. Groups can say "let's go" several times before anybody walks. People now keep walking when they overhear something, which should help. Not yet checked with Qwen.
+- **People talk more than they do** (Minds, #78): Still true with Qwen: 54 of 90 decisions in a one-minute test were to say something. When somebody shouts, others pile on and repeat each other.
+- **Villagers forget what they were just asked** (Minds, #95): With Qwen, people asked for a hall or a bench often answer that the cottage comes first. Somebody sent to fetch another person finds them, then gets lost in talk about old worries. In the latest runs the test cases for fetching and for fighting back failed every time, and the ones for the bench and the hall only some of the time.
 
-## Next (12)
+## Next (11)
 
 Agreed, not started.
 
@@ -40,7 +40,6 @@ Agreed, not started.
 - **A bigger map with two isolated settlements** (World, #50): After jump-in works. Needs a fresh world. Measure the speed before committing.
 - **Give your character things to do** (Player, #55): Buttons under "What you carry" let you eat, give, load up and unload. "Do it" handles the rest. Still missing: working by hand, and getting hungry.
 - **Compare thinking levels for decisions** (Qwen, #61): Off, low and medium on the same moments: quality and waiting time. Runs when nobody is playing.
-- **Short recordings of the baseline tests** (Viewer, #63): Rally, fetch others, fight, onlookers. The first tries got in the way of your own game, so they run once Qwen is free.
 - **Should the world live on while you're away?** (Player, #65): Today it stands still. It could run at full speed until you come back.
 - **More to carry: tools, weapons and trade goods** (World, #82): Also missing: robbing somebody, walking slower under a heavy load, and drawing the bags on people.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
@@ -55,7 +54,7 @@ Agreed, not started.
 - **Missing pictures** (Art, #22): Later buildings (sheet 10), workshop furniture (sheet 17) and four ruins.
 - **Send positions, weather and animals to the TV** (TV viewer, #23): Offered to the TV viewer's Claude. You decide.
 
-## Waiting for the owner (9)
+## Waiting for the owner (7)
 
 These work, and wait for the owner to try them or decide something.
 
@@ -65,12 +64,11 @@ These work, and wait for the owner to try them or decide something.
 - **Your world: step in and out whenever you like** (Player, #19): http://localhost:8420 opens the same world every time. Leave and come back as yourself. Time stands still while nobody is there. If the program stops, it goes back to the start of that day.
 - **Possession: take over a villager** (Player, #20): Works: control them, read their thoughts and memories, ask what they would say, hand them back. Waiting for your feedback.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
-- **Compare models side by side** (Qwen, #83): http://localhost:8420/viewer/models.html puts the same 40 moments from your village to whichever model is running. Give it a name and press Test it, for every model you try.
-- **Villagers worry less about food** (World, #89): Food is out of their minds until it really runs short, and gathering goes further. Starts in your world after a restart. Tested with canned minds only.
-- **Villagers can start new buildings** (World, #90): Ask for a hall, shrine, watchtower, barn or cottage and say where. Builders no longer give up when the site is far from the timber. Starts in your world after a restart. Tested with canned minds only.
+- **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (47)
+## Built (54)
 
+- **People who see something react on the spot** (Minds, #59)
 - **Season with Qwen: alderford3** (Recording, #48)
 - **Season with Qwen: alderford2 (stopped at day 4 of 24)** (Recording, #1)
 - **Season with Qwen: alderford (stopped at day 8 of 24)** (Recording, #2)
@@ -100,6 +98,7 @@ These work, and wait for the owner to try them or decide something.
 - **The clock slowed down for conversations** (Player, #52)
 - **The player's replies go first** (Speed, #53)
 - **Debug view: every action villagers choose** (Player, #62)
+- **Test cases you can watch** (Tests, #63)
 - **You choose whether you walk in as a man or a woman** (Player, #66)
 - **Time stopped when somebody was killed while deciding** (Engine, #67)
 - **Closing a village failed with Qwen** (Engine, #68)
@@ -114,7 +113,12 @@ These work, and wait for the owner to try them or decide something.
 - **Real time: the clock never waits for anyone to think** (Speed, #79)
 - **No day and night, and nobody sleeps** (World, #80)
 - **Everyone carries things: food, firewood, baskets and backpacks** (World, #81)
+- **Compare models side by side** (Qwen, #83)
 - **TV viewer told about the new wording** (TV viewer, #85)
 - **Gathered food goes into the pack** (World, #86)
 - **Debug: see where everybody is heading** (Player, #88)
+- **Food looks after itself** (World, #89)
+- **Villagers can build and use most things** (World, #90)
 - **Stop going over the same memory** (Minds, #91)
+- **Everybody showed as asleep in Qwen test cases** (Tests, #92)
+- **People gave up on somebody who was walking towards them** (Engine, #93)

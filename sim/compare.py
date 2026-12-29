@@ -6,7 +6,7 @@ python3 sim/compare.py --show                      only the table
 
 The first test picks the moments, and every later one uses the same. --fresh picks new ones and forgets the old results.
 Results stay in recordings/.models, because the moments can hold what somebody said while playing."""
-import argparse, difflib, json, os, random, re, sys, time, urllib.error, urllib.request
+import argparse, difflib, fcntl, json, os, random, re, sys, time, urllib.error, urllib.request
 import concurrent.futures as cf
 import model
 from drive import DRIVE, Drive
@@ -16,6 +16,33 @@ FOLDER = os.path.join(ROOT, ".models")
 NEEDED = 1.2  # decisions a second in a busy hour of a village of 20 at normal speed, counted in a played world
 KINDS = [("spoken to by name", 14, lambda j: " to you: " in j), ("somebody talks to everyone", 10, lambda j: " to everyone: " in j), ("overhears others", 6, lambda j: re.search(r"(says|shouts) to \w+: ", j)),
          ("something happens", 4, bool), ("nothing new", 6, lambda j: not j)]
+
+
+KNOWN = [("qwen3.5-4b", "/v1"), ("qwen3.5-9b", "/plan/v1"), ("qwen4", "/v1")]  # what the desktop has served so far, for when it doesn't answer
+FORMS = {"free": "", "fixed": ", fixed form", "short": ", short replies"}
+SEEN = {"at": 0.0, "list": []}
+
+
+class Busy(Exception):
+    """Somebody walked into the village, and they need the model more."""
+
+
+def available():
+    """The models that can be tested now, asked from the desktop itself, with the known ones that aren't loaded after them."""
+    if time.time() - SEEN["at"] > 15:
+        on = []
+        for path in ("/v1", "/plan/v1"):
+            try:
+                with urllib.request.urlopen(model.address().rstrip("/").removesuffix("/v1") + path + "/models", timeout=2) as r:
+                    on += [{"id": str(m["id"]), "path": path, "on": True} for m in json.load(r).get("data", [])]
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                pass
+        SEEN.update(at=time.time(), list=on + [{"id": k, "path": p, "on": False} for k, p in KNOWN if k not in [m["id"] for m in on]])
+    return SEEN["list"]
+
+
+def label_of(name, think, form):
+    return name + ("" if think == "none" else f", thinking {think}") + FORMS[form]
 
 
 class Names(Drive):
@@ -86,6 +113,10 @@ def ask(url, name, think, tag, prompt, form="free"):
     # A new first line for every test, so that a model tested twice doesn't get to reuse what it read the last time
     body = {"model": name, "messages": [{"role": "system", "content": DRIVE}, {"role": "user", "content": f"REF: run compare-{tag}\n{prompt}"}], "stream": False}
     body.update({"max_tokens": 700, "chat_template_kwargs": {"enable_thinking": False}} if think == "none" else {"max_tokens": 6000, "reasoning_effort": think})
+    if think != "none" and name != "qwen4":  # the small models are told how long they may think
+        del body["reasoning_effort"]
+        room = {"low": 600, "medium": 1200, "high": 2400}[think]
+        body.update(max_tokens=room + 1200, thinking_budget_tokens=room, chat_template_kwargs={"enable_thinking": True})
     if form != "free":
         body["response_format"] = model.act_shape(prompt, form == "short")
     if form == "short":
@@ -117,8 +148,18 @@ def test(a):
             serves = str(((d.get("data") if isinstance(d, dict) else None) or [{}])[0].get("id", ""))
     except (OSError, ValueError):
         sys.exit("The model isn't answering. Is the desktop on?")
+    for i in range(model.qwen_slots() if url.endswith("/v1") and "/plan/" not in url else 0):
+        with open(os.path.join(model.FOLDER, str(i)), "w") as f:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                sys.exit("Something else is using the model right now, such as a test case, so the times would be wrong. Try again when it's done.")
     slots, tag = model.qwen_slots(), time.strftime("%H%M%S")
-    one = lambda m, extra="": ask(url, serves or a.model, a.think, tag + extra, m["prompt"], a.form)
+
+    def one(m, extra=""):
+        if model.lately("around"):
+            raise Busy()
+        return ask(url, serves or a.model, a.think, tag + extra, m["prompt"], a.form)
     try:
         one(moments[0], "w")  # loads the model and the rules
         alone = [one(m, "a")["sec"] for m in moments[1:4]]
@@ -126,6 +167,8 @@ def test(a):
         with cf.ThreadPoolExecutor(slots) as ex:
             got = list(ex.map(one, moments))
         took = time.time() - t
+    except Busy:
+        sys.exit("Somebody walked into the village, so the test stopped. Nothing was saved.")
     except (OSError, ValueError, KeyError) as e:
         sys.exit(f"The model stopped answering halfway: {e}")
     with open(os.path.join(FOLDER, re.sub(r"[^\w.-]+", "_", a.label) + ".result.json"), "w") as f:

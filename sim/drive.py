@@ -16,6 +16,7 @@ import re
 import time
 from knowhow import SKILLS, TREE
 from mind import FEEL, OWN_SECRET, SEASONS, spoken, text
+from pack import ABOUT_FOOD
 from structures import NAMES, STRUCTURES
 from peoples import RACES, TONGUES, hears
 
@@ -385,6 +386,9 @@ class Drive:
             self.answered(p, p.t)
             self.resume(p, L)
             return
+        to = self.named(c["who"]) if c["do"] == "say" else None
+        if to and not ((M := self.lives.get(to.id)) and M.listen and p.id in M.listen):  # they are off to talk to somebody else, so whoever spoke to them needn't stand waiting
+            self.answered(p, p.t)
         if c["do"] != "say":
             self.answered(p, p.t)
             if L.held:
@@ -547,7 +551,12 @@ class Drive:
         ids = {q.id for q in close}
         rank = lambda m: m["w"] + (2.5 if set(m["about"]) & ids else 0) - min(3, max(0, self.day - m["t"] / 24) * .08) - (1 if m["old"] else 0)
         mem = []
+        worry, meals = p.stores and p.stores[0] < LOW, 0
         for m in sorted(p.mem, key=rank, reverse=True):  # the same thing remembered five times over would fill their whole mind
+            if not worry and ABOUT_FOOD.search(m["text"]):  # old worries about food stay in the back of their mind while there is enough
+                meals += 1
+                if meals > 1:
+                    continue
             if len(mem) < 8 and not any(alike(m["text"], q["text"]) for q in mem):
                 mem.append(m)
         mem.sort(key=lambda m: (not m["old"], m["t"]))
@@ -609,6 +618,7 @@ class Drive:
 
     def act_job(self, p, L):
         t = p.t
+        self.nibble(p, t)
         sees = sorted(self.near(p.x, p.y, t, 24, (p.id,)), key=lambda q: math.hypot(q[1] - p.x, q[2] - p.y))
         for n in L.news:
             self.jot(L, t, n)
@@ -687,7 +697,7 @@ class Drive:
                 return act
             if not (yield from self.trot(p, q, far, why)):
                 return None
-        for _ in range(7):
+        for _ in range(14):
             x, y, act = self.at(q, p.t)
             d = math.hypot(x - p.x, y - p.y)
             if d <= far and self.clear(p.x, p.y, x, y):
@@ -695,12 +705,22 @@ class Drive:
             if d < 40 and self.clear(p.x, p.y, x, y) or d < 3:
                 if act == "walk" and not self.yours_now(q):  # meet them where they are going, if that is nearer than running after them
                     x, y = q.x, q.y
+                before = p.t
                 if not (yield from self.go(p, *self.beside_person(x, y), why)):
                     return None
+                if p.t < before + .004:  # they are on their way here, so wait for them instead of giving up
+                    yield from self.pause(p, .02, "stand", why)
             elif len(looked) < 2:
                 looked.append(1)
                 spot = self.item_spot(self.buildings[q.home], ("dining table",)) if len(looked) == 1 else (self.fire[0] - 2, self.fire[1] + 1)
                 yield from self.go(p, *spot, f"Looking for {q.name}")
+            elif len(looked) == 2:  # they know roughly where everybody works, so that is where they look last
+                looked.append(1)
+                a, m = self.r.uniform(0, math.tau), self.r.uniform(3, 9)
+                can = self.reachable()
+                spot = next((s for k in range(8) if (int((s := (x + math.cos(a + k) * m, y + math.sin(a + k) * m))[0]), int(s[1])) in can), None)
+                if not spot or not (yield from self.go(p, *spot, f"Looking for {q.name}")):
+                    return None
             else:
                 return None
         return None
@@ -945,8 +965,9 @@ class Drive:
         return None
 
     def act_go(self, p, L, c, who, end):
-        name = c["what"] or c["who"] or "home"
-        to = self.find_place(p, name)
+        name = re.sub(r"^to (?=\w)", "", c["what"] or c["who"] or "home")
+        errand = who and who is not p and who.alive  # "go to Torvald, bring him back to the fire": the person is what matters
+        to = who if errand and re.search(r"\b(bring|fetch|find|get|look for|call|ask|tell|him|her|them)\b", name.lower()) else self.find_place(p, name) or (who if errand else None)
         if to is None:
             yield from self.pause(p, .05, "stand", "Looking around")
             return f"You don't know how to get to {name}."
