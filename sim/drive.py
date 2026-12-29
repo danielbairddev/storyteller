@@ -17,6 +17,7 @@ import time
 import goals
 from goals import Goals
 from knowhow import SKILLS, TREE
+from force import FORCE, GRIPS, Force, RULES as FORCE_RULES
 from mind import FEEL, OWN_SECRET, SEASONS, spoken, text
 from pack import ABOUT_FOOD
 from structures import NAMES, STRUCTURES
@@ -27,7 +28,15 @@ REACH = {"quiet": 2.2, "normal": 8, "shout": 32}
 WORK = {"farm": "working the fields", "forage": "gathering wild food", "fish": "fishing", "hunt": "hunting", "wood": "cutting wood", "build": "building", "craft": "mending tools", "watch": "keeping watch", "explore": "exploring", "try": "trying something out"}
 LASTING = {*WORK, "rest", "join", "play"}  # what people go on with when a new day begins
 LOW = 5  # days of food in the granary below which people start to worry
-NEEDS_WHO = {"join", "give", "teach", "court", "hit", "stop", "run"}
+NEEDS_WHO = {"join", "give", "teach", "court", "hit", "stop", "run", "tie", "lock", "free", "kill"}
+
+
+COMMON = set("about after again also another anyone around back been before being came close come could down each else even ever every everyone from give going good have having hear help here him his just know like little long look made make many more much must need never next none only other over people said says same shall should some somebody something soon still such take tell than that their them then there these they thing this those time today told took very want went were what when where which while will with without would your yours yourself village".split())
+
+
+def telling(text):
+    """The words in a text that say what it is about."""
+    return {w[:6] for w in re.findall(r"[a-z]{4,}", text.lower()) if w not in COMMON}
 
 
 def alike(a, b):
@@ -58,10 +67,10 @@ What the choices for "do" mean:
 - eat: sit down to a proper meal, for the company or because you are hungry. rest: sit or lie down where you are. play: have fun
 - give: hand "who" something you carry. take: load up from the granary to carry with you. put: leave what you carry in the granary. For these "what" says what and how much, such as "two days of food" or "firewood", and "at home" if you mean your own shelves. count: see how full the granary is. teach: teach "who"
 - court: ask "who" to share a home and a life with you, in the words of "what". accept: say yes to somebody who asked you that
-- hit: attack "who" with your fists. It hurts them, and can kill. stop: step in and hold "who" back from fighting. run: get away from "who"
+@FORCE@
 - on: carry on with what you were in the middle of
 Reply with one JSON object and nothing else:
-{"thought": what goes through your mind, 1 short sentence, @GOAL@, "do": one of your choices, "who": a name, "everyone" or null, "what": see above, or null, "loud": "quiet", "normal" or "shout", "hours": how long, 0.25 to 4, "aim": your next step after this, or null if unchanged, "remember": null, or one plain sentence in the third person with names if something happened that you will still think about in days, "feel": null, or {"who": name, "by": -2 to 2, "why": a few words} if your feeling about somebody just changed}""".replace("@BUILD@", NAMES).replace("@GOALS@", goals.RULE).replace("@GOAL@", goals.FORM)
+{"thought": what goes through your mind, 1 short sentence, @GOAL@, "do": one of your choices, "who": a name, "everyone" or null, "what": see above, or null, "loud": "quiet", "normal" or "shout", "hours": how long, 0.25 to 4, "aim": your next step after this, or null if unchanged, "remember": null, or one plain sentence in the third person with names if something happened that you will still think about in days, "feel": null, or {"who": name, "by": -2 to 2, "why": a few words} if your feeling about somebody just changed}""".replace("@BUILD@", NAMES).replace("@GOALS@", goals.RULE).replace("@GOAL@", goals.FORM).replace("@FORCE@", FORCE_RULES)
 
 
 class Life:
@@ -80,14 +89,14 @@ class Life:
         self.done = False         # nothing more to do today
         self.token = 0            # older turns in the line no longer count
         self.job = self.doing = ""
-        self.news, self.diary, self.spoken, self.offer, self.stuck = [], [], [], None, -1
+        self.news, self.diary, self.spoken, self.offer = [], [], [], None
         self.gone = False         # they died today, and nobody waits for them any more
         self.aside = False        # thinking about something while they carry on with what they were doing
         self.asks = 0             # how often they were asked, so that an answer to an older question is left alone
         self.choice, self.until = None, 0.0  # what they chose to do, and until when
 
 
-class Drive(Goals):
+class Drive(Goals, Force):
     drive, lives, line, convs = False, None, None, None
     window = .5  # village hours the others may run ahead of someone who is still making up their mind
 
@@ -246,6 +255,8 @@ class Drive(Goals):
 
     def turn(self, p, L):
         """The next step of whatever they are doing."""
+        if L.gen is None:  # somebody took them away in the meantime
+            return
         try:
             next(L.gen)
             if L.listen is None:
@@ -289,7 +300,7 @@ class Drive(Goals):
         """The world has gone as far as it can without p's answer. The others who are still thinking were asked in the meantime."""
         L = self.lives[p.id]
         got = self.model.collect(L.asked)
-        if L.late and not (got and got["do"] in ("say", "hit", "run", "stop")):  # something else happened while they were thinking
+        if L.late and not (got and got["do"] in ("say", *FORCE)):  # something else happened while they were thinking
             if L.late > p.t + .005:
                 self.legs[p.id].append([round(p.t, 3), round(L.late, 3), "stand", [round(p.x, 2), round(p.y, 2)], "Making up their mind"])
                 p.t = L.late
@@ -335,7 +346,7 @@ class Drive(Goals):
         if self.host.now > p.t + .005:
             self.legs[p.id].append([round(p.t, 3), round(self.host.now, 3), "stand", [round(p.x, 2), round(p.y, 2)], "Making up their mind"])
             p.t = self.host.now
-        if L.late and not (got and got["do"] in ("say", "hit", "run", "stop")):  # something else happened in the meantime
+        if L.late and not (got and got["do"] in ("say", *FORCE)):  # something else happened in the meantime
             L.late = False
             self.wonder_what(p, L)
             return
@@ -343,7 +354,7 @@ class Drive(Goals):
 
     def apply_aside(self, p, L, c):
         """They made up their mind while they were busy. Either they carry on, or they break off now."""
-        if L.late and not (c and c["do"] in ("say", "hit", "run", "stop")):
+        if L.late and not (c and c["do"] in ("say", *FORCE)):
             L.late = False
             self.wonder_what(p, L)
             return
@@ -386,6 +397,8 @@ class Drive(Goals):
             self.came_of(p, L, p.t, "left it unfinished")
         self.settle(p, L, c, p.t)
         L.act = L.mark
+        if c["do"] not in GRIPS:
+            self.loosen_grip(p, p.t, self.named(c["who"]) if c["do"] == "free" else None)
         if c["do"] == "on" and L.held:
             self.answered(p, p.t)
             self.resume(p, L)
@@ -416,6 +429,9 @@ class Drive(Goals):
         L = self.lives.get(p.id) if self.lives else None
         if self.driven(p) or p.player or self.led(p):
             self.told(p, t, what, line, urgent)
+            return
+        if p.led and L:  # they notice, but there is nothing they can do until they get there
+            L.news.append(what)
             return
         if not L or L.auto and p.age < 5:
             return
@@ -493,7 +509,7 @@ class Drive(Goals):
     def resume(self, p, L):
         """Go on with what was broken off, unless they have moved away from it."""
         h, L.held = L.held, None
-        if math.hypot(p.x - h["from"][0], p.y - h["from"][1]) > 1.2:
+        if self.captive(p, p.t) or math.hypot(p.x - h["from"][0], p.y - h["from"][1]) > 1.2:
             h["gen"].close()
             self.mull(p, L)
             return
@@ -526,7 +542,7 @@ class Drive(Goals):
     def look_of(self, p):
         return "badly hurt" if p.health < 30 else "hurt" if p.health < 55 else "a bit weak" if p.health < 75 else "well"
 
-    def brief(self, p, t, close):
+    def brief(self, p, t, close, now=""):
         """Who they are, in as few words as will do, since reading is most of the work for the model."""
         names = {q.id: q.name for q in self.people}
         job = ("child" if p.age < 13 else "young helper") if p.child else p.role
@@ -553,7 +569,8 @@ class Drive(Goals):
         folk = lambda sex: ", ".join(f"{q.name}{'' if q.race == 'human' else f' ({q.race})'}" for q in kin[:60] if q.age > 2 and q.sex == sex)
         out.append(f"Others here: men and boys {folk('m') or 'none'}; women and girls {folk('f') or 'none'}.")
         ids = {q.id for q in close}
-        rank = lambda m: m["w"] + (2.5 if set(m["about"]) & ids else 0) - min(3, max(0, self.day - m["t"] / 24) * .08) - (1 if m["old"] else 0)
+        now = telling(now + " " + " ".join(g["what"] for g in p.goals) + " " + (p.aim or ""))
+        rank = lambda m: m["w"] + min(2.4, .8 * len(now & telling(m["text"]))) + (2.5 if set(m["about"]) & ids else 0) - min(3, max(0, self.day - m["t"] / 24) * .08) - (1 if m["old"] else 0)
         mem = []
         worry, meals = p.stores and p.stores[0] < LOW, 0
         for m in sorted(p.mem, key=rank, reverse=True):  # the same thing remembered five times over would fill their whole mind
@@ -581,6 +598,9 @@ class Drive(Goals):
 
     def choices(self, p, L, t, sees):
         """Everything that is really possible for them now."""
+        how = self.captive(p, t)
+        if how:
+            return ["say", "rest"] + (["struggle"] if how != "down" else []) + (["eat"] if self.pack(p) and how != "down" else [])
         s, stages, sky = self.season, [f["stage"] for f in self.fields], self.weather["sky"]
         do = ["say", "go", "rest"]
         if p.hunger > 15 or t - (p.fed if p.fed is not None else t) > 10:
@@ -592,10 +612,13 @@ class Drive(Goals):
         if sees:
             do += ["join", "hit", "run"]
             brawl = getattr(self, "brawl", None)
-            if brawl and t - brawl[1] < .4 and any(q.id in brawl[0] for q, *_ in sees):
+            if brawl and t - brawl[1] < 1.5 and any(q.id in brawl[0] for q, *_ in sees):
+                do.append("stop")
+            elif any(self.captive(q, t) in ("held", "down") for q, *_ in sees):
                 do.append("stop")
             if self.pack(p) or p.bag:
                 do.append("give")
+        do += self.force_choices(p, t, sees)
         if p.age < 13 or p.child:
             do.append("play")
         if p.age >= 8:
@@ -630,7 +653,7 @@ class Drive(Goals):
         do = self.choices(p, L, t, sees)
         se, d, stages = self.season, self.day % 24 + 1, [f["stage"] for f in self.fields]
         doing = lambda q: self.short(next((l[4] for l in reversed(self.legs[q.id]) if l[0] <= t), "standing about")) if self.legs.get(q.id) else "standing about"
-        out = [self.brief(p, t, [q for q, *_ in sees[:9]]), ""]
+        out = [self.brief(p, t, [q for q, *_ in sees[:9]], " ".join(just)), ""]
         land = [w for ok, w in ((3 in stages, f"{stages.count(3)} ripe plots to harvest"), (se == 0 and 0 in stages, f"{stages.count(0)} bare plots to sow"), (1 in stages or 2 in stages, "crops growing"), (5 in stages, f"{stages.count(5)} plots of stubble to clear")) if ok]
         # Only the work right in front of them, or their own, or it reads like an order and everybody drops what they are doing for it
         off = lambda b: math.hypot(b["x"] + b["w"] / 2 - p.x, b["y"] + b["d"] - p.y)
@@ -642,7 +665,8 @@ class Drive(Goals):
                    + (f" Food is running short: the granary was down to {p.stores[0]} days of it when you last heard." if p.stores and p.stores[0] < LOW else ""))
         fed = self.last_meal(p, t)
         out.append(f"You are {self.place_name(p.x, p.y)}. You feel {'ill' if p.ill else self.look_of(p)}{', and very hungry' if p.hunger > 45 else ', and hungry' if p.hunger > 15 else ''}.{fed} {self.carrying(p, True)}" + (f" Your next step was going to be: {p.aim}." if p.aim else ""))
-        out.append("You see: " + ("; ".join(f"{q.name} ({self.sort_of(q)}, {q.age}{', ' + self.look_of(q) if q.health < 55 else ''}), {max(1, round(math.hypot(x - p.x, y - p.y)))} steps away, {doing(q)}" for q, x, y, _ in sees[:9]) + (f"; and {len(sees) - 9} more people" if len(sees) > 9 else "") if sees else "nobody") + ".")
+        out.append("You see: " + ("; ".join(f"{q.name} ({self.sort_of(q)}, {q.age}{', ' + self.look_of(q) if q.health < 55 else ''}{', ' + w if (w := self.plight(q, t)) else ''}), {max(1, round(math.hypot(x - p.x, y - p.y)))} steps away, {doing(q)}" for q, x, y, _ in sees[:9]) + (f"; and {len(sees) - 9} more people" if len(sees) > 9 else "") if sees else "nobody") + ".")
+        out += self.force_news(p, t)
         near = self.close_by(p)
         if near:
             out.append("Close to you: " + "; ".join(f"{k} ({v})" for k, v in near.items()) + ".")
@@ -776,6 +800,9 @@ class Drive(Goals):
         if do in NEEDS_WHO and (not who or who is p or not who.alive):
             yield from self.pause(p, .05, "stand", "Looking around")
             return f"{who.name if who and who is not p else 'That person'} isn't there."
+        if self.captive(p, p.t) and do not in ("say", "rest", "struggle", "eat"):
+            yield from self.pause(p, .05, "stand", "Not able to move")
+            return f"You couldn't do that: you are {self.plight(p, p.t).split(' and could')[0]}."
         if do in WORK:
             return (yield from self.labour(p, L, do, end, c["what"]))
         return (yield from getattr(self, "act_" + do)(p, L, c, who, end))
@@ -824,10 +851,13 @@ class Drive(Goals):
         L.quick, loud, far = True, c["loud"], REACH[c["loud"]]
         if who is p:
             who = None
-        if who:
-            if not who.alive:
-                yield from self.pause(p, .02, "stand", "Standing about")
-                return f"{who.name} is dead."
+        if who and not who.alive:
+            yield from self.pause(p, .02, "stand", "Standing about")
+            return f"{who.name} is dead."
+        if who and self.captive(p, p.t):  # they can't walk over, but they can raise their voice
+            x, y, _ = self.at(who, p.t)
+            loud = loud if math.hypot(x - p.x, y - p.y) < far - .3 and self.clear(p.x, p.y, x, y) else "shout"
+        elif who:
             how = yield from self.walk_up(p, who, min(4.0, far - .2) if loud != "shout" else 28, f"Going over to talk to {who.name}")
             if not how:
                 return f"You wanted to talk to {who.name} but couldn't find them."
@@ -980,6 +1010,11 @@ class Drive(Goals):
                     return int(x) + .5, int(y) + .6
         return None
 
+    def meant(self, p, c, to):
+        """What they came for, since a small model forgets it on the way."""
+        why = next((g["what"] for g in reversed(p.goals) if to.name in g["what"]), "") or c["aim"]
+        return f" You came because you meant to: {why.rstrip('.')}." if why and len(why) > 6 else ""
+
     def act_go(self, p, L, c, who, end):
         name = re.sub(r"^(to|at|by|in) (?=\w)", "", c["what"] or c["who"] or "home")
         errand = who and who is not p and who.alive  # "go to Torvald, bring him back to the fire": the person is what matters
@@ -993,7 +1028,7 @@ class Drive(Goals):
             return f"You don't know how to get to {name}."
         if hasattr(to, "name"):
             how = yield from self.walk_up(p, to, 3, f"Going to {to.name}")
-            return f"You went to {to.name}. You are standing next to each other now." if how else f"You couldn't find {to.name}."
+            return f"You went to {to.name}. You are standing next to each other now.{self.meant(p, c, to)}" if how else f"You couldn't find {to.name}."
         label = name[4:] if name.lower().startswith("the ") else name
         if not (yield from self.go(p, *to, f"Walking to {('the ' + label) if label.islower() and label not in ('home',) and chr(39) not in label else label}")):
             yield from self.pause(p, .05, "stand", "Looking around")
@@ -1005,7 +1040,7 @@ class Drive(Goals):
         return f"You walked to {name}. You are now {self.place_name(p.x, p.y)}."
 
     def act_rest(self, p, L, c, who, end):
-        yield from self.stay(p, end, "rest", "Sitting down for a rest")
+        yield from self.stay(p, end if not self.captive(p, p.t) else min(end, p.t + 1), "rest", "Sitting down for a rest" if not self.captive(p, p.t) else "Waiting, " + self.plight(p, p.t).split(" and could")[0])
         return "You rested for a while."
 
     def act_play(self, p, L, c, who, end):
@@ -1076,74 +1111,6 @@ class Drive(Goals):
         return f"You said yes to {q.name}."
 
     # ---- fists ------------------------------------------------------------------------------------------------------
-    def brawn(self, p):
-        """How hard somebody hits, and how hard they are to hold."""
-        k = {"fighter": 1.45, "smith": 1.25, "hunter": 1.15, "builder": 1.15}.get(p.role, 1.0) * {"orc": 1.25, "dwarf": 1.1, "elf": .95}.get(p.race, 1)
-        return k * (.3 if p.age < 9 else .55 if p.age < 14 else .7 if p.frail else 1) * (.45 + .55 * p.health / 100)
-
-    def act_hit(self, p, L, c, who, end):
-        L.quick, p.haste = True, 1.7
-        how = yield from self.walk_up(p, who, 1.7, f"Going for {who.name}")
-        p.haste = 1
-        if L.stuck > p.t:
-            yield from self.pause(p, .02, "stand", "Being held back")
-            return f"You tried to get at {who.name}, but you were being held back."
-        if not how:
-            return f"{who.name} got away from you."
-        yield from self.pause(p, .02, "fight", f"Fighting with {who.name}")
-        return self.blow(p, who, p.t)
-
-    def blow(self, p, q, t):
-        M, r = self.lives.get(q.id) if self.lives else None, self.r
-        fighting = M is not None and M.doing in ("hit", "run")
-        if r.random() < (.32 if fighting else .12) * min(1.5, self.brawn(q) / max(.2, self.brawn(p))):
-            self.strike(q, t, f"{p.name} swings at you and misses.")
-            self.seen_fight(p, q, t, f"{p.name} swing at {q.name} and miss")
-            return f"You swung at {q.name} and missed."
-        hurt = max(2, min(34, 13 * self.brawn(p) / max(.35, self.brawn(q) ** .5) * r.uniform(.5, 1.5)))
-        q.health -= hurt
-        key = f"fight{min(p.id, q.id)}{max(p.id, q.id)}{int(t // 3)}"
-        if q.health <= 0:
-            q.alive, q.died = False, round(t, 2)
-            self.event(t, f"{p.name} beats {q.name} to death.", 4, (q.x, q.y), (p.id, q.id))
-            self.after_death(q, t)
-            self.let_dead_go()
-            self.seen_fight(p, q, t, f"{p.name} kill {q.name}", first=True)
-            return f"You hit {q.name}, who fell and didn't get up. {q.name} is dead."
-        self.once(key, t, f"{p.name} hits {q.name}.", 3, (q.x, q.y), (p.id, q.id))
-        down = hurt > 21 or q.health < 22
-        self.strike(q, t, f"{p.name} hits you{' and knocks you to the ground' if down else ''}. You are {self.look_of(q) if q.health < 75 else 'bruised but all right'}.")
-        self.seen_fight(p, q, t, f"{p.name} {'knock ' + q.name + ' to the ground' if down else 'hit ' + q.name}")
-        return f"You hit {q.name}{', who went down' if down else ''}. {q.name} looks {self.look_of(q) if q.health < 75 else 'bruised but all right'}."
-
-    def seen_fight(self, p, q, t, what, first=False):
-        """Everyone who can see it knows. The first blow makes people stop; after that only those close by keep having to react."""
-        seen = getattr(self, "brawl", None)
-        fresh = first or not seen or seen[0] != {p.id, q.id} or t - seen[1] > .5
-        self.brawl = ({p.id, q.id}, t, 0 if fresh else seen[2] + 1)
-        close = sorted(self.near(p.x, p.y, t, 26, (p.id, q.id)), key=lambda w: math.hypot(w[1] - p.x, w[2] - p.y))
-        for n, (w, x, y, _) in enumerate(close):
-            d = max(1, round(math.hypot(x - p.x, y - p.y)))
-            self.strike(w, t, f"You see {what}, {d} steps away.", n < 8 and (fresh or self.brawl[2] % 3 == 0 and d < 14))
-
-    def act_stop(self, p, L, c, who, end):
-        L.quick, p.haste = True, 1.7
-        how = yield from self.walk_up(p, who, 1.7, f"Stepping in to hold {who.name} back")
-        p.haste = 1
-        if not how:
-            return f"You couldn't get to {who.name}."
-        yield from self.pause(p, .02, "fight", f"Holding {who.name} back")
-        if self.brawn(p) * self.r.uniform(.6, 1.5) > self.brawn(who) * .85:
-            M = self.lives.get(who.id)
-            if M:
-                M.stuck = p.t + .35
-            self.strike(who, p.t, f"{p.name} grabs you and holds you back. You can't reach anyone to hit them.")
-            self.seen_fight(p, who, p.t, f"{p.name} hold {who.name} back")
-            yield from self.pause(p, .1, "fight", f"Holding {who.name} back")
-            return f"You held {who.name} back."
-        self.strike(who, p.t, f"{p.name} tries to hold you back, but you shake them off.")
-        return f"You tried to hold {who.name} back, but {who.name} shook you off."
-
     def act_run(self, p, L, c, who, end):
         L.quick, p.haste = True, 1.75
         x, y, _ = self.at(who, p.t)

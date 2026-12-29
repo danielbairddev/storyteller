@@ -30,7 +30,7 @@ function takeState(s) {
   if ("mind" in s) mind = s.mind; if (s.news && s.news !== news) tell(s.news, 12); news = s.news ?? null;
   if (s.manifest) { M = s.manifest; A.set(M); } if (s.seen) live.seen = s.seen;
   me = s.me?.id ?? null; live.me = me; if (s.me && s.me.jump !== pos.jump) { Object.assign(pos, { x: s.me.x, y: s.me.y, jump: s.me.jump, moving: false }); path = []; }
-  live.led = !!s.plan?.on; if (!live.led && live.after) { const f = live.after; live.after = null; f(); } if (s.rate) for (const w of waiting.splice(0)) act(...w);
+  live.led = !!s.plan?.on || !!s.bound?.led; if (!live.led && live.after) { const f = live.after; live.after = null; f(); } if (s.rate) for (const w of waiting.splice(0)) act(...w);
   if (s.chat && !s.chat.over) { if (shownChat !== s.chat.n) { shownChat = s.chat.n; A.$("say").value = ""; lastSay = ""; path = []; setTimeout(() => A.$("say").focus(), 30); } }
   for (const k of s.talks) for (const [i, l] of k.lines.entries()) { const id = `${k.n}.${i}`; if (!overheard.some(o => o.id === id)) overheard.push({ id, t: s.now, ...l }); }
 }
@@ -54,7 +54,8 @@ function route(x0, y0, x1, y1) {
 let halting = 0; // taking back control takes a moment, and one request is enough
 const halt = () => { if (performance.now() - halting > 1000) { halting = performance.now(); act("halt"); } };
 function feet(dt) {
-  if (live.led) { const a = A.at(me, A.now(), live.chunk); if (a) Object.assign(pos, { x: a.x, y: a.y, moving: a.act === "walk", dx: a.dx ?? pos.dx, dy: a.dy ?? pos.dy }); if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].some(k => keys.has(k))) halt(); return; }
+  if (live.led) { const a = A.at(me, A.now(), live.chunk); if (a) Object.assign(pos, { x: a.x, y: a.y, moving: a.act === "walk", dx: a.dx ?? pos.dx, dy: a.dy ?? pos.dy }); if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].some(k => keys.has(k)) && !S.bound) halt(); return; }
+  if (S.bound && S.bound.how !== "jail") { path = []; goal = null; pos.moving = false; return; }
   if (tied) dt *= pulse(); for (let n = Math.max(1, Math.ceil(dt * RUN / .4)), i = 0; i < n; i++) stride(dt / n);
 }
 function stride(dt) {
@@ -81,6 +82,14 @@ let grip = []; // like the list of people, the buttons stay put while the mouse 
 function pockets() {
   if (!S.carry) return ""; if (!A.$("panel").matches(":hover") || !grip.length) grip = S.hands || [];
   return `<h3>What you carry</h3><p>${A.esc(S.carry.replace(/^You carry (.)/, (_, c) => c.toUpperCase()))}</p><div class="hands">${grip.map(([d, what, to, label]) => `<button data-hand="${d}" data-what="${A.esc(what)}" data-to="${to || ""}">${A.esc(label)}</button>`).join("")}</div>`;
+}
+
+// ---- force: the same rules for you and for everybody else -------------------------------------------------------
+const TIED = { held: "You can't walk or fight while they have hold of you.", tied: "You can't walk or fight. Each try loosens the ropes a little more.", jail: "Each try loosens the door a little more. Anybody can let you out.", down: "You'll be able to get up again in about half a minute." };
+let forceKey = "";
+function force() {
+  const el = A.$("force"), b = S.bound, l = S.force || [], h = (b ? `<p><b>You are ${A.esc(b.text)}.</b> ${b.led ? "They are taking you to the jail." : TIED[b.how]}</p>` : "") + (l.length ? `<div class="hands">${l.map(([d, , to, label]) => `<button type="button" data-force="${d}" data-to="${to || ""}">${A.esc(label)}</button>`).join("")}</div>` : "");
+  el.hidden = !h; if (h !== forceKey) { forceKey = h; el.innerHTML = h; }
 }
 
 // ---- the box with what is said --------------------------------------------------------------------------------
@@ -119,12 +128,12 @@ function fillTo(force, plus) {
 }
 const target = () => folk().find(q => q.d < 2.3 && q.a.act !== "gone");
 function voices() { // what has been heard, said and seen around you, and a box to speak that is always there
-  const $ = A.$, on = !!me && S.state === "open" && !S.skip && !taking, box = $("chat"); box.hidden = !on; box.classList.add("open"); $("sayhow").hidden = false; $("trustbox").hidden = false; if (!on) { $("punch").hidden = true; $("hint").hidden = true; lines.reading = false; said = ""; $("plan").hidden = true; return; }
+  const $ = A.$, on = !!me && S.state === "open" && !S.skip && !taking, box = $("chat"); box.hidden = !on; box.classList.add("open"); $("sayhow").hidden = false; $("trustbox").hidden = false; if (!on) { $("punch").hidden = true; $("force").hidden = true; $("hint").hidden = true; lines.reading = false; said = ""; $("plan").hidden = true; return; }
   fillTo(); const now = A.now(), l = lines.reading ? S.feed.filter(r => r.n >= lines.first) : S.feed.filter(r => now - r.t < 2.5).slice(-14), wait = S.deciding.map(name), h = S.hint, key = JSON.stringify([l.map(r => [r.n, now - r.t > .8]), wait, spoil, h?.asking]);
   if (key !== said) { said = key; pour(l, r => { const old = now - r.t > .8 ? " old" : ""; if (r.text) return `<p data-n="${r.n}" class="note${r.big ? " big" : ""}${old}">${A.esc(r.text)}</p>`; const how = `${r.loud === "shout" ? "shouting" : r.loud === "quiet" ? "whispering" : ""}${r.to && r.to !== me ? ` to ${name(r.to)}` : r.to ? " to you" : r.who === me ? " to everyone" : ""}`.trim(); return `<p data-n="${r.n}" class="${r.who === me ? "mine" : ""}${old}">${spoil && r.thought ? `<i>Thinks: ${A.esc(r.thought)}</i>` : ""}<b>${name(r.who)}</b>${how ? ` <span class="soft">${how}</span>` : ""}<b>:</b> ${A.esc(r.say)}${r.in ? ` <span class="soft">(in ${A.esc(M.tongues[r.in])})</span>` : ""}</p>`; }, wait.length ? `<p class="soft">${wait.slice(0, 5).join(", ")}${wait.length > 5 ? ` and ${wait.length - 5} more` : ""} ${wait.length > 1 ? "are" : "is"} deciding what to do</p>` : ""); }
-  planned(); const sug = $("suggest"); sug.hidden = !own(); sug.disabled = !!h?.asking; { const w = h?.asking ? "Thinking" : `What would ${M.byId[me].name} say?`; if (sug.textContent !== w) sug.textContent = w; }
+  force(); planned(); const sug = $("suggest"); sug.hidden = !own(); sug.disabled = !!h?.asking; { const w = h?.asking ? "Thinking" : `What would ${M.byId[me].name} say?`; if (sug.textContent !== w) sug.textContent = w; }
   if (h?.say) { const id = h.n + h.say; if (id !== ideaAt) { ideaAt = id; address(h.to); $("say").value = h.say; typing = performance.now(); } }
-  const n = nearest(), t = target(); live.near = n?.p.id ?? null; $("hint").hidden = true; const p = $("punch"); p.hidden = !t; if (t) { const w = `Hit ${t.p.name} (F)`; if (p.textContent !== w) p.textContent = w; p.dataset.to = t.p.id; }
+  const n = nearest(), t = target(); live.near = n?.p.id ?? null; $("hint").hidden = true; const p = $("punch"); p.hidden = !t || !!S.bound; if (t) { const w = `Hit ${t.p.name} (F)`; if (p.textContent !== w) p.textContent = w; p.dataset.to = t.p.id; }
   const ph = n ? "Say something, or start with /shout or /whisper" : "Nobody is right beside you. /shout to be heard far away"; if ($("say").placeholder !== ph) $("say").placeholder = ph; A.panel(false);
 }
 
@@ -178,7 +187,7 @@ const live = {
     $("chatlines").onscroll = bubble; $("more").onclick = () => { $("more").blur(); toEnd(); };
     $("sayform").onsubmit = e => { e.preventDefault(); let v = $("say").value.trim(), loud = "normal"; if (!v || !S.drive && S.chat?.asking) return;
       if (S.drive && v[0] === "/") { const [, how, rest] = v.match(/^\/(\S*)\s*(.*)$/s); loud = { shout: "shout", whisper: "quiet" }[how.toLowerCase()]; if (!loud) return tell("Start with /shout or /whisper, or just write what you want to say."); if (!rest) return tell(`Write what you want to ${how.toLowerCase()} after /${how.toLowerCase()}.`); v = rest; }
-      $("say").value = ""; typing = -1e9; deed("say", S.drive ? { text: v, to: $("sayto").value || null, loud } : { text: v }); }; $("punch").onclick = () => deed("hit", { to: $("punch").dataset.to }); $("say").oninput = () => typing = performance.now();
+      $("say").value = ""; typing = -1e9; deed("say", S.drive ? { text: v, to: $("sayto").value || null, loud } : { text: v }); }; $("force").onclick = e => { const b = e.target.closest("[data-force]"); if (b) { b.blur(); deed("force", { do: b.dataset.force, to: b.dataset.to }); } }; $("punch").onclick = () => deed("hit", { to: $("punch").dataset.to }); $("say").oninput = () => typing = performance.now();
     $("order").hidden = S.plan === undefined; if (S.plan === undefined) $("jointrust").querySelector("[value=god]").remove(); $("order").onclick = order; $("say").onkeydown = e => { if (S.drive && e.key === "Enter" && e.shiftKey) { e.preventDefault(); order(); } };
     $("plan").onclick = e => { const k = e.target.dataset.plan; if (k === "stop") act("halt"); else if (k) { planOff = $("plan").dataset.id; $("plan").hidden = true; } }; $("tied").onclick = () => { $("tied").blur(); pace(!tied); }; pace(tied);
     $("bye").onclick = () => { act("bye"); $("say").blur(); }; $("sleep").onclick = () => act("sleep"); $("pspeed").onclick = e => e.target.dataset.speed && act("speed", { speed: +e.target.dataset.speed });

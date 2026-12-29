@@ -92,3 +92,4 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
 .scene #side,.scene #bar,.scene #view,.scene #heads{display:none!important}.scene #map{width:100vw;height:100vh}
 .scene.inner #side{display:flex!important;width:360px;height:100vh}.scene.inner .tabs,.scene.inner #which{display:none}.scene.inner #map{width:calc(100vw - 360px)}
 details summary{cursor:pointer;margin:14px 0 6px;color:var(--accent)}
+#force{padding:8px 0 0}#force p{margin:0 0 6px}#force .hands{margin:0 0 6px}

@@ -6,6 +6,7 @@ import math
 import re
 import time
 from drive import DRIVE, Life
+from force import GRIP
 from mind import FEEL, OWN_SECRET, SYSTEM, text
 from peoples import RACES, hears
 from village import Person, Village, DAY, YEAR
@@ -290,6 +291,8 @@ class LiveVillage(Village):
     def swing(self, to, t):
         """The player hits somebody."""
         me, q = self.player, self.by_id(to)
+        if me and self.captive(me, t):
+            return f"You can't fight: you are {self.plight(me, t).split(' and could')[0]}."
         if not self.lives or not q or not q.alive or q is me:
             return "There's nobody there."
         x, y, _ = self.at(q, t)
@@ -297,6 +300,111 @@ class LiveVillage(Village):
             return f"{q.name} is out of reach."
         me.t = t
         self.note_down({"t": round(t, 3), "text": self.blow(me, q, t), "big": True})
+
+    # ---- force, by the same rules as for everybody else ---------------------------------------------------------
+    def placed(self, q):
+        """Somebody else changed where the player is or what they can do, so the page starts again from here."""
+        if self.host and q.id == self.me:
+            if self.scheme and self.scheme["on"] and not q.led and self.captive(q, self.host.now):
+                self.stop_plan(self.host.now, "You couldn't go on.")
+            self.host.jump += 1
+
+    def force_hands(self, t):
+        """What the player can do by force here and now, like hands()."""
+        me = self.player
+        if not me or not self.drive or not self.lives or self.led(me):
+            return []
+        how = self.captive(me, t)
+        if how:
+            return [["struggle", "", None, {"held": "Struggle to get free", "tied": "Work at the ropes", "jail": "Work at the door"}[how]]] if how != "down" else []
+        near = sorted((q for q, *_ in self.near(me.x, me.y, t, 3, (me.id,)) if q.age >= 4), key=lambda q: math.dist(self.at(q, t)[:2], (me.x, me.y)))
+        mine = [q for q in self.alive() if q.led == me.id or q.grip.get(me.id, -1) > t]
+        jail, out = self.jail(), []
+        for q in dict.fromkeys(mine + near[:1]):
+            how, have, name = self.captive(q, t), q in mine, q.name
+            if not how or how == "down" or how == "held" and not have:
+                out.append(["stop", "", q.id, f"Help hold {name}" if how == "held" else f"Grab hold of {name}"])
+            if self.can_tie(q, t):
+                out.append(["tie", "", q.id, f"Tie {name} up"])
+            if how == "tied":
+                if q.led and jail and self.beside_building(me, jail):
+                    out.append(["lock", "", q.id, f"Lock {name} in the jail"])
+                out.append(["lead", "", q.id, f"Leave {name} here" if q.led == me.id else f"Take {name} with you"])
+            if how in ("held", "tied"):
+                out.append(["free", "", q.id, f"Untie {name}" if how == "tied" else f"Let go of {name}" if have else f"Pull them off {name}"])
+            if self.helpless(q, t):
+                armed = self.armed and self.armed[0] == q.id and t - self.armed[1] < 1
+                out.append(["kill", "", q.id, f"Kill {name} now" if armed else f"Kill {name}"])
+        if jail and self.beside_building(me, jail):
+            out += [["free", "", q.id, f"Let {q.name} out of the jail"] for q in self.alive() if q.cell == jail["id"]]
+        return out
+
+    armed = None  # whom the player is about to kill, and since when
+
+    def by_force(self, do, to, t):
+        """One of those. Returns why not, if it can't be done."""
+        if not any(k == do and i == to for k, _, i, _ in self.force_hands(t)):
+            return "You can't do that now."
+        me, q = self.player, self.by_id(to) if to else None
+        me.t = t
+        if do == "struggle":
+            if t - getattr(self, "tugged", -9) < (.04 if self.captive(me, t) == "held" else .2):
+                return "You need a moment before you can try again."
+            self.tugged, how = t, self.wriggle(me, t)
+        elif do == "stop":
+            how, _ = self.grab(me, q, t)
+        elif do == "tie":
+            how = self.bind(me, q, t)
+        elif do == "lead":
+            if q.led == me.id:
+                self.break_off(me, t)
+                how = f"You left {q.name} where they are, still tied up."
+            else:
+                self.still(q, t)
+                q.led, how = me.id, f"You have {q.name} by the rope. They come along when you walk."
+        elif do == "lock":
+            self.cut(q, t)
+            how = self.shut_in(me, q, t)
+        elif do == "free":
+            how = self.release(me, q, t)
+        elif self.armed and self.armed[0] == q.id and .12 < t - self.armed[1] < 1:
+            self.armed, how = None, self.slay(me, q, t)
+        elif self.armed and self.armed[0] == q.id and t - self.armed[1] < 1:
+            return "You need a moment."
+        else:  # everybody around gets a moment to step in, as with anybody else
+            self.armed = (q.id, t)
+            self.strike(q, t, f"{me.name} is about to kill you.")
+            self.seen_fight(me, q, t, f"{me.name} stand over {q.name}, about to kill them", first=True)
+            how = f"You stand over {q.name}. Everybody can see what you are about to do."
+        self.note_down({"t": round(t, 3), "text": how, "big": True})
+        L = self.lives.get(me.id)
+        if L:
+            self.jot(L, t, how)
+
+    def hold_on(self, t):
+        """The player keeps hold of whoever they grabbed as long as they stay close, and whoever they lead comes along."""
+        me = self.player
+        if not me or not self.drive or not self.lives:
+            return
+        for q in self.alive():
+            if q.grip.get(me.id, -1) > t:
+                if math.dist(self.at(q, t)[:2], (me.x, me.y)) < 2.8 and not self.captive(me, t):
+                    q.grip = {**q.grip, me.id: t + GRIP}
+                else:
+                    self.loosen_grip(me, t)
+            if q.led == me.id:
+                d, legs = math.hypot(me.x - q.x, me.y - q.y), self.legs[q.id]
+                if d > 1.5 and t > q.t:
+                    x, y, last = me.x - (me.x - q.x) / d * 1.2, me.y - (me.y - q.y) / d * 1.2, legs[-1] if legs else None
+                    if last and last[2] == "walk" and last[4].startswith("Being led") and t - last[1] < .1 and len(last[3]) < 200:
+                        last[3] += [round(x, 2), round(y, 2)]
+                        last[1] = round(t, 3)
+                    else:
+                        legs.append([round(q.t, 3), round(t, 3), "walk", [round(q.x, 2), round(q.y, 2), round(x, 2), round(y, 2)], f"Being led away by {me.name}"])
+                    q.x, q.y, q.t = x, y, t
+                elif t > q.t + .05:
+                    legs.append([round(q.t, 3), round(t, 3), "stand", [round(q.x, 2), round(q.y, 2)], "Tied up"])
+                    q.t = t
 
     def deliver(self, p, who, words, loud, thought=""):
         if self.led(p):  # the page shows what they say for the player
@@ -307,7 +415,7 @@ class LiveVillage(Village):
     scheme = None
 
     def led(self, p):
-        return self.host is not None and self.scheme is not None and self.scheme["on"] and p.id == self.me
+        return self.host is not None and p is not None and p.id == self.me and (p.led is not None or self.scheme is not None and self.scheme["on"])
 
     def take_orders(self, words, t):
         """The player says in their own words what they want done."""
@@ -452,7 +560,7 @@ class LiveVillage(Village):
         if c["do"] in work:
             return f"{work[c['do']]} for about {c['hours']:g} hour{'' if c['hours'] == 1 else 's'}"
         return {"say": f'{"Shout" if c["loud"] == "shout" else "Say"} to {to}: "{what}"', "go": f"Go to {what or who or 'your home'}", "eat": "Eat something", "rest": "Sit down for a while", "join": f"Go along with {who}", "give": f"Give {who} {what or 'some food'}",
-                "take": f"Load up: {what or 'food from the granary'}", "put": f"Unload {what or 'at the granary'}", "count": "Count what's in the granary", "teach": f"Teach {who}", "hit": f"Hit {who}", "stop": f"Hold {who} back", "run": f"Get away from {who}"}.get(c["do"], c["do"].capitalize())
+                "take": f"Load up: {what or 'food from the granary'}", "put": f"Unload {what or 'at the granary'}", "count": "Count what's in the granary", "teach": f"Teach {who}", "hit": f"Hit {who}", "stop": f"Grab {who} and hold on", "tie": f"Tie {who} up", "lock": f"Take {who} to the jail", "free": f"Set {who} free", "kill": f"Kill {who}", "struggle": "Try to get loose", "run": f"Get away from {who}"}.get(c["do"], c["do"].capitalize())
 
     def plan_seen(self):
         """The plan, for the page."""
@@ -556,6 +664,7 @@ class LiveVillage(Village):
         near = [q for q in self.reachable() if 15 < math.hypot(q[0] - self.fire[0], q[1] - self.fire[1]) < 22]
         built = lambda q: any(b["x"] - 3 < q[0] < b["x"] + b["w"] + 3 and b["y"] - 5 < q[1] < b["y"] + b["d"] + 3 for b in self.buildings)
         x, y = min(near, key=lambda q: (built(q), self.terrain[q[1]][q[0]] != ROAD, q[1], q[0]))
+        p.grip, p.tied, p.cell, p.led, p.down = {}, None, None, None, -1.0
         p.alive, p.left, p.t, p.x, p.y, p.moving = True, None, t, x + .5, y + .6, False
         self.legs[p.id], self.me = (self.legs.get(p.id) or []) + [[round(t, 3), round(t, 3), "stand", [round(p.x, 2), round(p.y, 2)], "Standing"]], p.id
         self.give_bed(p, t)
@@ -567,11 +676,20 @@ class LiveVillage(Village):
         p = self.guest
         if p:
             self.event(t, f"{p.name} says goodbye and leaves Alderford.", 3, (p.x, p.y), (p.id,))
+            self.break_off(p, t)
+            self.loosen_grip(p, t)
             p.alive, p.left = False, round(t, 2)
 
     def moved(self, x, y, moving, t):
-        """The player is here now. Walking through walls or water is not on."""
+        """The player is here now. Walking through walls or water is not on, and neither is walking off while somebody has hold of them."""
         p = self.player
+        how = self.captive(p, t)
+        if how == "jail":
+            b = self.buildings[p.cell]
+            if not (b["x"] < x < b["x"] + b["w"] and b["y"] < y < b["y"] + b["d"] - .9):
+                return False
+        elif how and math.hypot(x - p.x, y - p.y) > .02:
+            return False
         if not (0 < x < len(self.cost[0]) and 0 < y < len(self.cost) and self.cost[int(y)][int(x)]):
             return False
         L, d, here = self.legs[p.id], math.hypot(x - p.x, y - p.y), [round(x, 2), round(y, 2)]
@@ -650,6 +768,7 @@ class LiveVillage(Village):
 
     def tick(self, t, ahead):
         """Keep everyone who is talking where they are for a little longer."""
+        self.hold_on(t)
         p = self.player
         if p and not self.legs.get(p.id):  # a new piece of the recording has begun, and nobody else writes down where they are
             self.legs[p.id] = [[round(self.day * DAY, 3), round(t, 3), "sleep" if self.host.skip else "stand", [round(p.x, 2), round(p.y, 2)], "Asleep" if self.host.skip else "Standing"]]

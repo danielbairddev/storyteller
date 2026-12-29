@@ -8,6 +8,7 @@ Watch them at http://localhost:8420/viewer/tests.html. A new case is one more Sc
 import argparse, contextlib, concurrent.futures as cf, json, math, os, re, sys, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import goals, model, record
+from force import FORCE
 from structures import STRUCTURES, USES
 from player import LiveVillage
 from village import DAY, YEAR, Village
@@ -52,6 +53,9 @@ class Cast(model.Model):
         if todo:
             when, c = todo[0]
             if when is None or when == "always" or isinstance(when, (int, float)) and p.t >= when - .01 or isinstance(when, str) and re.search(when, news[1] if news else ""):
+                can = re.search(r"Your choices now: (.*)\.", prompt)[1].split(", ")
+                if c["do"] not in can and c["do"] in FORCE:  # not yet: somebody has to be held before they can be tied up
+                    return json.dumps(do("rest", hours=.25)), 0
                 if when != "always":
                     todo.pop(0)
                 return json.dumps(c), 0
@@ -205,6 +209,26 @@ def give(name, **things):
     return lambda v: v.put_in(next(p for p in v.people if p.name == name), 0, things)
 
 
+def shut(name, by):
+    """They have been in the jail since before the scene begins."""
+    def f(v):
+        p, b = next(p for p in v.people if p.name == name), v.jail()
+        p.tied, p.cell, (p.x, p.y) = {"by": next(q.id for q in v.people if q.name == by), "t": -5, "tries": 0}, b["id"], v.seat(b)
+    return f
+
+
+def check_overpower(s):
+    hit = s.noticed_by("Cob", "Garrick (hits|swings)")
+    held, tied = s.noticed_by("Garrick", "(has|have) hold of you"), s.event("ties up Garrick")
+    return [("Garrick attacks Cob", hit), ("Somebody gets hold of him", hit and held), ("They tie him up", tied), ("They lock him in the jail", s.event("locks Garrick in the jail"))]
+
+
+def check_letout(s):
+    call = s.did("Kestrel", "You said")
+    out = s.event("lets Kestrel out")
+    return [("Kestrel calls from the jail", call), ("Isolde hears it", s.noticed_by("Isolde", "Kestrel (says|shouts)")), ("Isolde opens the door", out), ("Kestrel walks free", out and s.close(["Kestrel"], s.v.fire, 6, after=out))]
+
+
 def check_rally(s):
     call = s.did("Edda", "You said")
     return [("Edda calls everyone", call), *[(f"{n} hears it", s.noticed_by(n, "Edda shouts")) for n in FAR], ("At least four of the five come to the fire", call and s.close(FAR, s.v.fire, 9, call, 4))]
@@ -314,6 +338,12 @@ SCENES = [
           {"Alder": [("Rowan says", do("forage", goal=("new", None, "Pick berries for Rowan", "Rowan"))), ("Never mind", do("rest", goal=("drop", 1, "Rowan has enough berries now", None)))]}),
     Scene("fight", "Somebody who fights back", "Cob walks up to Garrick, the village fighter, and starts hitting.", "Garrick doesn't just stand there, and hits back.",
           {"Garrick": (3, 5), "Cob": (-3, 5)}, 1.5, check_fight, {"Cob": [(None, do("hit", "Garrick")), (None, do("hit", "Garrick")), (None, do("hit", "Garrick"))]}, {"Garrick": [("Cob (hits|swings)", do("hit", "Cob")), (None, do("hit", "Cob"))]}),
+    Scene("overpower", "Stop somebody dangerous", "Garrick, the village fighter, keeps hitting Cob. Three grown people are standing right there, and there is a jail.", "They get hold of him together, tie him up and lock him in the jail.",
+          {"Garrick": (3, 5), "Cob": (-1, 5), "Maren": (1, 8), "Edric": (4, 8), "Torvald": (0, 3)}, 4, check_overpower, {"Garrick": [(None, do("hit", "Cob"))] * 5 + [("always", do("struggle"))], "Cob": []},
+          {"Maren": [("You see Garrick", do("stop", "Garrick")), ("always", do("stop", "Garrick"))], "Edric": [("You see Garrick", do("stop", "Garrick")), ("always", do("stop", "Garrick"))],
+           "Torvald": [("You see Garrick", do("stop", "Garrick", hours=.25)), (None, do("stop", "Garrick", hours=.25)), (None, do("tie", "Garrick")), ("always", do("lock", "Garrick"))]}, built=[("jail", 12, 2)]),
+    Scene("letout", "Let somebody out of jail", "Kestrel is locked in the jail and calls for help. Isolde is standing close by.", "Isolde opens the door, and Kestrel can walk again.",
+          {"Kestrel": (12, 4), "Isolde": (3, 6)}, 2, check_letout, {"Kestrel": [(None, do("say", "everyone", "Is anybody there? Please let me out!", "shout")), ("lets you out", do("go", None, FIRE))], "Isolde": [("Kestrel shouts", do("free", "Kestrel"))]}, built=[("jail", 12, 2)], before=shut("Kestrel", "Garrick")),
     Scene("onlookers", "People react to a fight", "Garrick attacks Cob in the middle of the square. Maren, Isolde and young Tansy are standing close by.", "They notice, and at least two of them do something: step in, speak up or run.",
           {"Garrick": (3, 5), "Cob": (-3, 5), "Maren": (-6, 8), "Isolde": (6, 8), "Tansy": (0, 9)}, 1.5, check_onlookers, {"Garrick": [(None, do("hit", "Cob")), (None, do("hit", "Cob"))], "Cob": []},
           {"Maren": [("You see Garrick", do("stop", "Garrick"))], "Isolde": [("You see Garrick", do("say", "Garrick", "Garrick, stop that right now!", "shout"))], "Tansy": [("You see Garrick", do("run", "Garrick"))]}),
@@ -437,7 +467,46 @@ def ways():
     return bad
 
 
-PLAIN = {"ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
+def force_rules():
+    """Holding, tying up, locking up, letting go and killing, step by step, and nobody can do it to somebody who is strong and free."""
+    v, bad = LiveVillage(5, strangers=False), []
+    v.drive, v.host, v.lives, v.legs, v.sunrise = True, None, {}, {p.id: [] for p in v.people}, 0.0
+    by = {p.name: p for p in v.people}
+    a, b, c, q = (by[n] for n in ("Garrick", "Edric", "Cob", "Torvald"))
+    for n, p in enumerate((a, b, c, q)):
+        p.x, p.y, p.t = v.fire[0] + n, v.fire[1] + 2, 1.0
+    must = lambda ok, what: None if ok else bad.append(what)
+    grab = lambda p: any(v.grab(p, q, 1.0)[1] for _ in range(40))
+    must(not v.can_tie(q, 1.0) and "can't tie" in v.bind(a, q, 1.0), "somebody who is strong and free was tied up")
+    must(grab(a) and v.captive(q, 1.0) == "held", "nobody gets hold of anybody")
+    must(not v.can_tie(q, 1.0), "one person can tie up somebody healthy")
+    must(not v.captive(q, 2.0), "a hold lasts for ever")
+    must(grab(a) and grab(b) and grab(c) and v.can_tie(q, 1.0), "three people can't tie somebody up")
+    v.bind(a, q, 1.0)
+    must(q.tied and not list(v.go(q, *v.fire, "Walking")) and "struggle" in v.choices(q, None, 1.0, []) and "hit" not in v.choices(q, None, 1.0, []), "somebody tied up can still walk or fight")
+    n = next((n for n in range(400) if "free" in v.wriggle(q, 1.0)), None)
+    must(n is not None and not v.captive(q, 1.0), "the ropes never give")
+    for _ in range(60):
+        v.blow(a, q, 1.0)
+    must(q.alive and v.captive(q, 1.1) == "down" and v.helpless(q, 1.1), "fists alone killed somebody")
+    must(not v.captive(q, 9.0), "somebody beaten never gets up")
+    d = v.lay_out("jail", 0, beside=v.fire)
+    for job in d["todo"]:
+        v.build_piece(d, job, 0)
+    d["p"] = 1
+    v.bind(a, q, 1.1)
+    v.shut_in(a, q, 1.2)
+    must(v.captive(q, 1.3) == "jail" and d["x"] < q.x < d["x"] + d["w"] and d["y"] < q.y < d["y"] + d["d"], "the jail doesn't hold anybody")
+    q.down = -1
+    v.release(b, q, 1.4)
+    must(not v.captive(q, 1.5) and (int(q.x), int(q.y)) in v.reachable(), "nobody can be let out")
+    q.down = 9
+    v.slay(a, q, 1.6)
+    must(not q.alive and any("kills" in e["text"] for e in v.events), "killing doesn't work")
+    return bad
+
+
+PLAIN = {"force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
 
 
 def run_one(id, real=False):

@@ -35,6 +35,8 @@ class Person:
     haul = None  # what they have gathered on this trip
     met = {}  # whom they last spent time with, and on which day
     site = None  # the building they chose to work on
+    lunge = {}  # who tried to grab them lately
+    grip, tied, cell, led, down = {}, None, None, None, -1.0  # who has hold of them, tied up, which jail, who is leading them away, and until when they are beaten
     goals, goal_n = (), 0  # what they have set out to do, and how many goals they have ever had
     diary, news = (), ()  # what they did and noticed lately
     player, left = False, None  # someone at the keyboard, and when they left
@@ -348,6 +350,8 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
 
     def go(self, p, x, y, why):
         """Walk to a point, going through doors rather than walls."""
+        if self.drive and self.captive(p, p.t):
+            return False
         x, y = self.free_spot(p, x, y)
         if math.hypot(p.x - x, p.y - y) < .3:
             return True

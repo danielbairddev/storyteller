@@ -19,6 +19,7 @@ STRUCTURES = {
     "library": dict(words=r"library|school|archive", size=(8, 6), made=("timber", "planks", "shingle"), inside=[("bookshelf", 0, 0, 1), ("bookshelf", 1, 0, 1), ("writing desk", 3, 0, 1), ("stool", 3, 1, 1), ("bench", 0, 2, 2)]),
     "bakery": dict(words=r"bakery|bakehouse", size=(8, 6), made=("timber", "flagstone", "shingle"), inside=[("bread oven", 0, 0, 2), ("dining table", 3, 0, 2), ("grain sacks", 5, 0, 1)]),
     "workshop": dict(words=r"workshop|forge|smithy", size=(8, 6), made=("timber", "packed earth", "shingle")),
+    "jail": dict(words=r"jail|prison|gaol|lockup|dungeon", size=(6, 6), made=("stone", "flagstone", "shingle"), inside=[("bench", 0, 0, 2), ("barrel", 3, 0, 1)]),
     "sheep pen": dict(words=r"\bpen\b|fold", size=(9, 7), made=("fence", None, None)),
     "bridge": dict(words=r"bridge", size=(0, 2), made=(None, "planks", None)),
     "fence": dict(words=r"fence", size=(7, 1), made=("fence", None, None)),
