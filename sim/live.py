@@ -19,10 +19,9 @@ from village import DAY, YEAR, Village
 
 RECORDINGS = os.path.join(ROOT, "recordings")
 HOUR = 20.0   # real seconds in an hour of village time at normal speed: people walk a metre and a half a second, and a day takes eight minutes
-SLOW = .125   # how much of that is left while you are in a conversation
+SLOW = .125   # with --rules: how much of that is left while you are in a conversation
 AWAY = 240    # real seconds without a key or the mouse before time stops
-CROWD = .35  # when everyone decides for themselves: while people close to you are making up their minds
-LISTEN = .25  # and while you are close enough to hear others talk
+LISTEN = .25  # with --rules: and while you are close enough to hear others talk
 PORT = 8421
 
 
@@ -90,13 +89,12 @@ class Host:
         self.base, self.changes, self.nchanges = v.piece, [], 0
         self.pump()
         self.now = v.day * DAY + (0 if v.player is None else .001)
-        self.limit, self.speed, self.skip, self.seen, self.rate = self.now, 1.0, v.day * DAY + 5.5 if not v.player else 0, 0.0, 0.0
-        self.hour = HOUR
-        self.swung, self.crowd = 0.0, False
+        self.limit, self.speed, self.skip, self.seen, self.rate = self.now, 1.0, v.day * DAY + 5.5 if not v.player and not v.drive else 0, 0.0, 0.0
+        self.hour, self.ahead, self.times = HOUR, .004, []  # times: how long the last decisions took, in real seconds
+        self.swung = 0.0
         self.tied = False  # the player's own pace follows the village's clock
         self.away = False  # nobody has touched the page for a while
         self.mind, self.mindver, self.mindat = None, 0, 0.0
-        self.easy, self.why = 1.0, ""  # how far time is held back because people are still deciding
         self.news = None  # something the player has to be told, such as the death of whoever they took over
         self.slow, self.stuck, self.driver = None, 0.0, None
         self.sent, self.typing, self.state, self.jump, self.walk, self.walkver, self.walkat = {}, 0.0, "open", 0, "", 0, 0.0
@@ -134,27 +132,8 @@ class Host:
     def pace(self):
         """Time slows down for conversations, because Qwen needs a few seconds for every reply. Returns how much, and why."""
         c, near = self.v.chat, self.earshot()
-        self.easy = 1.0
         if self.v.drive:
-            v = self.v
-            close = v.near_minds(self.now)
-            many = [v.by_id(i) for i, L in (v.lives or {}).items() if L.mull]
-            lag = max((self.now - p.t for p in many), default=0) / v.window
-            names = lambda l: ", ".join(p.name for p in l[:3]) + (f" and {len(l) - 3} more" if len(l) > 3 else "")
-            if v.scheme and v.scheme["asking"]:
-                self.slow = (CROWD, "you are working out how to do that")
-            elif close:
-                self.slow = (CROWD, f"{names(close)} {'is' if len(close) == 1 else 'are'} deciding what to do")
-            elif waiting := v.waiting_for_me():
-                self.slow = (CROWD, f"{names(waiting)} {'is' if len(waiting) == 1 else 'are'} waiting for your answer")
-            elif self.typing > time.time():
-                self.slow = (CROWD, "you are writing")
-            else:
-                self.slow = None
-                if lag > .35:  # ease off instead of running into a wall
-                    self.easy = max(.12, 1.25 - lag)
-                    if self.easy < .95:
-                        self.why = f"{names(sorted(many, key=lambda p: p.t))} {'is' if len(many) == 1 else 'are'} deciding what to do next"
+            self.slow = None  # the clock waits for nobody: whoever is thinking stands there or carries on, and pulse() says how many do
         elif c:
             self.slow = (SLOW, f"waiting for {c['asking'].name} to answer" if c["asking"] else f"you are talking with {c['q'].name}")
         elif near:
@@ -200,13 +179,13 @@ class Host:
                     player_is("talking")
             now = time.monotonic()
             dt, last = min(.2, now - last), now
-            if self.state != "open" or time.time() - self.seen > 6 or self.away:
+            if self.state != "open" or time.time() - self.seen > 6 or self.away or self.waiting and self.v.drive:  # without the model everybody would only stand about
                 self.rate = 0.0
                 continue
             v = self.v
             if self.skip and self.now >= self.skip:
                 self.skip = 0
-            rate = (4.0 if v.player else 9.0) if self.skip else self.slow[0] / HOUR if self.slow else self.speed * self.easy / HOUR
+            rate = (4.0 if v.player else 9.0) if self.skip else self.slow[0] / HOUR if self.slow else self.speed / HOUR
             t = min(self.now + dt * rate, self.limit, self.skip or 1e9)
             self.rate = rate if t > self.now else 0.0
             self.stuck = 0.0 if t > self.now or self.skip and t >= self.skip else self.stuck + dt
@@ -225,10 +204,9 @@ class Host:
                     if self.state != "open":
                         self.finish(day)
                         return
-                    ahead = max(.004 if v.drive else .05, self.rate * .4)
+                    ahead = self.ahead = max(.004 if v.drive else .05, self.rate * .4)
                     v.tick(self.now, ahead)
                     self.pace()
-                    self.crowd = v.drive and bool(v.near_minds(self.now))
                     until, over = time.monotonic() + .012, False
                     while when <= self.now + ahead and time.monotonic() < until:
                         when = next(day, None)
@@ -284,6 +262,9 @@ class Host:
         v = self.v
         for c in list(v.open):
             c["order"] = c["order"][:len(c["lines"])] or c["order"][:1]
+        for L in (v.lives or {}).values():
+            if L.aside:
+                L.mull = L.aside = L.urgent = L.late = False
         v.host = None  # from here on it is an ordinary season: talks are worked out each evening, side by side
         for _ in day:
             pass
@@ -292,6 +273,15 @@ class Host:
             v.step()
             self.midnight(last=True)
         self.state = "done"
+
+    def took(self, sec):
+        """A villager was asked and has answered."""
+        self.times = [*self.times, sec][-40:]
+
+    def pulse(self):
+        """How well the model keeps up: how many are thinking this moment, and how long that usually takes."""
+        L = [L for L in (self.v.lives or {}).values() if not L.auto and not L.gone]
+        return {"thinking": sum(l.mull for l in L), "of": len(L), "idle": sum(l.mull and not l.aside for l in L), "sec": round(sorted(self.times)[len(self.times) // 2], 1) if self.times else None}
 
     # ---- the page ------------------------------------------------------------------------------------------
     def tail(self, key, whole=False):
@@ -333,10 +323,10 @@ class Host:
     def brief(self):
         v, me = self.v, self.v.player
         talks = [v.heard_as(c) for c in self.earshot()]
-        slow = {"to": 0, "why": "nobody has touched this page for a few minutes. Move the mouse to carry on"} if self.away else {"to": 0, "why": self.why or "the village is working out what happens next"} if self.stuck > .4 and self.state == "open" else {"to": self.slow[0], "why": self.slow[1]} if self.slow and not self.skip else {"to": round(self.easy, 2), "why": self.why} if self.easy < .9 and self.state == "open" else None
+        slow = {"to": 0, "why": "nobody has touched this page for a few minutes. Move the mouse to carry on"} if self.away else {"to": 0, "why": f"the model isn't answering ({self.waiting}). Everything waits until it is back"} if self.waiting and v.drive else {"to": 0, "why": "the village is working out what happens next"} if self.stuck > .4 and self.state == "open" else {"to": self.slow[0], "why": self.slow[1]} if self.slow and not self.skip else None
         chat = v.chat or v.said_last
-        return {"now": round(self.now, 4), "rate": self.rate, "speed": self.speed, "skip": bool(self.skip), "busy": self.busy(), "slow": slow, "state": self.state, "waiting": self.waiting, "today": v.frame(), "day": v.day,
-                "me": me and {"id": me.id, "x": v.at(me, self.now)[0], "y": v.at(me, self.now)[1], "jump": self.jump, "home": v.buildings[me.home]["kind"], "bed": me.bed, "villager": not me.player}, "mindver": self.mindver, "news": self.news, "talks": talks, "chat": v.heard_as(chat) if chat else None, "drive": v.drive, "feed": list(v.feed), "hint": v.idea, "plan": v.plan_seen() if v.drive else None, "deciding": [p.id for p in v.near_minds(self.now)], "health": round(me.health) if me else None, "walkver": self.walkver, "mver": self.mver}
+        return {"now": round(self.now, 4), "rate": self.rate, "speed": self.speed, "skip": bool(self.skip), "busy": self.busy(), "pulse": self.pulse() if v.drive else None, "slow": slow, "state": self.state, "waiting": self.waiting, "today": v.frame(), "day": v.day,
+                "me": me and {"id": me.id, "x": v.at(me, self.now)[0], "y": v.at(me, self.now)[1], "jump": self.jump, "home": v.buildings[me.home]["kind"], "bed": me.bed, "villager": not me.player}, "mindver": self.mindver, "news": self.news, "talks": talks, "chat": v.heard_as(chat) if chat else None, "drive": v.drive, "feed": list(v.feed), "hint": v.idea, "plan": v.plan_seen() if v.drive else None, "deciding": [p.id for p in v.near_minds(self.now)], "health": round(me.health) if me else None, "carry": v.carrying(me) if me and v.drive else None, "walkver": self.walkver, "mver": self.mver}
 
     looked = None
 
@@ -478,6 +468,8 @@ class Host:
             v.end_chat("")
         elif what == "sleep":
             me, h = v.player, self.now % DAY
+            if v.drive:
+                return {"error": "There is no night to sleep through any more."}
             if 5 <= h < 18:
                 return {"error": "It's too early to go to bed."}
             v.end_chat("")
@@ -498,6 +490,11 @@ class Page(Handler):
         path = self.path.split("?")[0]
         if path == "/live/info":
             return self.reply({"name": self.host.name, "state": self.host.state, "origin": self.host.origin})
+        if path == "/" and "run=" not in self.path:  # the front page belongs to serve.py. Here there is only the village itself
+            self.send_response(302)
+            self.send_header("Location", "/play")
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
         if path == "/play":
             self.path = "/viewer/index.html"
         super().do_GET()

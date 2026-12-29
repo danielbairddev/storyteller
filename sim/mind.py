@@ -283,7 +283,7 @@ class Minds:
         st = f"You last heard the granary held about {p.stores[0]} days of food, {max(0, self.day - p.stores[1])} days ago. For this time of year that is {'worryingly little' if p.stores[0] < usual * .45 else 'less than usual, but no cause for alarm yet' if p.stores[0] < usual * .75 else 'normal, since people bring in fresh food every day' if p.stores[0] < usual * 1.4 else 'plenty'}." if p.stores else "You don't know how full the granary is."
         se, d = self.season, self.day % 24 + 1
         next_season = f"{SEASONS[(se + 1) % 4]} comes in {25 - d} days"
-        out.append(f"NOW: day {d} of 24 of {SEASONS[se]}, {next_season}, {'morning' if t % 24 < 11 else 'midday' if t % 24 < 14 else 'afternoon' if t % 24 < 18 else 'evening'}, {self.weather['sky']}, {self.weather['temp']} degrees. You are {body}. {st}")
+        out.append(f"NOW: day {d} of 24 of {SEASONS[se]}, {next_season}, {'' if self.nightless is not None else 'morning, ' if t % 24 < 11 else 'midday, ' if t % 24 < 14 else 'afternoon, ' if t % 24 < 18 else 'evening, '}{self.weather['sky']}, {self.weather['temp']} degrees. You are {body}. {st}")
         return "\n".join(x for x in out if x)
 
     # ---- talk --------------------------------------------------------------------------
@@ -521,7 +521,7 @@ class Minds:
         for p in grown:
             w, why = max(p.urge, default=(0, ""), key=lambda u: u[0])
             if p.hunger > 20:
-                w, why = max((w, why), (5, "You went to bed hungry."), key=lambda u: u[0])
+                w, why = max((w, why), (5, "You have been going hungry." if self.nightless is not None else "You went to bed hungry."), key=lambda u: u[0])
             elif p.stores and p.stores[0] < 8 and self.day - p.stores[1] < 4:
                 w, why = max((w, why), (4, f"The granary holds only about {p.stores[0]} days of food."), key=lambda u: u[0])
             if w >= 4 and self.day - p.last_choice >= 4:
@@ -534,7 +534,7 @@ class Minds:
                          + '\nReply with JSON: {"thought": your private reasoning, 1-3 sentences; "do": one choice; "who": a name or null; "about": a few words; "days": 1-6; "remember": one sentence, third person with names, about what you decided}' + self.ref() + "\nKIND:decide", "low", self.check_choice))
             who.append((p, "choice", why))
         for p in back:
-            jobs.append((SYSTEM, self.person_card(p, t) + f"\n\nIt is early and quiet, and you look back over the last season. {self.menu(p)}"
+            jobs.append((SYSTEM, self.person_card(p, t) + f"\n\nIt is {'quiet for once' if self.nightless is not None else 'early and quiet'}, and you look back over the last season. {self.menu(p)}"
                          + '\nReply with JSON: {"thought": what is truly on your mind, 1-3 sentences; "story": your life so far retold in 3-5 sentences, third person, keeping what still matters and letting the rest go; "want": what you want most now, as a short phrase that completes "You want ..."; "do": one choice for the coming days; "who": a name or null; "about": a few words; "days": 1-6; "remember": one sentence, third person}' + self.ref() + "\nKIND:year", "high", self.check_choice))
             who.append((p, "looking back", ""))
         if jobs:

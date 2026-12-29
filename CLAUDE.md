@@ -27,7 +27,8 @@ A viewer on the desktop's TV shows the village live by reading our requests to Q
 - http://localhost:8420 opens the world named in `recordings/.world`. That is the user's own. Never test in it: copy a recording under a name starting with `test-`, on another port, with `--behind`.
 - `sim/drive.py` lets villagers choose every action (`KIND:act`). `--rules` brings back the old routine in `run.py` and `live.py`.
 - `sim/record.py` writes recordings for both `run.py` and `live.py`. After changing the engine, check that the same seed still gives the same recording.
-- When time slows down or stops in a live world, the page must say why.
+- A live world runs in real time: its clock must never wait for somebody to make up their mind. It only stops when the model is out of reach or nobody is there, and the page must say why.
+- There is no day and night and nobody sleeps, except with `--rules` and in recordings from before that change.
 
 ## This repository is public
 

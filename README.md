@@ -61,12 +61,14 @@ Open http://localhost:8420. It opens the same world every time, right where you 
 - Walk with WASD, the arrow keys or by clicking. Hold Shift to run.
 - Press Enter to speak to everyone near, or E for whoever is closest. Pick who you speak to. Start with `/shout` to be heard across the village, or `/whisper` for only those right beside you. F hits whoever is right beside you.
 - Write what you want done, such as "get food from the granary", and press **Do it** (Shift Enter). Qwen works out the steps from what your character knows, and they carry them out. Walk anywhere to take over again.
-- **My pace** ties your walking and actions to the village's clock, or lets you move freely while it slows down.
+- **My pace** ties your walking and actions to the village's clock when you speed it up, or keeps you at a normal pace.
 - Walk in as a stranger, as someone they trust, or, for testing, as a god.
 - People who go along with you keep up with your pace.
-- While people close to you are deciding, or you are writing, time slows to a third and a badge by the clock says who it is waiting for. The bar at the bottom shows what Qwen is working on.
+- The village runs in real time and never waits for anybody to think. The bar at the bottom shows how many are making up their mind and how long that takes. If the model can't be reached, time stops and a badge by the clock says so.
+- There is no day and night. A "day" is eight minutes and only counts the weather, the crops and the saves.
+- To see how well another model would do, load it and open http://localhost:8420/viewer/models.html.
 - **Debug** lists every action as it is chosen, with the thought, the result, the raw reply and exactly what that person was told.
-- Time stands still while the page is closed. The world is saved every midnight, so if the program stops in between, it goes back to the last midnight.
+- Time stands still while the page is closed. The world is saved at the start of every day, so if the program stops in between, it goes back to that.
 - **Look back** opens the days that have passed as a recording. **Branch off here** starts a new world from any saved day, which then becomes the one that http://localhost:8420 opens. Your old world stays in `recordings/`.
 
 By hand:

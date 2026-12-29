@@ -1,5 +1,5 @@
 """Writes a world down piece by piece, for playback and for carrying on later. Used by run.py and live.py."""
-import gzip, json, os, pickle
+import gzip, json, math, os, pickle
 from peoples import RACES, TONGUES
 from village import DAY, YEAR
 
@@ -16,7 +16,7 @@ def write(path, data):
 def describe(v):
     """The people, animals and buildings, as the viewer wants them."""
     return {
-        "origin": getattr(v, "origin", None),
+        "origin": getattr(v, "origin", None), "nightless": v.nightless,
         "people": [{"id": p.id, "name": p.name, "sex": p.sex, "race": p.race, "dob": round(p.dob, 1), "came": p.came, "left": p.left, "player": p.player, "grown": RACES[p.race]["grown"], "old": RACES[p.race]["old"], "role": p.role, "home": p.home, "partner": p.partner, "parents": p.parents,
                     "bed": p.bed, "born": p.born, "died": p.died, "nature": p.nature, "secret": p.secret} for p in v.people],
         "animals": [{"id": x["id"], "k": x["k"], "died": x["died"], "born": x.get("born")} for x in v.animals],
@@ -29,6 +29,21 @@ def map_of(v):
             "objects": v.objects, "fields": [{k: f[k] for k in ("x", "y", "crop")} for f in v.fields], "ruins": v.world["ruins"], "village": v.world["village"]}
 
 
+def leg_at(leg, t):
+    """Where somebody is at time t of one leg."""
+    q = leg[3]
+    if leg[2] != "walk" or len(q) < 4:
+        return tuple(q[:2])
+    pts = list(zip(q[::2], q[1::2]))
+    seg = [math.dist(a, b) for a, b in zip(pts, pts[1:])]
+    d = (t - leg[0]) / max(1e-6, leg[1] - leg[0]) * sum(seg)
+    for (a, b), s in zip(zip(pts, pts[1:]), seg):
+        if d <= s and s:
+            return round(a[0] + (b[0] - a[0]) * d / s, 2), round(a[1] + (b[1] - a[1]) * d / s, 2)
+        d -= s
+    return pts[-1]
+
+
 def open_piece(v):
     """How everything stands as a new piece begins."""
     v.piece = {"t0": v.day * DAY, "start": {"o": dict(v.changed), "f": "".join(str(f["stage"]) for f in v.fields), "seen": v.new_maps(True),
@@ -37,13 +52,19 @@ def open_piece(v):
 
 def close_piece(v, out, n):
     """Write the finished piece and its share of the logs, then clear them from memory."""
+    end, over = v.day * DAY, {}
+    for k, legs in v.legs.items() if v.nightless is not None else ():  # whatever goes on past the end of this piece belongs to the next one too
+        late = [l for l in legs if l[1] > end + .001]
+        if late:
+            over[k] = [v.split(l, end, leg_at(l, end))[1] if l[0] < end else l for l in late]
+            v.legs[k] = [l for l in legs if l[1] <= end + .001] + [v.split(l, end, leg_at(l, end))[0] for l in late if l[0] < end]
     write(os.path.join(out, f"chunk_{n:05d}.json"), {**v.piece, "t1": v.day * DAY, "legs": v.legs, "changes": sorted(v.changes, key=lambda c: c[0]), "days": v.frames})
     for name, attr in LOGS.items():
         with open(os.path.join(out, name), "a") as f:
             for e in sorted(getattr(v, attr), key=lambda e: e["t"]):
                 f.write(json.dumps(e, separators=(",", ":")) + "\n")
     here = {x.id for x in v.people if x.alive} | {x["id"] for x in v.animals if x["alive"]}
-    v.legs = {k: [] for k in v.legs if k in here}
+    v.legs = {k: over.get(k, []) for k in v.legs if k in here}
     v.changes, v.events, v.frames, v.log, v.lore_log, v.piece = [], [], [], [], [], None
 
 

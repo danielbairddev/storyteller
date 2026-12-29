@@ -393,5 +393,7 @@ class Kin:
             yield from self.stay(p, p.t + self.r.uniform(.6, 1.3), "play" if p.child else "build", "Putting up a shelter")
         yield from self.go(p, *self.seat(b), "Eating what they brought with them")
         yield from self.stay(p, p.t + .8, "eat", "Eating what they brought with them")
+        if self.nightless is not None:
+            return
         yield from self.go(p, *p.bed, "Going to bed")
         yield from self.stay(p, t0 + 24, "sleep", "Asleep at home")

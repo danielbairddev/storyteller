@@ -3,6 +3,8 @@ import json, os, re, subprocess, sys, time, urllib.parse, urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(ROOT, "sim"))
+import compare
 KINDS = {b"\x89PNG": "png", b"\xff\xd8\xff": "jpeg", b"RIFF": "webp"}
 
 
@@ -49,6 +51,18 @@ def teller(run):
     return {"running": True} if code is None else {"running": False, **({"error": "The storyteller stopped early. See recordings/.story.log."} if code else {})}
 
 
+TESTER = []  # the test of a model that is going on, or the last one, and what went wrong
+
+
+def tester():
+    if not TESTER:
+        return {"running": False}
+    code = TESTER[0].poll()
+    if code:
+        TESTER[1] = TESTER[1] or (TESTER[0].stderr.read().strip().split("\n") or [""])[-1]
+    return {"running": code is None, "error": TESTER[1]}
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=ROOT, **k)
@@ -77,6 +91,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply([d for d in sorted(os.listdir(base)) if os.path.exists(os.path.join(base, d, "manifest.json"))])
         if path == "/api/story":
             return self.reply(teller(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("run", [""])[0]))
+        if path == "/api/models":
+            return self.reply({**compare.results(), **tester()})
         if path == "/":
             self.path = "/viewer/index.html" if "run=" in self.path else "/viewer/enter.html"
         elif not re.match(r"/(viewer|recordings|sprites|samples)/[^.]", path) or path.endswith((".pickle", ".gz")):
@@ -90,7 +106,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         """Open the world you live in, or start a new one that branches off a recording."""
-        if self.path not in ("/api/world", "/api/jump", "/api/story") or not self.from_here():
+        if self.path not in ("/api/world", "/api/jump", "/api/story", "/api/models") or not self.from_here():
             return self.reply({"error": "not found"}, 404)
         try:
             d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 10_000)) or b"{}")
@@ -98,6 +114,13 @@ class Handler(SimpleHTTPRequestHandler):
         except (ValueError, TypeError, AttributeError):
             return self.reply({"error": "That request couldn't be read."}, 400)
         base = os.path.join(ROOT, "recordings")
+        if self.path == "/api/models":
+            label, think = " ".join(str(d.get("label", "")).split())[:40], d.get("think", "none")
+            if not label or think not in ("none", "low", "medium", "high"):
+                return self.reply({"error": "Give the model a name first."}, 400)
+            if not tester()["running"]:
+                TESTER[:] = [subprocess.Popen([sys.executable, os.path.join(ROOT, "sim", "compare.py"), "--label", label, "--think", think], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True), ""]
+            return self.reply(tester())
         if self.path == "/api/story":
             if not re.fullmatch(r"[\w-]+", run) or not os.path.exists(os.path.join(base, run, "minds.json")):
                 return self.reply({"error": "There is nothing to tell about this recording."}, 400)

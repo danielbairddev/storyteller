@@ -4,6 +4,7 @@ from drive import Drive
 from kin import Kin
 from knowhow import Knowhow
 from mind import Minds, JOBS
+from pack import Pack
 from peoples import RACES
 from sight import Sight
 from world import make_world, W, H, DEEP, SHALLOW, ROCK, FOREST, SAND, GRASS, MARSH, ROAD, EARTH, FIELD, BRIDGE
@@ -27,6 +28,9 @@ BEDS = {"single bed", "double bed", "baby's cradle", "straw sleeping mat"}
 class Person:
     moving = False
     haste, aim, ate = 1, "", -1  # when they decide for themselves: running, what they mean to do, and the last day they ate
+    fed = going = None  # when they last ate, and what they were doing when the day ended
+    pack = bag = None  # what they carry, and what they carry it in
+    diary, news = (), ()  # what they did and noticed lately
     player, left = False, None  # someone at the keyboard, and when they left
 
     def __init__(s, pid, name, sex, age, role, home, skill, race="human"):
@@ -43,9 +47,10 @@ class Person:
     infant = property(lambda s: s.age < 3)
 
 
-class Village(Drive, Sight, Minds, Kin, Knowhow):
+class Village(Pack, Drive, Sight, Minds, Kin, Knowhow):
     PLANS, HOMES = PLANS, HOMES
     real_time, host, piece, today = False, None, None, None
+    nightless = None  # the day from which on there is no day and night any more
 
     def __init__(self, seed=7, model=None, talks=2, choices=2, strangers=True):
         self.seed, self.r, self.strangers = seed, random.Random(seed), strangers
@@ -407,6 +412,8 @@ class Village(Drive, Sight, Minds, Kin, Knowhow):
     def hours(self):
         """One day, a move at a time. Each yield gives a time, and everything before it is settled."""
         d, t0, r = self.day, self.day * DAY, self.r
+        if self.drive and self.model and self.nightless is None:
+            self.nightless = d
         self.legs = {k: v for k, v in self.legs.items()}
         season = self.season
         base = [9, 19, 10, -1][season] + 4 * math.sin((d % 24) / 24 * math.pi)
@@ -958,11 +965,12 @@ class Village(Drive, Sight, Minds, Kin, Knowhow):
 
     # ---- hunger, illness, birth and death -------------------------------------
     def eat(self, t0):
-        lack = {}
+        lack, rots = {}, {}
+        alone = lambda q: self.drive and q.fed is not None and q.age >= 5 and not q.ill and q.health >= 25  # they see to their own meals
         for b in self.buildings:
-            mouths = sum(.35 if q.infant else .65 if q.child else 1.0 for q in self.alive() if q.home == b["id"])
+            mouths = sum(.35 if q.infant else .65 if q.child else 1.0 for q in self.alive() if q.home == b["id"] and not alone(q))
             if mouths:
-                if not self.able(b["id"]):  # nobody at home is well enough, so neighbours bring food
+                if self.nightless is not None or not self.able(b["id"]):  # nobody at home is well enough, so neighbours bring food
                     for k in self.food:
                         use = min(self.food[k], max(0, mouths - b["pantry"]))
                         self.food[k] -= use
@@ -982,6 +990,9 @@ class Village(Drive, Sight, Minds, Kin, Knowhow):
                 rot *= .6
             rot += crammed
             self.food[k] *= 1 - rot
+            rots[k] = rot
+        if self.drive:
+            self.packs_overnight(rots)
         if self.season < 2 and self.can("cheese"):
             self.food["meat"] += .3 * sum(a["alive"] and a["k"] == "sheep" for a in self.animals)
         cold = self.season == 3
@@ -989,15 +1000,15 @@ class Village(Drive, Sight, Minds, Kin, Knowhow):
         self.wood = max(0, self.wood - homes / 6 * (4.2 if cold else 1.4) * (.8 if self.can("cloaks") else 1))
         for p in self.alive():
             mine = lack.get(p.home, 0)
-            if self.drive and p.ate != self.day and p.age >= 5 and not p.ill and not p.player:
-                mine = 1  # they never sat down to eat
+            if alone(p):
+                mine = 1 if p.fed < t0 and not p.player else 0  # they haven't eaten for a whole day
             p.hunger = min(100, p.hunger + 16 * mine) if mine > .02 else max(0, p.hunger - 14)
             p.health += -4 if p.hunger > 70 else -1.5 if p.hunger > 40 else 1.5
             if cold and self.wood <= 0:
                 p.health -= 2
             p.health = min(82 if p.frail else 100, p.health)
         if short > .3:
-            self.once(f"hungry{self.day // 12}", t0 + 19, "The stores are empty and people go to bed hungry.", 3, self.fire)
+            self.once(f"hungry{self.day // 12}", t0 + 19, "The stores are empty and people go hungry." if self.nightless is not None else "The stores are empty and people go to bed hungry.", 3, self.fire)
 
     def night(self, t0):
         r = self.r
@@ -1025,7 +1036,7 @@ class Village(Drive, Sight, Minds, Kin, Knowhow):
                     self.event(t0 + 22.5, "Wolves come to the sheep pen, but the watch drives them off.", 2, a["home"])
                 else:
                     self.kill_animal(a, t0 + 22.5)
-                    self.event(t0 + 22.5, "Wolves take a sheep in the night.", 3, a["home"])
+                    self.event(t0 + 22.5, "Wolves take a sheep while nobody is looking." if self.nightless is not None else "Wolves take a sheep in the night.", 3, a["home"])
 
     def die(self, p, t, how):
         p.alive, p.died = False, round(t, 2)

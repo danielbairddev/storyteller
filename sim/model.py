@@ -174,7 +174,7 @@ def fake(system, prompt, effort):
         do = re.search(r"Your choices now: (.*)\.", prompt)[1].split(", ")
         near = re.findall(r"(\w+) \([^)]*\), \d+ steps", prompt)
         k = "say" if n % 3 == 0 and near else do[n // 7 % len(do)]
-        k = "eat" if "eaten yet" in prompt and n % 4 == 1 else "sleep" if "time for bed" in prompt and n % 2 else k
+        k = "eat" if ("do with a meal" in prompt or "too long ago" in prompt) and n % 4 == 1 else k
         return json.dumps({"thought": "(canned) Let's see.", "do": k, "who": "everyone" if n % 5 == 0 and k == "say" else near[n % len(near)] if near else "Cob", "what": "(canned) Come with me to the river." if k in ("say", "court") else "river",
                            "loud": ["normal", "normal", "quiet", "shout"][n // 3 % 4], "hours": 1 + n % 3, "aim": None, "remember": "(canned) Something happened." if n % 9 == 0 else None, "feel": {"who": near[0], "by": n % 5 - 2, "why": "(canned)"} if near and n % 6 == 0 else None}), 60
     if kind == "order":

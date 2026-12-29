@@ -176,7 +176,7 @@
    "status": "you",
    "area": "Player",
    "title": "Your world: step in and out whenever you like",
-   "note": "http://localhost:8420 opens the same world every time. Leave and come back as yourself. Time stands still while nobody is there. If the program stops, it goes back to the last midnight.",
+   "note": "http://localhost:8420 opens the same world every time. Leave and come back as yourself. Time stands still while nobody is there. If the program stops, it goes back to the start of that day.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -508,10 +508,10 @@
    "id": 52,
    "status": "built",
    "area": "Player",
-   "title": "Time slows for conversations and says why",
-   "note": "1/8 speed while you talk, 1/4 while you listen. The bar shows what Qwen is working on.",
+   "title": "The clock slowed down for conversations",
+   "note": "Replaced: the village now runs in real time and waits for nobody.",
    "stage": 3,
-   "updated": "2026-12-28"
+   "updated": "2026-12-29"
   },
   {
    "id": 53,
@@ -526,8 +526,8 @@
    "id": 54,
    "status": "weak",
    "area": "Player",
-   "title": "You can't do anything but walk, look, talk and sleep yet",
-   "note": "You can walk, look, talk, shout, lead people, hit and sleep by hand. Work, carrying food, eating and giving only happen through \"Do it\" (see: Tell your character what to do).",
+   "title": "You can't do anything by hand but walk, look, talk and hit yet",
+   "note": "Work, eating, giving and carrying only happen through \"Do it\" (see: Tell your character what to do).",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -536,7 +536,7 @@
    "status": "next",
    "area": "Player",
    "title": "Give your character things to do",
-   "note": "First version: write it and press Do it. Still missing: doing these things by hand, getting hungry, and carrying things yourself.",
+   "note": "First version: write it and press Do it, which now includes loading up, giving and unloading. Still missing: doing these things by hand, and getting hungry.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -653,7 +653,7 @@
    "status": "built",
    "area": "Player",
    "title": "Choose your own pace: free, or tied to village time",
-   "note": "The \"My pace\" button. In village time your walking, blows and words slow down, stop and speed up with everyone else.",
+   "note": "The \"My pace\" button. In village time your walking, blows and words speed up and stop with everyone else.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -698,7 +698,70 @@
    "status": "weak",
    "area": "Minds",
    "title": "People talk more than they do",
-   "note": "In a busy day with Qwen, 276 of 519 decisions were to say something. Groups can say \"let's go\" several times before anybody walks.",
+   "note": "In a busy day with Qwen, 276 of 519 decisions were to say something. Groups can say \"let's go\" several times before anybody walks. People now keep walking when they overhear something, which should help. Not yet checked with Qwen.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 79,
+   "status": "built",
+   "area": "Speed",
+   "title": "Real time: the clock never waits for anyone to think",
+   "note": "Whoever is thinking stands there or carries on, and the bar shows how many. With a pretend 3-second model, time runs at 1.00 of normal speed instead of 0.42. Not yet tried with Qwen.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 80,
+   "status": "built",
+   "area": "World",
+   "title": "No day and night, and nobody sleeps",
+   "note": "A day only counts the weather, crops, stores and saves. Old recordings still show their nights.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 81,
+   "status": "built",
+   "area": "World",
+   "title": "Everyone carries things: food, firewood, baskets and backpacks",
+   "note": "The limit depends on build and bag. People eat what they carry, wherever they are, and can load up, unload, hand things over and make bags. Not yet tried with Qwen.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 82,
+   "status": "next",
+   "area": "World",
+   "title": "More to carry: tools, goods, and what people gather",
+   "note": "Gathered food still goes straight to the granary. Tools, weapons, robbing somebody, slow walking under a heavy load, and drawing the bags on people are missing too.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 83,
+   "status": "you",
+   "area": "Qwen",
+   "title": "Compare models side by side",
+   "note": "http://localhost:8420/viewer/models.html puts the same 40 moments from your village to whichever model is running. Give it a name and press Test it, for every model you try.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 84,
+   "status": "next",
+   "area": "Speed",
+   "title": "Real time for a whole city",
+   "note": "100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 85,
+   "status": "next",
+   "area": "TV viewer",
+   "title": "Tell the TV viewer about the new wording",
+   "note": "No hours, bedtime or sleep any more, a line on what people carry, and new choices take, put and give. The note is written, and goes out when the desktop is back.",
    "stage": 3,
    "updated": "2026-12-29"
   }

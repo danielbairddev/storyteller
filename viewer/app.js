@@ -43,6 +43,7 @@ function at(id, time, c) {
   for (let i = 0; i < segs.length; i++) { if (d <= segs[i] || i === segs.length - 1) { const k = segs[i] ? Math.min(1, d / segs[i]) : 0, j = i * 2, dx = p[j + 2] - p[j], dy = p[j + 3] - p[j + 1]; return { x: p[j] + dx * k, y: p[j + 1] + dy * k, act: f >= 1 ? "stand" : "walk", why, dx, dy, dist: f * len, leg: a, L }; } d -= segs[i]; }
 }
 const clock = h => `${String(Math.floor(h % 24)).padStart(2, "0")}:${String(Math.floor(h % 1 * 60)).padStart(2, "0")}`;
+const nightless = time => M.nightless != null && time >= M.nightless * DAY; // from this day on, a day only counts the weather and the seasons
 const season = time => Math.floor(time / DAY) % M.yearDays / 24 | 0;
 const dateOf = time => { const d = Math.floor(time / DAY); return `Day ${d % 24 + 1} of ${SEASONS[season(time)]}, year ${Math.floor(d / M.yearDays) + 1}`; };
 const latest = (rows, i, v, id, time, start) => { let out = start; for (const r of rows || []) if (r[i] === id && r[0] <= time) out = r[v]; return out; };
@@ -120,7 +121,7 @@ function bubble(s) {
 }
 function sight(s) { // the world as the selected person knows it
   const who = live ? live.me : sel?.p; if (!eyes || !who) return; const a = at(who, t, s.c); if (!a) return; const i = Math.max(0, Math.floor((t - s.c.t0) / DAY)); let packed = live ? live.seen : s.c.start.seen?.[who]; if (!live) for (let d = 0; d < i; d++) packed = s.c.days[d]?.seen?.[who] || packed; packed ||= s.c.days[i]?.seen?.[who];
-  mind.fog(ctx, map, mind.unpack(packed), a.act === "sleep" ? null : mind.view(a.x, a.y, mind.rangeAt(t, s.day.sky, season(t) === 3), map, s.wall, S.v), sx(0), sy(0), cam.z);
+  mind.fog(ctx, map, mind.unpack(packed), a.act === "sleep" ? null : mind.view(a.x, a.y, mind.rangeAt(nightless(t) ? 12 : t, s.day.sky, season(t) === 3), map, s.wall, S.v), sx(0), sy(0), cam.z);
   ctx.font = "600 12px Avenir Next, sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "#0e1016"; for (const [n, q] of Object.entries(mind.mindAt(who, t).places)) { const T = q.by ? `${n}?` : n; ctx.strokeText(T, sx(q.x), sy(q.y)); ctx.fillStyle = q.by ? "#c9b98a" : "#ffe2a0"; ctx.fillText(T, sx(q.x), sy(q.y)); }
 }
 function render(s, dt) {
@@ -205,7 +206,7 @@ function roof(b, s) {
 }
 const puffs = (x, y, k) => { const a = (performance.now() / 2600 + k / 3) % 1; ctx.fillStyle = `rgba(225,225,220,${.28 * (1 - a)})`; ctx.beginPath(); ctx.arc(sx(x + Math.sin(a * 5 + k) * .3), sy(y - a * 3), cam.z * (.15 + a * .45), 0, 7); ctx.fill(); };
 function smoke(x, y) { if (cam.z > 9 && speed <= 30) for (let k = 0; k < 3; k++) puffs(x, y, k); }
-const night = () => { if (speed > 30) return 0; const h = t % 24, w = season(t) === 3 ? 1.3 : 0; return Math.max(0, Math.min(1, h < 12 ? (6.6 + w - h) / 1.8 : (h - (19 - w)) / 1.8)); };
+const night = () => { if (speed > 30 || nightless(t)) return 0; const h = t % 24, w = season(t) === 3 ? 1.3 : 0; return Math.max(0, Math.min(1, h < 12 ? (6.6 + w - h) / 1.8 : (h - (19 - w)) / 1.8)); };
 let shadeCv = null;
 function light(s) {
   const n = night(); if (n <= 0) return; const q = 4, w = Math.ceil(W / q), h = Math.ceil(H / q); if (!shadeCv || shadeCv.width !== w || shadeCv.height !== h) shadeCv = new OffscreenCanvas(w, h);
@@ -219,7 +220,7 @@ function weather(d) { if (!d) return; const now = performance.now() / 1000, rain
 let uiAt = 0, lastKey = "";
 function ui(s) {
   $("head").style.left = t / M.end * 100 + "%"; const n = performance.now(); if (n - uiAt < 200) return; uiAt = n;
-  $("date").textContent = `${dateOf(t)}, ${clock(t)}`; $("weather").textContent = `${s.day.sky}, ${s.day.temp}°`; $("status").textContent = M.waiting ? `Waiting for ${M.waiting.for}` : M.complete ? (M.end / DAY > M.yearDays ? `Year ${Math.floor(t / DAY / M.yearDays) + 1} of ${Math.ceil(M.end / DAY / M.yearDays)}` : `Day ${Math.floor(t / DAY) + 1} of ${+(M.end / DAY).toFixed(1)}`) : M.stopped ? `Stopped at day ${+(M.end / DAY).toFixed(1)}` : `Still recording: day ${+(M.end / DAY).toFixed(1)}`; panel(false, s);
+  $("date").textContent = nightless(t) ? dateOf(t) : `${dateOf(t)}, ${clock(t)}`; $("weather").textContent = `${s.day.sky}, ${s.day.temp}°`; $("status").textContent = M.waiting ? `Waiting for ${M.waiting.for}` : M.complete ? (M.end / DAY > M.yearDays ? `Year ${Math.floor(t / DAY / M.yearDays) + 1} of ${Math.ceil(M.end / DAY / M.yearDays)}` : `Day ${Math.floor(t / DAY) + 1} of ${+(M.end / DAY).toFixed(1)}`) : M.stopped ? `Stopped at day ${+(M.end / DAY).toFixed(1)}` : `Still recording: day ${+(M.end / DAY).toFixed(1)}`; panel(false, s);
 }
 const evHtml = e => `<button class="ev ${e.w > 2 ? "big" : ""} ${e.t > t ? "later" : ""}" data-t="${e.t}" ${e.at ? `data-x="${e.at[0]}" data-y="${e.at[1]}"` : ""} ${e.who?.[0] ? `data-p="${e.who[0]}"` : ""}><small>${dateOf(e.t)}</small>${esc(e.text)}</button>`;
 const listOf = a => a.length < 3 ? a.join(" and ") : a.slice(0, -1).join(", ") + " and " + a.at(-1);
@@ -273,7 +274,7 @@ function panel(force, s = S) {
     if (has) h += `<div class="parts">${[["now", "Now"], ["mind", "Mind"], ["skill", "Skills"], ["life", "Life"]].map(([k, l]) => `<button data-part="${k}" aria-pressed="${part === k}">${l}</button>`).join("")}<button data-eyes aria-pressed="${eyes}" title="Dark places are ones they have never seen">Their eyes</button></div>`;
     const show = has ? part : "all";
     if (show === "now" || show === "all") {
-      if (a && alive) { h += `<p>${esc(a.why || "")}</p>`; if (st) h += meter("Health", st[1], st[1] < 40) + meter("Fed", 100 - st[0], st[0] > 40) + (st[2] ? "<p>Ill in bed</p>" : ""); }
+      if (a && alive) { h += `<p>${esc(a.why || "")}</p>`; if (st) h += meter("Health", st[1], st[1] < 40) + meter("Fed", 100 - st[0], st[0] > 40) + (st[2] ? "<p>Ill in bed</p>" : ""); const c = mind.carries(p.id, t); if (c) h += `<p>Carries ${esc(c)}.</p>`; }
       if (m?.thought) h += `<h3>${m.thought.kind === "choice" ? "Last big decision" : "Looking back"}</h3><p class="soft">${dateOf(m.thought.t)}${m.thought.cause ? ". " + esc(m.thought.cause) : ""}</p><p class="think">${esc(m.thought.thought)}</p><p>Decided ${esc(mind.deedText(m.thought, id => M.byId[id]?.name))}.</p>`;
       if (a && alive) { const d0 = Math.floor(t / DAY) * DAY, day = []; for (const l of a.L) if (l[1] > d0 && l[0] < d0 + DAY && l[2] !== "walk" && l[4] !== day.at(-1)?.[4]) day.push(l); h += `<h3>Today</h3><div class="day">${day.map(l => `<div class="${l[0] <= t && t < l[1] ? "on" : ""}"><time>${clock(Math.max(l[0], d0))}</time><span>${esc(l[4])}</span></div>`).join("")}</div>`; }
     }
@@ -364,7 +365,7 @@ const art = $("art"); art.ondragover = e => { e.preventDefault(); $("sheets").qu
 
 // ---- start -------------------------------------------------------------------------------------------------
 (async () => {
-  if (live) { document.body.classList.add("live"); resize(); setSpeed(1); const h = await live.start({ $, esc, json, at, isAlive, ageOf, jobOf, clock, dateOf, mind, view: s => { const a = live.where(); return mind.view(a.x, a.y, mind.rangeAt(t, s.day.sky, season(t) === 3), map, s.wall, S.v); }, screen: (x, y) => [sx(x), sy(y)], size: () => [W, H], state: () => S, now: () => t, set: m => { m.byId = Object.fromEntries(m.people.map(p => [p.id, p])); M = m; }, events: l => { events = l; }, eyes: v => { if (v !== undefined) eyes = v; return eyes; }, all: v => { showThoughts = v; }, panel, select: id => { tab = "people"; sel = { p: id }; panel(true); } }); map = h.map; t = h.now; await reloadArt(await json("/api/sprites")); cam.x = map.village[0]; cam.y = map.village[1]; cam.z = 40; resize(); requestAnimationFrame(frame); return; }
+  if (live) { document.body.classList.add("live"); resize(); setSpeed(1); const h = await live.start({ $, esc, json, at, isAlive, ageOf, jobOf, clock, dateOf, mind, view: s => { const a = live.where(); return mind.view(a.x, a.y, mind.rangeAt(nightless(t) ? 12 : t, s.day.sky, season(t) === 3), map, s.wall, S.v); }, screen: (x, y) => [sx(x), sy(y)], size: () => [W, H], state: () => S, now: () => t, set: m => { m.byId = Object.fromEntries(m.people.map(p => [p.id, p])); M = m; }, events: l => { events = l; }, eyes: v => { if (v !== undefined) eyes = v; return eyes; }, all: v => { showThoughts = v; }, panel, select: id => { tab = "people"; sel = { p: id }; panel(true); } }); map = h.map; t = h.now; await reloadArt(await json("/api/sprites")); cam.x = map.village[0]; cam.y = map.village[1]; cam.z = 40; resize(); requestAnimationFrame(frame); return; }
   resize(); setSpeed(1); const runs = await json("/api/recordings"); const asked = rec; if (!runs.includes(rec)) { rec = runs[0]; if (params.get("run") && rec) { const n = $("status"), say = document.createElement("div"); say.textContent = `"${asked}" hasn't saved its first days yet. Showing "${rec}" for now; reload in a few minutes.`; say.className = "muted"; n.before(say); setTimeout(() => say.remove(), 20000); } } $("rec").innerHTML = runs.map(r => `<option ${r === rec ? "selected" : ""}>${esc(r)}</option>`).join(""); if (!rec) { $("date").textContent = "No recording yet. Run: python3 sim/run.py"; return; }
   map = await json(`/recordings/${rec}/map.json`); await reloadArt(await json("/api/sprites")); await refresh(); t = +(params.get("t") ?? 7.2); resize(); requestAnimationFrame(frame);
   askTeller(); setInterval(() => readStory().catch(() => { }), 8000);

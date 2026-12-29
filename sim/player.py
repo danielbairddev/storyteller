@@ -46,7 +46,6 @@ class LiveVillage(Village):
 
     near, person_card, give_bed, witness, menu = (guest_counts(n) for n in ("near", "person_card", "give_bed", "witness", "menu"))
     act_job, spread, find_place = (guest_counts(n) for n in ("act_job", "deliver", "find_place"))
-    window = .8  # in a live world people may stand and think for longer before time has to wait for them
 
     def alive(self):
         return [p for p in self.people if p.alive and (self.counting or not p.player)]
@@ -115,7 +114,7 @@ class LiveVillage(Village):
             self.drop(L)
             if L.gen:
                 L.gen.close()
-            L.gen, L.listen, L.mull, L.urgent, L.done, L.job, L.doing = None, None, False, False, False, "", ""
+            L.gen, L.listen, L.mull, L.urgent, L.done, L.job, L.doing, L.aside, L.late, L.choice = None, None, False, False, False, "", "", False, False, None
             self.answered(q, t)
             self.turn_at(q, L)
         self.log.append({"k": "taken", "t": round(t, 2), "who": q.id, "on": True})
@@ -206,7 +205,7 @@ class LiveVillage(Village):
         """The player says something, to one person or to everyone in earshot."""
         me = self.player
         if not self.lives:
-            return "Everyone is asleep. Wait for the morning."
+            return "The village is only just waking up. Try again in a moment."
         q = self.by_id(to) if to else None
         if q and (not q.alive or q is me):
             q = None
@@ -252,7 +251,7 @@ class LiveVillage(Village):
         """The player says in their own words what they want done."""
         p = self.player
         if not self.drive or not self.lives:
-            return "The village is asleep. Wait for the morning."
+            return "The village is only just waking up. Try again in a moment."
         self.stop_plan(t)
         L = self.lives.get(p.id)
         if L is None or L.gone:  # travellers aren't part of the village's day, so they have none yet
@@ -300,7 +299,7 @@ class LiveVillage(Village):
         lately = self.heard_lately()
         told = " ".join(lately + [m["text"] for m in p.mem])
         lines = self.brief(p, t, [q for q, *_ in sees[:9]]).split("\n")
-        do = [k for k in self.choices(p, L, t, sees) if k not in ("on", "sleep", "court", "accept", "play")]
+        do = [k for k in self.choices(p, L, t, sees) if k not in ("on", "court", "accept", "play")]
         spots = {"the granary": self.door_of(self.buildings[6]), "the workshop": self.door_of(self.buildings[7]), "the village fire": self.fire, "the fields": (self.fields[0]["x"], self.fields[0]["y"])}
         if p.player:  # a traveller only knows who and what they have come across
             wide = len(self.cost[0])
@@ -312,7 +311,7 @@ class LiveVillage(Village):
             lines = [f"People you know of: {', '.join(met) or 'nobody yet'}." if l.startswith("Others here:") else l for l in lines]
         else:
             knows = list(spots)
-        out = ["\n".join(lines), "", f"NOW: {self.hour_name(t % 24)}, {self.weather['sky']}. You are {self.place_name(x, y)}." + (f" You last heard the granary held {p.stores[0]} days of food." if p.stores else ""),
+        out = ["\n".join(lines), "", f"NOW: {self.weather['sky']}. You are {self.place_name(x, y)}." + (f" You last heard the granary held {p.stores[0]} days of food." if p.stores else "") + f" {self.carrying(p)}",
                f"Places you know in the village: {', '.join(knows + ['your home'])}.",
                "You see: " + (", ".join(f"{q.name} ({self.sort_of(q)}, {max(1, round(math.hypot(a - x, b - y)))} steps away)" for q, a, b, _ in sees[:9]) or "nobody") + "."]
         if lately:
@@ -353,8 +352,6 @@ class LiveVillage(Village):
         if now > p.t + .005:
             self.legs[p.id].append([round(p.t, 3), round(now, 3), "stand", [round(p.x, 2), round(p.y, 2)], "Working out what to do"])
             p.t = now
-        if p.t >= self.sunrise + 22.5:
-            return self.plan_over(p, L, "It's too late in the day to go on.")
         if s["at"] >= len(s["steps"]):
             if s["more"] and s["tries"] < 3:
                 s["tries"] += 1
@@ -392,8 +389,8 @@ class LiveVillage(Village):
         work = {"farm": "Work in the fields", "forage": "Gather wild food", "fish": "Go fishing", "hunt": "Go hunting", "wood": "Cut wood", "build": "Help with the building", "craft": "Mend tools", "watch": "Keep watch", "explore": "Go exploring", "try": "Follow up something odd"}
         if c["do"] in work:
             return f"{work[c['do']]} for about {c['hours']:g} hour{'' if c['hours'] == 1 else 's'}"
-        return {"say": f'{"Shout" if c["loud"] == "shout" else "Say"} to {to}: "{what}"', "go": f"Go to {what or who or 'your home'}", "eat": "Eat at home", "rest": "Sit down for a while", "join": f"Go along with {who}", "give": f"Bring {who} food from home",
-                "take": "Get food from the granary and carry it home", "count": "Count what's in the granary", "teach": f"Teach {who}", "hit": f"Hit {who}", "stop": f"Hold {who} back", "run": f"Get away from {who}"}.get(c["do"], c["do"].capitalize())
+        return {"say": f'{"Shout" if c["loud"] == "shout" else "Say"} to {to}: "{what}"', "go": f"Go to {what or who or 'your home'}", "eat": "Eat something", "rest": "Sit down for a while", "join": f"Go along with {who}", "give": f"Give {who} {what or 'some food'}",
+                "take": f"Load up: {what or 'food from the granary'}", "put": f"Unload {what or 'at the granary'}", "count": "Count what's in the granary", "teach": f"Teach {who}", "hit": f"Hit {who}", "stop": f"Hold {who} back", "run": f"Get away from {who}"}.get(c["do"], c["do"].capitalize())
 
     def plan_seen(self):
         """The plan, for the page."""
@@ -418,10 +415,6 @@ class LiveVillage(Village):
         if got:
             who = self.named(got["who"])
             idea.update(say=got["what"], thought=got["thought"], to=who.id if who else None)
-
-    def waiting_for_me(self):
-        """Those who have said something to the player and are waiting for an answer."""
-        return [p for i, L in self.lives.items() if L.listen and self.me in L.listen and (p := self.by_id(i)).alive] if self.lives and self.me else []
 
     def near_minds(self, t):
         """Those close to the player who are making up their mind about something that just happened."""
@@ -473,6 +466,7 @@ class LiveVillage(Village):
         p.player, p.dob, p.came, p.t, p.x, p.y, p.moving = True, t - (age + .5) * YEAR * DAY, round(t, 2), t, x + .5, y + .6, False
         self.new_mind(p)
         self.new_skills(p, t)
+        self.pack(p)
         if p.tongues.get("vale", 0) < 1:
             p.tongues["vale"] = 1.0
             self.note("tongue", t, p.id, tongue="vale", level=1.0)

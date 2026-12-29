@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compare models</title>
+<link rel="stylesheet" href="/viewer/style.css">
+<style>
+html,body{overflow:auto;height:auto}
+main{max-width:1180px;margin:0 auto;padding:26px 24px 60px}
+header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:10px}
+header h1{font-size:24px;margin:0;margin-right:auto}
+a{color:var(--accent)}select{font:inherit;color:var(--ink);background:#323930;border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:14px 0}form label{display:grid;gap:4px}form input{width:240px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;margin:14px 0}th,td{text-align:right;padding:8px 10px;border-top:1px solid var(--line);white-space:nowrap}th{color:var(--soft);font-weight:400;font-size:13px;border:0;vertical-align:bottom}th:first-child,td:first-child{text-align:left}
+td small{display:block;color:var(--soft)}.good{color:#9fcf7f}.poor{color:var(--bad)}
+.moment{border-top:1px solid var(--line);padding:14px 0}.moment h2{font-size:15px;margin:0 0 4px}.moment pre{white-space:pre-wrap;font:13px/1.45 inherit;font-family:inherit;color:var(--soft);margin:0 0 8px}
+.answers{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px 20px}.answers b{display:block;color:var(--accent);font-weight:600}.answers i{display:block;color:var(--soft)}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Compare models</h1><a href="/viewer/tracker.html">Tracker</a><a href="/">Back to the village</a></header>
+<p class="soft">Puts the same 40 moments from your village to the model that is running now, as many at once as it has slots. Takes a minute or two. Load another model, give it a name and test again.</p>
+<form id="form"><label>Name for this model<input id="label" maxlength="40" placeholder="such as 14B Q4" required></label><label>Thinking<select id="think"><option value="none">off, as in the game</option><option value="low">low</option><option value="medium">medium</option></select></label><button class="go">Test it</button><span id="say" role="status"></span></form>
+<div class="scroll" id="table"></div>
+<div id="moments"></div>
+</main>
+<script type="module">
+const $ = i => document.getElementById(i), esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+let seen = "", asked = false;
+const people = r => Math.floor(r / NEED * 20 / 5) * 5; let NEED = 1.2;
+function draw(d) {
+  NEED = d.needed; const t = d.tests;
+  $("table").innerHTML = t.length ? `<table><tr><th>Model</th><th>Usable decisions<br>a second</th><th>People at<br>normal speed</th><th>One request<br>alone</th><th>In a crowd,<br>middle / slow</th><th>Unusable</th><th>Unknown<br>names</th><th>Repeats what<br>was said</th><th>Chooses<br>to talk</th></tr>${t.map(q => `<tr><td>${esc(q.label)}<small>${esc(q.serves)}${q.think === "none" ? "" : `, thinking ${esc(q.think)}`}, ${q.slots} slots, ${esc(q.at)}</small></td><td class="${q.rate >= NEED ? "good" : "poor"}">${q.rate}</td><td>about ${people(q.rate)}</td><td>${q.alone} s</td><td>${q.mid} / ${q.slow} s</td><td class="${q.bad > 2 ? "poor" : ""}">${q.bad} of ${q.answers.length}</td><td class="${q.unknown > 3 ? "poor" : ""}">${q.unknown}</td><td class="${q.repeats > 1 ? "poor" : ""}">${q.repeats}</td><td>${q.talk}%</td></tr>`).join("")}</table><p class="soft">A busy hour with 20 people needs about ${NEED} decisions a second at normal speed. The numbers can't tell you whether an answer makes sense, so read a few below.</p>` : `<p class="soft">Nothing tested yet.</p>`;
+  $("moments").innerHTML = t.length ? d.moments.map((m, i) => `<div class="moment"><h2>${esc(m.who[0])}, ${esc(m.who[1])}: ${esc(m.kind)}</h2><pre>${esc(m.now || "Nothing in particular has happened. What do they do next?")}</pre><div class="answers">${t.map(q => { const a = q.answers[i]; return `<div><b>${esc(q.label)}, ${a.sec} s</b>${a.bad ? `<span class="poor">Unusable: ${esc(a.bad)}</span>` : `<i>${esc(a.thought)}</i>${esc(a.do)}${a.who ? ` ${esc(a.who)}` : ""}${a.what ? `: ${esc(a.what)}` : ""}${a.unknown ? `<span class="poor"> (unknown: ${esc(a.unknown.join(", "))})</span>` : ""}`}</div>`; }).join("")}</div></div>`).join("") : "";
+}
+async function load() {
+  const text = await (await fetch("/api/models")).text(), d = JSON.parse(text); $("form").querySelector("button").disabled = d.running;
+  $("say").textContent = d.running ? "Testing. This takes a minute or two." : asked && d.error ? d.error : ""; if (text !== seen) { seen = text; draw(d); }
+}
+$("form").onsubmit = async e => { e.preventDefault(); asked = true; const r = await (await fetch("/api/models", { method: "POST", body: JSON.stringify({ label: $("label").value, think: $("think").value }) })).json(); if (r.error) $("say").textContent = r.error; load(); };
+load(); setInterval(() => load().catch(() => { }), 3000);
+</script>
+</body>
+</html>

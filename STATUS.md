@@ -25,11 +25,11 @@ Good places to help.
 - **Slots aren't full** (Qwen, #11): About 3.5 of 8 busy with two seasons recording. With one season it will be fewer.
 - **Some old-fashioned phrases still slip through** (Wording, #42): "Don't fret", and private thoughts can get poetic. Rule tightened for the next recording; not checked yet.
 - **Newcomers not yet seen talking with Qwen** (Races, #46): Tested only with canned replies so far. The dwarves arrive on day 6 of alderford3.
-- **You can't do anything but walk, look, talk and sleep yet** (Player, #54): You can walk, look, talk, shout, lead people, hit and sleep by hand. Work, carrying food, eating and giving only happen through "Do it" (see: Tell your character what to do).
+- **You can't do anything by hand but walk, look, talk and hit yet** (Player, #54): Work, eating, giving and carrying only happen through "Do it" (see: Tell your character what to do).
 - **Crowds take 10 to 40 seconds to decide** (Qwen, #64): Still about 20 seconds in a busy village: people share 8 slots, and each person's card is read afresh every time. More prompt cache on the server might help.
-- **People talk more than they do** (Minds, #78): In a busy day with Qwen, 276 of 519 decisions were to say something. Groups can say "let's go" several times before anybody walks.
+- **People talk more than they do** (Minds, #78): In a busy day with Qwen, 276 of 519 decisions were to say something. Groups can say "let's go" several times before anybody walks. People now keep walking when they overhear something, which should help. Not yet checked with Qwen.
 
-## Next (9)
+## Next (12)
 
 Agreed, not started.
 
@@ -38,10 +38,13 @@ Agreed, not started.
 - **Magic, ruins and key moments** (Magic, #14): The rest of the 80 to 100 discoveries.
 - **A long run, then branching history** (Recording, #15)
 - **A bigger map with two isolated settlements** (World, #50): After jump-in works. Needs a fresh world. Measure the speed before committing.
-- **Give your character things to do** (Player, #55): First version: write it and press Do it. Still missing: doing these things by hand, getting hungry, and carrying things yourself.
+- **Give your character things to do** (Player, #55): First version: write it and press Do it, which now includes loading up, giving and unloading. Still missing: doing these things by hand, and getting hungry.
 - **Compare thinking levels for decisions** (Qwen, #61): Off, low and medium on the same moments: quality and waiting time. Runs when nobody is playing.
 - **Short recordings of the baseline tests** (Viewer, #63): Rally, fetch others, fight, onlookers. The first tries got in the way of your own game, so they run once Qwen is free.
 - **Should the world live on while you're away?** (Player, #65): Today it stands still. It could run at full speed until you come back.
+- **More to carry: tools, goods, and what people gather** (World, #82): Gathered food still goes straight to the granary. Tools, weapons, robbing somebody, slow walking under a heavy load, and drawing the bags on people are missing too.
+- **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
+- **Tell the TV viewer about the new wording** (TV viewer, #85): No hours, bedtime or sleep any more, a line on what people carry, and new choices take, put and give. The note is written, and goes out when the desktop is back.
 
 ## Later (7)
 
@@ -53,18 +56,19 @@ Agreed, not started.
 - **Missing pictures** (Art, #22): Later buildings (sheet 10), workshop furniture (sheet 17) and four ruins.
 - **Send positions, weather and animals to the TV** (TV viewer, #23): Offered to the TV viewer's Claude. You decide.
 
-## Waiting for the owner (6)
+## Waiting for the owner (7)
 
 These work, and wait for the owner to try them or decide something.
 
 - **Rally a group to go and do something** (Minds, #57): Works with Qwen: people come, ask why, refuse, or fetch others. Followers now keep up with you. Try it.
 - **Talk to a group, or call out to someone further away** (Player, #60): Works: speak to one person or everyone near. Start a message with /shout to be heard across the village, or /whisper for only those right beside you.
 - **Feedback on stage 3** (Stage 3, #3): Stage 4 waits for this.
-- **Your world: step in and out whenever you like** (Player, #19): http://localhost:8420 opens the same world every time. Leave and come back as yourself. Time stands still while nobody is there. If the program stops, it goes back to the last midnight.
+- **Your world: step in and out whenever you like** (Player, #19): http://localhost:8420 opens the same world every time. Leave and come back as yourself. Time stands still while nobody is there. If the program stops, it goes back to the start of that day.
 - **Possession: take over a villager** (Player, #20): Works: control them, read their thoughts and memories, ask what they would say, hand them back. Waiting for your feedback.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
+- **Compare models side by side** (Qwen, #83): http://localhost:8420/viewer/models.html puts the same 40 moments from your village to whichever model is running. Give it a name and press Test it, for every model you try.
 
-## Built (39)
+## Built (42)
 
 - **Season with Qwen: alderford3** (Recording, #48)
 - **Season with Qwen: alderford2 (stopped at day 4 of 24)** (Recording, #1)
@@ -91,7 +95,7 @@ These work, and wait for the owner to try them or decide something.
 - **Villagers know who is a child** (Minds, #40)
 - **This tracker** (Project, #41)
 - **Survives dropped connections with several requests open** (Qwen, #47)
-- **Time slows for conversations and says why** (Player, #52)
+- **The clock slowed down for conversations** (Player, #52)
 - **The player's replies go first** (Speed, #53)
 - **Debug view: every action villagers choose** (Player, #62)
 - **You choose whether you walk in as a man or a woman** (Player, #66)
@@ -105,3 +109,6 @@ These work, and wait for the owner to try them or decide something.
 - **Walk in as a god, for testing** (Player, #75)
 - **/shout and /whisper** (Player, #76)
 - **The village no longer hangs while people decide** (Qwen, #77)
+- **Real time: the clock never waits for anyone to think** (Speed, #79)
+- **No day and night, and nobody sleeps** (World, #80)
+- **Everyone carries things: food, firewood, baskets and backpacks** (World, #81)

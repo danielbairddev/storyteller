@@ -37,6 +37,8 @@ class Sight:
     def range_at(self, t):
         """How far the eye reaches over open ground."""
         h, sky, dusk = t % 24, self.weather["sky"], 17.5 if self.season == 3 else 19.6
+        if self.nightless is not None:
+            h = 12
         if h < 5 or h > dusk + 1:
             return 7
         r = {"clear": FAR, "cloudy": FAR, "rain": 40, "snow": 24, "storm": 18, "blizzard": 9}[sky]

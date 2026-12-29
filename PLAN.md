@@ -15,6 +15,9 @@ Status: approved. Stages 1 to 3 are built. Stage 3 is waiting for feedback; stag
 - Knowledge can be lost.
 - Fantasy pixel art (changed from storybook atlas). The user approves a sample look before any full set is generated.
 - Watch only at first; branching history later.
+- Real time: while you are in a village or a city, the clock never slows down or waits for anyone's thinking.
+- No day and night, and nobody needs sleep. It locked everyone into the same routine and wasn't good to play. A "day" (24 village hours, eight minutes at normal speed) only counts the weather, the crops, the stores and the saves.
+- Everyone carries things, within a limit set by their build. A basket or a backpack holds more.
 
 ## The world
 - One continuous region with seasons, weather, soil, forests, ore, wild animals and ruins.
@@ -34,8 +37,8 @@ Status: approved. Stages 1 to 3 are built. Stage 3 is waiting for feedback; stag
 - Memories record who told them. Stories passed to children and strangers can drift.
 - Only people in earshot hear speech. News has to travel.
 - People only see what is near them. Walls and corners block their view. Each person builds a mental map by walking around, and can learn of places from others or from drawn maps, which may be wrong or out of date. (Built.)
-- How far they see: about 70 metres over open ground by day. Walls block sight, woods let them see roughly 10 to 15 metres in, and tall ruins can be spotted from further off. Rain, snow, storms, dusk and night all shorten it. Doors and windows can be seen through.
-- Nobody stops, sits or sleeps on a spot someone else is using. Walkers can still squeeze past each other, so doorways and the bridge never jam.
+- How far they see: about 70 metres over open ground by day. Walls block sight, woods let them see roughly 10 to 15 metres in, and tall ruins can be spotted from further off. Rain, snow and storms shorten it. Doors and windows can be seen through.
+- Nobody stops, sits or lies down on a spot someone else is using. Walkers can still squeeze past each other, so doorways and the bridge never jam.
 
 ## How Qwen is used
 - Each request holds only what that person knows. Requests go out side by side, never more than Qwen has slots: a day's conversations are worked out together that evening, with the lines inside each one still taking turns.
@@ -43,6 +46,32 @@ Status: approved. Stages 1 to 3 are built. Stage 3 is waiting for feedback; stag
 - No separate thinking for everyday actions, since the thought is part of the answer. Low for private thoughts, high for turning points. To be compared.
 - Answers are checked. A bad answer is retried, then the person falls back to routine behaviour, and this is logged.
 - If Qwen is unreachable, the simulation pauses, keeps checking, and carries on from the same moment.
+
+## Real time
+What a village of 20 needs: about 1.2 decisions a second in a busy hour at normal speed, counted in a played world. More people need more in proportion, so 100 people need about 6.
+
+Built, for villages of today's size:
+- The clock never waits. Whoever is making up their mind stands there, and their answer counts from the moment it arrives. Tried with a pretend model that takes 3 seconds: time ran at 1.00 of normal speed, where it used to run at 0.42.
+- People carry on while they think. Only being spoken to by name, hit, or seeing a fight stops them first. Words to everyone are thought about on the way, and "on" costs nothing.
+- What someone was doing goes on into the next day, so there is no moment when everyone has to decide at once.
+- Whoever is close to the player is answered first.
+- The page shows how many are thinking and how long that takes. The clock stops only when the model can't be reached, nobody has the page open, or nobody touches it for a few minutes, and the page says which.
+- `sim/compare.py` and http://localhost:8420/viewer/models.html put the same 40 real moments to any model and show how many people it could keep up with.
+
+To get to a city, in this order, each measured before the next. **None of these is built, and the user decides on each:**
+1. Pick the fastest model that still makes sensible choices, with as many slots as the graphics card can take.
+2. Ask ahead: put the next question a few seconds before somebody finishes what they are doing, so they don't stand still in between. Ask again if something happens meanwhile.
+3. Longer plans: let one answer hold a few steps ("fetch food, bring it to Edda, then go fishing"), as the player's "Do it" already does. Fewer questions for the same life, and every step is still theirs.
+4. A small model for everyday choices and a larger one for turning points and for whoever talks to you.
+5. Shared routes and cheaper sight in the engine, which start to matter at a few hundred people.
+
+Every person always keeps their own mind and is never simulated in less detail. If the model can't keep up, people take longer to make up their minds, and the page shows it.
+
+## What people carry
+- Food is counted in days, firewood in loads. A grown-up carries about 6, a child about 3, a basket adds 4 and a backpack 9.
+- People eat what they carry, wherever they are. With nothing on them they go to the closest shelves and pack enough for a few days.
+- They can load up, unload, hand things to each other, and make baskets and backpacks in the workshop. Hunters, traders and travellers start with a backpack, farmers and foragers with a basket.
+- Not yet: tools, weapons and other goods; gathered food goes straight to the granary instead of into the pack; taking things from somebody by force; a heavy load slowing people down; drawing the bags on people.
 
 ## Recording and playback
 - Everything that happens is saved as it happens, with regular full saves for stopping and resuming.
@@ -73,7 +102,7 @@ Measured on Qwen with real villager prompts: about 5.5 seconds a request (5 to s
    - **Qwen in the driver's seat (built, `sim/drive.py`).** Villagers over four choose every action, all day. Each gets only their own view, picks one action with who, what, how loud and how long, and the engine does the footsteps and tells them what came of it.
      - Speech is an action like any other. Whoever is spoken to, hit, or sees a fight breaks off and decides what to do. Group talk, rallying and fights all come from that. No rule picks an action for them.
      - The ill, children under five and people on the day they arrive still follow the simple rules.
-     - In seasons, others may go on for half an hour of village time while somebody thinks. In live worlds time slows, and the page says who it waits for.
+     - In seasons, others may go on for half an hour of village time while somebody thinks. In live worlds nothing waits: see Real time.
      - Measured: about 270 decisions a day for 20 people, 2 to 3 at once on average, 10 to 40 s each when a crowd reacts together. A person's card is read afresh each time; only the shared rules are reused.
      - **The user's baseline tests:** rally a group (works with Qwen); ask people to fetch others and bring them back (people go, the full round trip still has to be checked); pick a fight with someone who fights back, and onlookers who react (built, not yet tried with Qwen).
      - **Telling your character what to do (built, `KIND:order` in `sim/player.py`).** The player writes what they want done. Qwen answers with up to six of the same actions villagers use, from what the character knows. If a step fails, it plans again with what went wrong, at most three times. Any movement by the player stops it. This is the first piece of "How playing would work" below. Not yet: reordering steps, or time running fast meanwhile.
@@ -87,7 +116,7 @@ Measured on Qwen with real villager prompts: about 5.5 seconds a request (5 to s
 
 ## Added while building
 - Block world, in the spirit of Dwarf Fortress: a grid of 1-metre tiles. Walls, floors, doors, roofs and furniture are placed piece by piece from real materials.
-- Interiors are part of the simulation. People walk in through doors, sleep in beds, cook at hearths, eat at tables and fetch food from real stores. Roofs lift away so you can see inside.
+- Interiors are part of the simulation. People walk in through doors, lie in beds when they are ill, cook at hearths, eat at tables and fetch food from real stores. Roofs lift away so you can see inside.
 - True scale: an adult is the measuring stick for every building, tree, animal and piece of furniture.
 - Pixel art Style A approved. Single pictures only for things like wells, tents and ruins; houses are assembled from wall, floor, door and roof pieces.
 
@@ -101,7 +130,7 @@ Design goal for every stage:
   - Anything that compares every pair of people (meetings, courtship) has to look only at people nearby.
 
 ## Long-term goal
-- Join the world as a character: talk to the other agents, work with them, and do anything they can do. To keep this possible, everyone acts through the same set of actions and speech, so a person can take the place of Qwen for one character. The world would need to slow or pause while others think of a reply.
+- Join the world as a character: talk to the other agents, work with them, and do anything they can do. To keep this possible, everyone acts through the same set of actions and speech, so a person can take the place of Qwen for one character. The world keeps running while others think of a reply.
 - How playing would work: you walk around and chat freely yourself. For anything complicated you say what you want ("build a shed by the river, then trade for iron") and Qwen turns it into a queue of the same actions the agents use, which you can see, reorder or cancel. That avoids needing a button for every possible action.
 - Pace while you're in the world: normal speed whenever you are talking or something is happening near you. When your character is working through the orders you queued, time runs fast, and drops back to normal by itself if someone comes to speak to you, danger turns up, or an order goes wrong. People far from you think less often during the fast parts, so Qwen can keep up.
 - Step into anyone: take over a specific person's body, read their thoughts and memories, steer them or control them fully, then hand them back to Qwen. Open question: do they remember it as their own choice, or feel that something strange came over them?
