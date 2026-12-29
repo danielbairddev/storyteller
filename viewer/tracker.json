@@ -851,7 +851,7 @@
    "status": "now",
    "area": "Minds",
    "title": "Villagers forget what they were just asked",
-   "note": "Goals, a reminder why they came, and lasting memory help. Passing on a message now mostly works. Bringing somebody back to the square still often fails, because the one who was sent stays to help instead.",
+   "note": "Better, not solved. The one sent now nearly always finds the person. Passing on the message mostly works, but they often forget to cross it off. Bringing somebody back to the square worked in only 3 of the last 10 tries. When a hall is asked for, a good part of it got built in all of the last 4 tries, but rarely with three people helping.",
    "stage": 3,
    "updated": "2026-12-29"
   },
