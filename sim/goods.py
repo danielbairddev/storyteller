@@ -26,7 +26,7 @@ VAGUE = re.compile(r"\b(tools?|things?|something|anything|stuff|goods|items?|men
 ABOUT = {
     "mine": f'mine: break iron out of a piece of ore, about {DIG:.0f} hour for a lump. "what" is the ore with its number, or null for the closest you know of. The lumps go into what you carry',
     "trade": 'trade: offer "who" a swap. "what" is what you give, then the word "for", then what you want. It can be anything the two of you have with you. They can agree or not, and nothing changes hands before they do',
-    "agree": "agree: accept the swap that somebody has offered you. Both sides get their things at that moment"}
+    "agree": "agree: accept the swap that somebody has offered you. Both sides get their things at that moment. Saying yes out loud doesn't move anything, and you can also say no"}
 
 
 def tool_in(words):
