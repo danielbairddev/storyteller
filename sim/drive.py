@@ -1340,23 +1340,30 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             return self.door_of(min(going, key=lambda b: (b["id"] != p.site, self.how_near(p, b))))
         return None
 
-    def wall_spot(self, p, n):
-        """"The north wall" or "block 48": beside that part of the building they work on or name, and not north of wherever they happen to stand."""
+    def wall_meant(self, p, n):
+        """"The north wall" or "block 48": (the building they work on or name, the side, the number)."""
         m = re.search(r"\b(north|south|east|west)(?:ern)?(?:\w*)? (?:wall|side)\b", n)
         no = re.search(r"\b(?:block|wall|floor|roof)s? (\d+)\b", n)
         if not m and not no or re.search(r"\d+ ?steps?|slit|window|\bgate\b", n):
             return None
-        named = [b for b in self.buildings if re.search(rf"\b{re.escape(b['kind'].split()[-1])}\b", n)]
+        named = [b for b in self.buildings if re.search(rf"\b{re.escape(b['kind'].split()[-1])}\b", re.sub(r"\b(north|south|east|west)\w* wall\b", "", n))]
         if not named and m and m[0].endswith("side"):  # "the west side of the village"
             return None
         b = min((b for b in named or self.buildings if b["p"] < 1 or named), key=lambda b: (b["p"] >= 1, b["id"] != p.site, self.how_near(p, b)), default=None)
         if not b or not named and b["id"] != p.site and self.how_near(p, b) > 40:
             return None
+        return b, m and m[1], no and int(no[1])
+
+    def wall_spot(self, p, n):
+        """Beside that part of the building, and not north of wherever they happen to stand."""
+        if not (got := self.wall_meant(p, n)):
+            return None
+        b, side, no = got
         x, y = b["x"] + b["w"] / 2, b["y"] + b["d"] / 2
-        if no and b.get("todo") and (j := next((j for j, k in self.block_numbers(b).items() if k == int(no[1])), None)):
+        if no and b.get("todo") and (j := next((j for j, k in self.block_numbers(b).items() if k == no), None)):
             x, y = (j[2], j[3]) if j[0] == "item" else (j[1], j[2])
-        elif m:
-            x, y = {"north": (x, b["y"] - 1), "south": (x, b["y"] + b["d"]), "west": (b["x"] - 1, y), "east": (b["x"] + b["w"], y)}[m[1]]
+        elif side:
+            x, y = {"north": (x, b["y"] - 1), "south": (x, b["y"] + b["d"]), "west": (b["x"] - 1, y), "east": (b["x"] + b["w"], y)}[side]
         else:
             return None
         can, x, y = self.reachable(), int(x), int(y)
@@ -1405,6 +1412,9 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         if who and who is not p and who.alive and not errand:  # they set off with somebody in mind, who may not have come
             x, y, _ = self.at(who, p.t)
             behind = f" {who.name} didn't come along." if math.hypot(x - p.x, y - p.y) > 9 else f" {who.name} is here too."
+        if (at := self.wall_meant(p, name.lower())) and at[0]["p"] < 1:  # what there is to do here
+            b, side, no = at
+            return f"You are at {f'the {side} wall' if side else f'block {no}'} of the {b['kind']} now. The {b['kind']} is {round(b['p'] * 100)}% done, {self.how_far(b)}.{behind}"
         return f"You walked {'' if name[0].isdigit() or name.split()[0].lower() in WAYS else 'to '}{name}. You are now {self.place_name(p.x, p.y)}.{behind}"
 
     def act_rest(self, p, L, c, who, end):

@@ -106,6 +106,7 @@ Every person always keeps their own mind and is never simulated in less detail. 
 - The small model can't draw a floor plan as rows of characters. Both sizes of Qwen failed at that. Describing it in parts takes 1 to 4 seconds and mostly works at the first attempt.
 - Timber is brought to the site and stays there. "The roof", "5 of wall" or "the floor of the bridge" means the thing that was begun, not something new.
 - Joining somebody who builds means building at the same place, wherever the other is walking just then.
+- Nobody gets walled in: builders stand where they still have a way out, and whoever ends up shut in a small gap climbs over the wall. People are told which floors and walls are finished, not only what is missing.
 - Not yet: roads, taking something down, storeys.
 
 ## Exact targets

@@ -545,7 +545,16 @@ class Design:
 
     def how_far(self, b):
         """What still has to be done, for whoever thinks of working on it."""
-        return "still missing: " + self.missing(b) + f", about {self.hours_left(b)} hours of work for one person" if b["todo"] else self.last_ones(b)
+        return self.finished_parts(b) + "still missing: " + self.missing(b) + f", about {self.hours_left(b)} hours of work for one person" if b["todo"] else self.last_ones(b)
+
+    def finished_parts(self, b):
+        """The floor and the walls that are all in place, so that nobody keeps calling people to them."""
+        if b["kind"] == "bridge" or b["kind"] in SMALL:
+            return ""
+        name = lambda j: f"{self.side_of(b, j)} wall" if j[0] == "wall" else j[0]
+        left = {name(j) for j in (*map(tuple, b["todo"]), *self.being_laid(b))}
+        done = [k for k in dict.fromkeys(name(j) for j in self.block_numbers(b) if j[0] != "item") if k not in left]
+        return f"finished: {', '.join(done)}; " if done else ""
 
     def last_ones(self, b):
         """Every block is taken: who is putting the last ones in place."""

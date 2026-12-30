@@ -2082,6 +2082,25 @@ def naming_rules():
         said = go(None, what)
         must(ok() and b["x"] - 3 < p.x < b["x"] + b["w"] + 3 and b["y"] - 3 < p.y < b["y"] + b["d"] + 3, f"{what} isn't found: {said} {p.x, p.y}")
     must(v.wall_spot(p, "the west side of the village") is None and v.wall_spot(p, "20 steps north") is None, "a side of the village is taken for a wall")
+    x, y = v.free_spot(p, v.fire[0] + 26, v.fire[1] + 22)  # a solid tower of nine blocks, which nobody may be walled into
+    x, y = next((i, j) for i in range(int(x) - 12, int(x) + 13) for j in range(int(y) - 12, int(y) + 13) if all(v.cost[j + b][i + a] and (i + a, j + b) in v.reachable() for a in range(-2, 5) for b in range(-2, 5)))
+    tower = {"id": len(v.buildings), "kind": "tower", "x": x, "y": y, "w": 3, "d": 3, "p": 0, "seen": True, "total": 9, "placed": 0, "stock": 20, "front": (x + 1.5, y + 4.6), "door": (x + 1, y + 3), "by": p.id,
+             "todo": [("wall", x + i, y + j, "stone") for i, j in ((0, 0), (1, 0), (2, 0), (2, 1), (2, 2), (1, 2), (0, 2), (0, 1), (1, 1))]}
+    v.buildings.append(tower)
+    p.site, p.only, p.part = tower["id"], None, None
+    p.x, p.y = x + 1.5, y + 1.6
+    for job in v.do_build(p, p.t + 12, 0):
+        must((int(p.x), int(p.y)) in v.reachable() or len(tower["todo"]) > 1, "somebody builds a tower around themselves")
+    must(tower["p"] == 1 and (int(p.x), int(p.y)) in v.reachable(), f"a builder ends up shut in: {p.x - x, p.y - y}, {tower['p']}")
+    v.buildings.remove(tower)
+    for a, b in ((-1, -1), (1, -1), (-1, 1), (1, 1), (0, -1), (0, 1), (-1, 0), (1, 0)):  # the way it was with the castle: eight blocks round somebody
+        v.cost[y + 1 + b][x + 1 + a] = 0
+    v.cost[y + 1][x + 1], v.reach = 1, None
+    v.paths.clear()
+    p.x, p.y = x + 1.5, y + 1.6
+    said = go(None, "the fire")
+    must(math.dist((p.x, p.y), v.fire) < 8, f"somebody who is walled in stays there for ever: {said}")
+    must("finished: north wall" in v.how_far({**hall, "todo": [j for j in hall["no"] if j[0] == "wall" and v.side_of(hall, j) != "north"]}) if hall.get("no") else True, "nobody is told which walls are finished")
     must("You can only walk to" in go(None, "xyzzy"), "whoever names a place that doesn't exist isn't told what there is")
     return bad
 

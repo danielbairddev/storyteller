@@ -1430,6 +1430,15 @@
    "note": "Food on a body was moved to the family's home every night by mistake.",
    "stage": 3,
    "updated": "2026-12-29"
+  },
+  {
+   "id": 160,
+   "status": "built",
+   "area": "World",
+   "title": "Builders no longer wall themselves in",
+   "note": "The castle's overseer was shut inside a corner tower for hours and nobody noticed. Builders now stand where they can still get away, and whoever is shut in climbs out. People are also told which walls are finished.",
+   "stage": 3,
+   "updated": "2026-12-29"
   }
  ]
 }

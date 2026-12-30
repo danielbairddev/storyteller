@@ -372,6 +372,11 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
         if math.hypot(p.x - x, p.y - y) < .3:
             return True
         mid = self.route((int(p.x), int(p.y)), (int(x), int(y)))
+        if mid is None and self.drive and (out := self.way_out(p)):  # the walls went up around them
+            self.legs[p.id].append([round(p.t, 3), round(p.t + .1, 3), "walk", [round(c, 2) for c in (p.x, p.y, *out)], "Climbing out over the wall"])
+            p.t, (p.x, p.y) = p.t + .1, out
+            yield
+            mid = self.route((int(p.x), int(p.y)), (int(x), int(y)))
         if mid is None:
             return False
         pts = [(p.x, p.y)] + [(q[0] + .5, q[1] + .6) for q in mid[1:-1]] + [(x, y)]
@@ -383,6 +388,28 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
         yield
         self.look_along(p, pts, t0, t0 + dt)
         return True
+
+    def pocket(self, x, y, but=None, most=12):
+        """Whether a spot is shut in on all sides, with no more than a few steps of room. but: a tile that is about to be blocked."""
+        seen, todo = {(x, y)}, [(x, y)]
+        while todo:
+            x, y = todo.pop()
+            for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if q not in seen and q != but and 0 <= q[0] < W and 0 <= q[1] < H and self.cost[q[1]][q[0]]:
+                    seen.add(q)
+                    todo.append(q)
+            if len(seen) > most:
+                return False
+        return True
+
+    def way_out(self, p):
+        """Where somebody gets to who climbs out of a gap that was built up around them."""
+        x, y = int(p.x), int(p.y)
+        if not self.pocket(x, y):
+            return None
+        can = self.reachable()
+        spot = min(((i, j) for i in range(x - 6, x + 7) for j in range(y - 6, y + 7) if (i, j) in can), key=lambda q: math.dist(q, (x, y)), default=None)
+        return spot and (spot[0] + .5, spot[1] + .6)
 
     def hurry(self, p):
         """In a live world people walk at a normal pace to the eye, even while time is slowed down."""
@@ -949,7 +976,10 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
             x, y = job[1:3] if job[0] != "item" else job[2:4]
             p.laying = b["id"], tuple(job)
             try:
-                for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, 1), (0, 0)):
+                beside = ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, 1), (0, 0))
+                if self.drive and job[0] == "wall":  # they stand where they can still get away once the block is up
+                    beside = sorted(beside, key=lambda d: self.pocket(x + d[0], y + d[1], (x, y)))
+                for dx, dy in beside:
                     if job[0] == "roof" or self.cost[y + dy][x + dx]:
                         spot = self.door_of(b) if job[0] == "roof" and done else (x + dx + .5, y + dy + .6)
                         if self.cost[int(spot[1])][int(spot[0])] and (dx or dy or job[0] == "floor") and (yield from self.go(p, *spot, why)):
