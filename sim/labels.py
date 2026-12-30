@@ -10,6 +10,11 @@ WANTS = {"plant": (0, 5), "tend": (1, 2), "harvest": (3,), "clear": (5,)}
 NEEDS = {0: "plant", 1: "tend", 2: "tend", 3: "harvest", 5: "clear"}
 
 
+def field_job(words):
+    """Which work on a plot somebody names, if any."""
+    return next((k for k, q in (("harvest", r"harvest|reap|\bpick"), ("plant", r"\bsow|\bplant|\bseed"), ("tend", r"weed|tend\b|\bwater|\bhoe"), ("clear", r"\bclear|\bdig|break|plough|plow")) if re.search(q, words)), None)
+
+
 def ranges(nums, most=5):
     """1 to 4, 7, 9 to 12"""
     out = []
@@ -44,6 +49,7 @@ def numbers(words):
 
 
 class Labels:
+    claimed = frozenset()  # plots somebody is at, or has seen to today. Empty until the first day begins
     def right_job(self, do, words):
         """The number somebody names says what they mean to work on, even if they picked the wrong word for the job: "farm, pine 590" is about a tree."""
         m = re.search(r"\b(oak|birch|pine|dead tree|berry bush|mushrooms|plot|iron ore)s? (\d+)", (words or "").lower())
@@ -78,7 +84,7 @@ class Labels:
             nums = [] if other else [n - 1 for n in nums if 0 < n <= len(self.fields)]
             if not nums:
                 return "", False
-            want = next((k for k, q in (("harvest", r"harvest|reap|\bpick"), ("plant", r"\bsow|\bplant|\bseed"), ("tend", r"weed|tend\b|\bwater|\bhoe"), ("clear", r"\bclear|\bdig|break|plough|plow")) if re.search(q, words)), None)
+            want = field_job(words)
             ok = [i for i in nums if self.fields[i]["stage"] in (WANTS[want] if want else NEEDS) and (self.season == 0 or self.fields[i]["stage"] and want != "plant")]
             if not ok:
                 f = self.fields[nums[0]]

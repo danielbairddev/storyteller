@@ -96,7 +96,7 @@ class Knowhow:
 
     def try_place(self, p, at):
         if at == "workshop":
-            return self.item_spot(self.buildings[7], ("anvil", "workbench with tools"))
+            return self.bench_spot(p) or (p.x, p.y)
         if at == "hearth":
             return self.item_spot(self.buildings[p.home], ("stone hearth with a fire",))
         if at == "field":

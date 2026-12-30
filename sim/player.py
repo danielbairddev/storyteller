@@ -303,7 +303,8 @@ class LiveVillage(Village):
             if site:
                 out.append(["build", f"{site['kind']} {site['id']}", 1, f"Work on the {site['kind']} ({round(site['p'] * 100)}% done)"])
         out += [["search", k, 1, f"Search {k}"] for _, k in self.ruins_here(me, 7) if not me.places[k].get("searched")][:1]
-        if self.beside_building(me, self.buildings[7]):
+        bench = self.workbench(me)
+        if bench and (self.beside_building(me, bench[1]) if bench[1] else math.dist(bench[0], (me.x, me.y)) < 3.5):
             has, begun = self.pack(me), list(me.half or {})
             for k in begun + [k for k in (*TOOLS, "spear", "sword", "shield", "bow", "backpack") if k not in begun and not has.get(k) and k not in me.arms and k != me.bag]:
                 if len(out) < 9 and not self.no_metal(me, k):

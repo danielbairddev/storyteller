@@ -1,7 +1,9 @@
 """Every action is done to something, and people have to say to what, by a name or a number that is on the list they are given with every decision.
 Nothing is guessed from their words. A choice that doesn't fit isn't carried out: they are told why at once, and choose again."""
 import math, re
-from labels import BUSHES, GONE, NEEDS, STATE, TREES, in_order, ranges
+from arms import arm_in
+from goods import IRON, PLAY, tool_in
+from labels import BUSHES, GONE, NEEDS, STATE, TREES, WANTS, field_job, in_order, ranges
 from lay import WAYS
 from model import No
 
@@ -28,6 +30,7 @@ class Choices(dict):
     """The targets of every choice, together with what was already known not to work when they were asked."""
     at = frozenset()       # places they are standing at
     along = frozenset()    # people who are going along with them
+    metal = {}             # why something made of iron can't be made
     picked = frozenset()   # bushes, trees and ore somebody is at, or has seen to today
     sites = {}             # for each building site its blocks: {number: None if it is missing, or why nothing can be put there}
 
@@ -70,6 +73,8 @@ class Targets:
             can.along = frozenset(w for w in can["join"] if self.goes_with(self.named(w), p))
             can["join"] = {w: r for w, r in can["join"].items() if w not in can.along}
         can.picked = frozenset(self.taken)
+        if "craft" in do:
+            can.metal = {q: w for q in IRON if (w := self.no_metal(p, q))}
         can.sites = {b["id"]: self.block_state(b) for b in self.buildings if b["p"] < 1} if "build" in do else {}
         if "say" in can:
             can["say"] = {ALL: ("all",), **can["say"]}
@@ -163,6 +168,8 @@ class Targets:
         out = {**d, "do": k, "who": None, "what": what or None, "target": raw if named else None, "ref": None}
         if k == "hunt" and (m := NUMBERED.search(named)):
             return No(f"You can't hunt {raw.strip()}. For that, choose {JOB.get(m[1].replace('bushe', 'bush').replace('mushroom', 'mushrooms'), 'forage')}.")
+        if k == "craft" and not PLAY.search(what.lower()) and (no := can.metal.get(tool_in(what.lower()) or arm_in(what.lower()))):
+            return No(f"{no} Without iron, people can make a basket, a backpack, a club, a spear, a bow, arrows, a shield, a fishing net or any small thing.")
         if k not in can:  # it needs none, and whatever they named makes no difference
             return out
         have = can[k]
@@ -294,6 +301,9 @@ class Targets:
             ok = [n for _, n in picked if (s := self.fields[n - 1]["stage"]) in NEEDS and (s or self.season == 0)]
             if not ok:
                 return No(f"Plot {picked[0][1]} is {STATE[self.fields[picked[0][1] - 1]['stage']]}, so there is nothing to do there now.{list_}")
+            want, stage = field_job(what.lower()), self.fields[ok[0] - 1]["stage"]
+            if want and not any(self.fields[n - 1]["stage"] in WANTS[want] for n in ok):
+                return No(f"Plot {ok[0]} is {STATE[stage]}, so you can't {dict(plant='sow').get(want, want)} it now. What it needs is: {dict(plant='sow it', tend='weed it', harvest='harvest it', clear='clear it')[NEEDS[stage]]}.{list_}")
         rest = re.sub(r"\d+", "", what).strip() if k == "farm" else ""  # which plots it is stands in the target
         return {**out, "what": (f"plot {in_order([n for _, n in picked])}" if k == "farm" else ", ".join(f"{a} {n}" for a, n in picked)) + (f": {rest}" if rest else "")}
 

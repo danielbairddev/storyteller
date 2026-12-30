@@ -18,6 +18,7 @@ TOOLS = {  # job: what it helps with. pace: how much of the usual time is left (
 FIRST = {"farmer": "hoe", "builder": "hammer", "smith": "hammer", "forager": "fishing net"}  # what people have from their trade
 IRON = {"sword": 1, "axe": 1, "armour": 3, **{k: q["iron"] for k, q in TOOLS.items()}}
 STOCK, ORE, DIG = 12, 8, 1.0  # lumps in the granary to begin with, lumps in one piece of ore, and hours to break one out
+BENCHES = ("anvil", "workbench with tools")
 LIGHT = .5  # how much room a tool or a small thing takes, next to a day of food
 PLAY = re.compile(r"\b(toy|carv\w+|model|doll|figure|picture|painting|necklace|ring|pendant|charm)\b")
 EVERY = re.compile(r"\b(everything|all|anything|whatever|things|belongings|stuff)\b")
@@ -204,8 +205,26 @@ class Goods:
             return k, 0, 0
         return k, need, self.pack(p).get("iron", 0) + (self.buildings[6].get("goods") or {}).get("iron", 0)
 
+    def workbench(self, p):
+        """The closest place with the tools to make things: (where to stand, the building it is in or None). None if there is none anywhere."""
+        inside = lambda i: next((b for b in self.buildings if b["x"] < i["x"] < b["x"] + b["w"] and b["y"] < i["y"] < b["y"] + b["d"]), None)
+        got = [(math.hypot(i["x"] - p.x, i["y"] - p.y), i["x"], i["y"] + i["d"] + .5, inside(i)) for i in self.items if i["k"] in BENCHES]
+        got += [(math.hypot(b["front"][0] - p.x, b["front"][1] - p.y) if b.get("front") else math.hypot(b["x"] - p.x, b["y"] - p.y), *self.door_of(b), b) for b in self.buildings if "workshop" in b["kind"] and b["p"] >= 1 and not any(q[3] is b for q in got)]
+        if not got:
+            return None
+        _, x, y, b = min(got, key=lambda q: q[:3])
+        return (x + .5, y) if b is None else None, b
+
+    def bench_spot(self, p):
+        """Where to stand to make something, or None if it has to be done by hand."""
+        got = self.workbench(p)
+        return got and (got[0] or self.item_spot(got[1], BENCHES))
+
     def no_metal(self, p, words):
-        """Why it can't be made, if there is no iron for it."""
+        """Why it can't be made, if there is no iron for it or no place to work it."""
+        k = tool_in((words or "").lower()) or (None if PLAY.search((words or "").lower()) else arm_in((words or "").lower()))
+        if IRON.get(k) and not self.workbench(p):
+            return f"{counted(k)[0].upper()}{counted(k)[1:]} is made of iron, and iron can only be worked at an anvil or a workbench. There is none here yet. A workshop has them, and anybody can build one."
         k, need, have = self.metal_for(p, words)
         if need <= have + .01:
             return ""

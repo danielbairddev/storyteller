@@ -89,7 +89,7 @@ class Goals:
                 self.jot(L, t, f"You thought this was done: {old['what']}. {left}")
             self.note_goal(p, old, "early", t, left)
             return
-        elif how == "drop" and not reason(c, old):  # nobody gives something up without a reason. Small models say "drop" when they are only cross about it
+        elif how == "drop" and not reason(c, old) and not c.get("sure"):  # they were asked for a reason first (no_reason), since small models say "drop" when they are only cross about it
             old["seen"] = t
             if L := (self.lives or {}).get(p.id):
                 self.jot(L, t, f'You still have this goal, since you gave no reason in its "what" for dropping it: {old["what"]}.')
@@ -104,6 +104,13 @@ class Goals:
         else:
             p.goals.remove(old)
         self.note_goal(p, old, how, t, c["what"] if how == "drop" and not same(c["what"], old["what"]) else "")
+
+    def no_reason(self, c, mine):
+        """What to tell somebody who drops a goal without saying why. mine: their goals when they were asked."""
+        if not c or c["change"] != "drop":
+            return ""
+        old = mine[c["number"] - 1] if c["number"] and 1 <= c["number"] <= len(mine) else next((g for g in mine if same(g["what"], c["what"])), mine[0] if len(mine) == 1 else None)
+        return f"You dropped the goal \"{old['what']}\" without a reason. Write in the goal's \"what\" why you drop it, or leave \"goal\" as null to keep it." if old and not reason(c, old) else ""
 
     def still_open(self, p, g):
         """What anybody in their place could see speaks against it being done, as a plain fact, or "". Only for goals that can be checked for certain: having a thing, handing it over, killing somebody, a building. For everything else their word counts."""

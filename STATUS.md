@@ -77,7 +77,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (145)
+## Built (148)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -224,3 +224,6 @@ These work, and wait for the owner to try them or decide something.
 - **People no longer run right past each other** (Tests, #195)
 - **Choices that can't work are turned down at once** (Decisions, #196)
 - **Dropping a goal when somebody calls it off** (Decisions, #197)
+- **People can make things on the floors and in empty land** (Decisions, #198)
+- **No more waiting for a tool that nobody needs** (Decisions, #199)
+- **Moving on to the next free plot** (Decisions, #200)

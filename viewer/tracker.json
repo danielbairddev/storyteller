@@ -1772,6 +1772,33 @@
    "note": "Villagers were reminded to take on goals when somebody spoke to them, but never that they can drop one. So Alder kept picking berries on his list after Rowan no longer needed them. Being tested with Qwen.",
    "stage": 4,
    "updated": "2026-12-30"
+  },
+  {
+   "id": 198,
+   "status": "built",
+   "area": "Decisions",
+   "title": "People can make things on the floors and in empty land",
+   "note": "Making anything always meant walking to the workshop of the first village. The floors and the empty valley don't have it, so nobody there could make a weapon or a tool, and nobody was told why. Now any anvil, workbench or workshop will do, and simple things such as a spear, a club or a shield can be made by hand anywhere. Iron still needs an anvil.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 199,
+   "status": "built",
+   "area": "Decisions",
+   "title": "No more waiting for a tool that nobody needs",
+   "note": "In the supplies case, people refused to work the field until somebody brought them a tool. Tools only make work quicker, but nobody had told them. The prompt now says that bare hands are enough.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 200,
+   "status": "built",
+   "area": "Decisions",
+   "title": "Moving on to the next free plot",
+   "note": "Whoever wanted to sow plots 5 to 40 gave up on all of them when somebody else was already at plot 5. Now they go on with the next free one, or hear that others are at all of them.",
+   "stage": 4,
+   "updated": "2026-12-30"
   }
  ]
 }

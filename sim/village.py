@@ -1047,9 +1047,10 @@ class Village(Spirits, Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
 
     def do_craft(self, p, end, low):
         why = "Mending tools in the workshop"
-        if not (yield from self.go(p, *self.item_spot(self.buildings[7], ("anvil", "workbench with tools")), why)):
+        at = self.bench_spot(p)
+        if at and not (yield from self.go(p, *at, why)):
             return False
-        (yield from self.stay(p, end, "craft", why))
+        (yield from self.stay(p, end, "craft", why if at else "Making something by hand"))
         return True
 
     def do_watch(self, p, end, low):

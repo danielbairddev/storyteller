@@ -29,7 +29,7 @@ from fight import HOW, Fight
 from floors import Floors
 from beasts import BEASTS, Beasts, capital
 from force import FORCE, GRIPS, Force, RULES as FORCE_RULES
-from labels import NEEDS, Labels
+from labels import NEEDS, Labels, in_order
 from lay import DIRECTION, WAYS, Lay, way
 from mind import FEEL, OWN_SECRET, SEASONS, spoken, text
 from pack import ABOUT_FOOD
@@ -99,7 +99,7 @@ What the choices for "do" mean:
 - say: speak aloud. The target is one name, or everyone for all in earshot. "what" is only the exact words, 1-2 short sentences. "loud" is quiet (only right beside you), normal, or shout (heard across the village)
 - join: stay with the target and do what they are doing at that moment, on their side. It never holds them back: that is grab. If they only stand about, so will you, and nothing gets done. To do a job that somebody asks for, choose the job itself. If you want them to come with you instead, say so to them
 - go: walk to the target: a place, a thing or a person, also one you have to look for, or a direction with the number of steps
-- farm, forage, fish, hunt (animals), wood, craft, watch, explore: do that work. Every tree, bush, plot and piece of ore has its own number. The target is the one you work on, by kind and number, or several in your order. For a plot, "what" says what to do there or what to grow. The food you forage, fish or hunt goes into what you carry, and the others only get to eat it if you put it in the granary or give it to them. With craft, "what" is what you make: a basket or a backpack, which lets you carry more; a weapon (club, spear, bow, arrows, shield, axe, sword or armour); a tool, which makes its owner quicker at one job (hoe: field work, hammer: building, axe: felling trees, pickaxe: breaking ore, fishing net: a bigger catch); or any other small thing that can be carried, by the name you give it. Axe, sword, armour, hoe, hammer and pickaxe take iron, which you have with you or which lies in the granary. What you don't finish you can go on with later. watch: keep an eye on "who", or on the place in "what"; with neither, walk round the village. try: follow up something odd you noticed
+- farm, forage, fish, hunt (animals), wood, craft, watch, explore: do that work. Nobody needs a tool for any of it: bare hands are enough, and a tool only makes it quicker. Every tree, bush, plot and piece of ore has its own number. The target is the one you work on, by kind and number, or several in your order. For a plot, "what" says what to do there or what to grow. The food you forage, fish or hunt goes into what you carry, and the others only get to eat it if you put it in the granary or give it to them. With craft, "what" is what you make: a basket or a backpack, which lets you carry more; a weapon (club, spear, bow, arrows, shield, axe, sword or armour); a tool, which makes its owner quicker at one job (hoe: field work, hammer: building, axe: felling trees, pickaxe: breaking ore, fishing net: a bigger catch); or any other small thing that can be carried, by the name you give it. Axe, sword, armour, hoe, hammer and pickaxe take iron, which you have with you or which lies in the granary, and an anvil or a workbench, as there is in a workshop. Everything else can be made by hand, anywhere. What you don't finish you can go on with later. watch: keep an eye on "who", or on the place in "what"; with neither, walk round the village. try: follow up something odd you noticed
 - build: work on the target, something that is being built, or start something new. For something new, "what" says what it is and where it goes. It can be anything made of walls, floors and furniture, a room added to a building that stands, or one of these: @BUILD@. Whoever starts it decides its size, shape and materials, and is asked about that next. Every missing block of something half done has a number too: "what" names the ones you want to put up, in your order, by part and number, or is null for whatever comes next. Nobody says such numbers aloud. Anyone may start one, for any reason. Big ones need many hands, so get others to join
 - use: do something with the target, a thing close to you. To write something down for others to read, use a notice board, with the words in "what"
 - eat: sit down to a proper meal, for the company or because you are hungry. rest: sit or lie down where you are. play: have fun
@@ -982,11 +982,19 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
 
     def checker(self, p, sees, can, do):
         """Looks at what they chose. Whatever can't be done is turned down with the reason. The scripts of the test cases name things the way people do."""
+        mine, tries = [dict(g) for g in p.goals], []
         def check(d):
             if d.get("script"):
                 return self.check_act(self.goblin_meant(d, sees, p), do)
             got = self.read_target(p, d, can, do, CALLED)
-            return got if isinstance(got, No) else self.check_act(got, do)
+            tries.append(0)
+            got = got if isinstance(got, No) else self.check_act(got, do)
+            if got and not isinstance(got, No) and (no := self.no_reason(got["goal"], mine)):
+                if not any(tries) and len(tries) < 3:  # asked for the reason once. Whoever drops it again means it
+                    tries[-1] = 1
+                    return No(no)
+                got["goal"]["sure"] = True
+            return got
         return check
 
     def check_act(self, d, do):
@@ -1202,11 +1210,12 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
                 end += min(6, 2.2 * math.hypot(o["x"] - p.x, o["y"] - p.y) / self.speed_of(p))
         low = "that's what they decided on"
         while p.t < end - .2:
-            stages = [f["stage"] for f in self.fields]
+            stages = [f["stage"] for i, f in enumerate(self.fields) if i not in self.claimed]  # what others are at isn't free
             kind = ("harvest" if 3 in stages else "plant" if self.season == 0 and 0 in stages else "clear" if self.season == 0 and 5 in stages else "tend" if (1 in stages or 2 in stages) and self.season < 3 else "clear") if job == "farm" else job
             if job == "farm" and (p.aimed or {}).get("do"):
                 kind = p.aimed["do"]
             if job == "farm" and (plots := self.plots_left(p)) is not None:
+                plots = [i for i in plots if i not in self.claimed]
                 if not plots:
                     break
                 kind = NEEDS[self.fields[plots[0]]["stage"]]
@@ -1223,18 +1232,30 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
             p.plan = None
         only = list((p.aimed or {}).get("only") or ())
         L.job, p.aimed, did = "", None, self.what_was_done(p)
+        doing = "making things by hand" if job == "craft" and not self.workbench(p) else WORK[job]
         some = " ".join("You " + how + " " + self.listed(q) + "." for how, q in did.items())
         if job == "build" and p.site is not None and p.site < len(self.buildings):
             b = self.buildings[p.site]
             some += f" The {b['kind']} is " + ("finished." if b["p"] >= 1 else f"{round(b['p'] * 100)}% done, {self.how_far(b)}.") + (f" {self.before_roof(b)}" if (p.part or [0])[0] == "roof" and self.before_roof(b) else "")
         p.part = p.only = None
         if n:
-            return laid + f"You spent {self.lasted(p.t - t)} {WORK[job]}." + (" " + some.strip() if some else "") + (self.make(p, why, p.t - t) if job == "craft" else self.brought(p) if job in ("forage", "fish", "hunt", "mine") else "")
+            return laid + f"You spent {self.lasted(p.t - t)} {doing}." + (" " + some.strip() if some else "") + (self.make(p, why, p.t - t) if job == "craft" else self.brought(p) if job in ("forage", "fish", "hunt", "mine") else "")
         if p.t < t + .05:
             yield from self.pause(p, .1, "stand", "Looking for something to do")
         if job == "build" and self.wood < 8:
             return "There is no timber left to build with. Somebody has to cut wood first."
-        return laid + (job == "wood" and self.why_not(only) or f"You tried {WORK[job]}, but there was nothing you could do.")
+        return laid + (job == "wood" and self.why_not(only) or job == "farm" and self.why_no_plot(only) or f"You tried {doing}, but there was nothing you could do.")
+
+    def why_no_plot(self, only):
+        """What was wrong with the plots somebody named, or with all of them if they named none."""
+        if not self.fields:
+            return "There is no field yet. Somebody has to start one first."
+        named = [i for i in (only or range(len(self.fields))) if self.fields[i]["stage"] in NEEDS and (self.fields[i]["stage"] or self.season == 0)]
+        if not named:
+            return "No plot needs any work at the moment."
+        if all(i in self.claimed for i in named):
+            return (f"Plot {in_order([i + 1 for i in named])}" if only else "Every plot that needs work") + (" is being worked on by somebody else, or was" if len(named) == 1 or not only else " are being worked on by others, or were") + " seen to today."
+        return ""
 
     def why_not(self, only):
         """What was wrong with the trees somebody named."""
@@ -1468,8 +1489,8 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
             return self.seat(self.buildings[p.home])
         if "granary" in n or "store" in n:
             return self.door_of(self.buildings[6])
-        if "workshop" in n or "forge" in n or "smith" in n:
-            return self.door_of(self.buildings[7])
+        if ("workshop" in n or "forge" in n or "smith" in n) and (at := self.workbench(p)):
+            return self.door_of(at[1]) if at[1] else at[0]
         if self.fields and ("field" in n or "crop" in n or "plot" in n):  # a new village has none yet
             f = self.fields[len(self.fields) // 2]
             return f["x"] + .5, f["y"] + .95
