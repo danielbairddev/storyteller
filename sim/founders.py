@@ -1,7 +1,7 @@
 """The first villagers' pasts. Each person knows only their own version, so two people can remember one night differently."""
 
 SHARED = ("Six years ago soldiers burned your old home, Harrow Vale. The survivors crossed the high pass in early snow, and many died. "
-          "The rest of you settled here by the river and named the place Alderford. Nobody is in charge. There are strange old ruins across the river, and no one knows who built them.")
+          "The rest of you settled here by the river and named the place Alderford. Nobody is in charge. There are old ruins across the river, at the end of the old road.")
 
 # name: (nature, wants, fears, secret, memories, feelings about others as (name, -5..5, why))
 PAST = {

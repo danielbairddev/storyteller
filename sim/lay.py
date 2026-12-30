@@ -39,7 +39,7 @@ class Lay:
     def around(self, p, t):
         """The lines about the land for what they are told."""
         r = self.range_at(t)
-        bits, inside, out = self.view(int(p.x), int(p.y), r), self.place_name(p.x, p.y).startswith("in the ") and "fields" not in self.place_name(p.x, p.y), []
+        bits, inside, out = self.view(int(p.x), int(p.y), r), (int(p.x), int(p.y)) in self.roof or any(self.within(b, p.x, p.y) for b in self.buildings if b["kind"] not in ("bridge", "castle") and b["w"] * b["d"] > 12), []
         seen = lambda x, y: self.known(p, x, y, bits)
         far = lambda x, y: math.hypot(x - p.x, y - p.y)
         spot = lambda x, y: f"{max(1, round(far(x, y)))} steps {way(x - p.x, y - p.y)}"

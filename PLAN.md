@@ -125,6 +125,8 @@ Every person always keeps their own mind and is never simulated in less detail. 
 ## Goals
 - Everybody keeps up to four goals of their own (`sim/goals.py`). With any decision they can add one, change it, mark it done or drop it with a reason. The list is in every request, so a chat or an interruption doesn't wipe out what they meant to do.
 - Somebody who was just asked for something is reminded to write it down if they mean to do it. Goals older than eight hours come with the question whether they still want them.
+- A goal is only dropped with a reason. Without one it stays, and they are told so. Rewording a leader's mission keeps its original text.
+- When somebody works on a building without naming a part, the part in their own goal counts ("the north wall").
 - In the answer the goal comes before the action. When it came at the end, the small model almost never set one.
 - Nothing is marked out unless a villager decided it (`drop_plots`, and no automatic houses in `kin.py`). The old cottage and barn plots pulled people away from what they were asked to do.
 - In test cases and seasons, people may be worked out up to half an hour ahead of somebody who is still thinking, but not while there is a fight nearby (`leeway`).
@@ -139,6 +141,42 @@ The rules are in `sim/force.py`, and are the same for the player and for village
 - **Never stuck:** whoever is held can always struggle, talk or leave the character. Ropes and the jail door give way after a number of tries.
 - Joining somebody who is holding a person means helping to hold.
 - People are told the facts that decide it: that a hold does not last, how many more hands it takes, and that there is a jail. They are not told to use it.
+
+## Goblins
+The rules are in `sim/goblins.py`.
+- **The camp:** from day 2 on there is a small camp in a forest clearing, 50 to 75 steps from the fire. At most five live there. Lost ones are replaced slowly, and an empty camp stays empty for ten days.
+- **Raids:** every 30 to 60 village hours one to three goblins, at most one for every three grown villagers, sneak to the granary. Each carries off up to three days of food for one person. They stay away when the village has less than six days left.
+- **No head start:** goblins follow rules instead of asking Qwen, so they have to pause before every blow, and after every blow or grip they take. The pause is as long as the villagers have needed lately to decide. One goblin can never hit twice before the other person could choose something.
+- **Same bodies, same rules:** they are smaller and weaker than a grown person, and everything in `force.py` works on them. They leave children alone and never kill. When hurt, outnumbered or loaded they run, and whoever stops one gets the food back.
+- **What villagers are told:** who they see coming, how far away and where, who else can't see it but would hear a shout, and one line on what goblins are, only while one is in sight. They are not told what to do.
+- They are left out of everything that counts villagers.
+
+## Eyes and ears
+The rules are in `sim/eyes.py`. They only add facts that anybody standing there could tell.
+- **Where somebody was last:** everybody remembers where they last saw or heard the others. When they look for a person, they go where they were told first, then to that spot, then to the person's home and the fire, and they stop as soon as they see them.
+- **Pointing:** whoever speaks of a goblin they can see points at it, and the others learn the direction.
+- **Watching** somebody, a goblin or a place lasts as long as they chose. It ends early if a goblin comes close or gets out of sight. Without a target it is a walk round the village.
+- **Blocks:** when people talk about a numbered block and stand beside the building, they are told whether it is in place. Before, a village argued for days about a block that was there.
+- Whoever loses sight of a goblin notices when it comes back into view.
+
+## Weapons, wounds and castles
+A rough first version. The rules are in `sim/arms.py`, the castle layout in `sim/castle.py`.
+- **Weapons:** sword, axe, spear, club, bow, shield and armour. Each has its own damage. They can be made in the workshop, given, taken and picked up from the ground. In a new village only the hunter has a bow and the fighter a spear and shield.
+- **Wounds:** blades and arrows make people bleed for hours unless somebody binds the wound (`tend`). People can bleed to death.
+- **Bows** reach 23 steps and need a clear view. Whoever stands behind an arrow slit or wall is hard to hit. Arrows don't run out yet.
+- **Gates** can be barred, opened and hacked down. More people with axes are faster.
+- **Fighting goes on:** hitting or shooting an enemy continues until somebody is down, gone or hurt. `guard` means standing ready at a gate, a slit or any spot, and striking or shooting whoever comes close. Blows at anybody who isn't an enemy stay one decision each.
+- **A shorter card in danger:** whoever has enemies close by is told who is on their side, who isn't, what they carry and what can be reached, and nothing about fields, trees or furniture. All everyday choices are still there, but listed last. Nobody is told what to do.
+- **A castle** is drawn up by one person: size, material, towers, gate and keep. Others lay the blocks.
+- **Being attacked** is told plainly: who struck, how often, how badly hurt they are, and that like anybody they want to stay alive. What they do about it is up to them.
+- **What the viewer shows:** the simulation writes a `body` line whenever somebody's health, wounds or bonds change. `viewer/moves.js` turns that into poses, bruises, blood, bandages, ropes and health bars.
+- Missing: bodies can't be searched or buried yet, arrows are endless, and couples on two sides of a war are a strange mix.
+
+## The ruins
+The rules are in `sim/ruins.py`. Villagers used to wonder about the humming for ever, because there was nothing to find and "the ruins" led only to the river bank.
+- Each of the 14 ruins now holds something to find out with `search`, once. The glowing relic is what hums, and it leads on to the discovery of cold light.
+- What somebody found stays on their card in a few words, and passes to others when they are told about the place.
+- A wish or secret about the ruins counts as settled once they know the answer. Isolde's card no longer says that she fears going mad.
 
 ## What people see of the land
 - `sim/lay.py` describes the land from where each person stands: the ground in eight directions, buildings, things worth noticing and animals with direction and distance, and the way to places out of sight that they know. It only uses what they can really see or have seen before.
@@ -166,9 +204,16 @@ The rules are in `sim/force.py`, and are the same for the player and for village
 - The page keeps a line of tests (`sim/testline.py`): two with Qwen and three scripted ones at a time. Each shows whether it is being played or waiting and in which place. Running one that is being played starts it over. Tests with Qwen wait while somebody is in the village.
 - When a case that Qwen played fails, the larger model picks the moment it went wrong, and the page shows what that person was thinking and what came of it (`sim/why.py`). In a trial on seven failures the moment was mostly right and the cause mostly wrong, so it isn't asked for a cause.
 - A case may give villagers facts and a shared past, such as a debt or an earlier beating. It never tells them what to do. If a test only passes when they are told, it proves nothing.
+- People in a case keep their character, family and trade, but not the debts, secrets and memories of their village, unless the case gives them a past. Before, their old stories got in the way of the moment, and one check on hunger passed only because of somebody's backstory.
 - Some things are only shown, not required, when Qwen decides: hitting back with fists when holding somebody would do as well, or marking a goal as done.
 - The page shows how many of a case's last five runs passed, because one run says little.
 - http://localhost:8420/viewer/tests.html plays the same scenes. Opening one starts it. Qwen decides unless scripted is picked, and the scene is shown while it is being decided. The latest run of each case is kept in `recordings/`. Qwen's scenes wait while somebody is in the village, because both need the same model.
+
+### Missions
+- A case can give its leader a mission (`mission=(who, what)`). It is the first goal on that person's list. With Qwen the case runs until they mark it done or give up, and only then is it checked. The page shows both what they said and what really stands.
+- What the leader believes and what is true are kept apart: whoever calls it done too early is told what is missing, and the job stays on their list.
+- `limit` caps it in village hours, and 45 minutes of real time cap it in any case. Scripted runs keep their fixed length.
+- Used by the castle, the new village, the hall, the kitchen, the bridge, the garden and the humming.
 
 ## Style B: the look of the village
 Approved from `samples/style-b.html`, and used by the viewer since 29 December. `viewer/pixel.js` draws everything in code, and no sheets are used any more.

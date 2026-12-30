@@ -143,6 +143,7 @@ def find_seat(folder, spare, my_turn):
 
 def act_shape(prompt, short=False):
     """The exact form an everyday decision has to take, so that a small model can't answer in any other. Only what this person can do right now is allowed."""
+    prompt = prompt.replace(". Everyday things you could also do: ", ", ")
     do = re.search(r"Your choices now: (.*)\.", prompt)
     if not do:
         return None
@@ -256,7 +257,7 @@ def fake(system, prompt, effort):
     say = ["(canned) The stores worry me.", "(canned) Have you seen the ruins?", "(canned) I remember the pass.", "(canned) Then we'll speak again."][n % 4]
     kind = ("act" if "Your choices now: " in prompt else "line") if kind == "idea" else kind
     if kind == "act":
-        do = re.search(r"Your choices now: (.*)\.", prompt)[1].split(", ")
+        do = re.search(r"Your choices now: (.*)\.", prompt)[1].replace(". Everyday things you could also do: ", ", ").split(", ")
         near = re.findall(r"(\w+) \([^)]*\), \d+ steps", prompt)
         k = "say" if n % 3 == 0 and near else do[n // 7 % len(do)]
         k = "eat" if "eat" in do and n % 4 == 1 else k

@@ -17,7 +17,7 @@ WEIGHT = {"kill": 6, "jail": 4, "hit": 4, "tie": 3, "back": 2, "free": 3, "gift"
 class Repute:
     def hears_of(self, p, about, t, what, key, by=None):
         """p gets to know something about somebody. key: what makes two of them the same thing. by: who told them, or None if they saw it."""
-        if about is p or p is None or p.infant:
+        if about is p or p is None or p.infant or p.wild:
             return
         from drive import alike
         l = [dict(e) for e in p.known.get(about.id, ())]

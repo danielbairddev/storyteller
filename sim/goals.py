@@ -27,7 +27,15 @@ def same(a, b):
     return bool(a and b) and len(a & b) / min(len(a), len(b)) >= .7
 
 
+def reason(c, old):
+    """Whether somebody says why they give a goal up, and doesn't only name it again."""
+    words = lambda q: set(re.findall(r"[a-z]{3,}|\d+", q.lower()))
+    return bool(words(f"{c['what']} {c['for'] or ''}") - words(old["what"]) - {"drop", "goal", "the"})
+
+
 class Goals:
+    unfinished = staticmethod(lambda t: "")  # what is still missing from somebody's mission. Only test cases have missions
+
     def aims_of(self, p, t, asked=()):
         """The list, as they are told it. asked: who has just spoken to them, since that is when most things are taken on, and forgotten."""
         ask = f"\nIf {' or '.join(asked[:3])} just asked you for something and you will do it, add it as a new goal now." if asked else ""
@@ -60,12 +68,26 @@ class Goals:
             p.goal_n += 1
             old = {"id": p.goal_n, "what": c["what"], "for": who.name if who and who is not p else None, "t": round(t, 3), "seen": t}
             while len(p.goals) >= MOST:
-                lost = min(p.goals, key=lambda g: g["seen"])
+                lost = min((g for g in p.goals if not g.get("mission")), key=lambda g: g["seen"])
                 p.goals.remove(lost)
                 self.note_goal(p, lost, "drop", t, "too much else to do")
             p.goals.append(old)
+        elif how == "done" and old.get("mission") and (left := self.unfinished(t)):  # what they were sent to do can be looked at. They hear what is still missing, and it stays on their list
+            old["seen"] = t
+            if L := self.lives.get(p.id):
+                self.jot(L, t, f"You thought this was done: {old['what']}. But it isn't yet. {left}")
+            self.note_goal(p, old, "early", t, left)
+            return
+        elif how == "drop" and not reason(c, old):  # nobody gives something up without a reason. Small models say "drop" when they are only cross about it
+            old["seen"] = t
+            if L := (self.lives or {}).get(p.id):
+                self.jot(L, t, f"You haven't given this up, since you had no reason to: {old['what']}.")
+            self.note_goal(p, old, "kept", t, "no reason given for dropping it")
+            return
+        elif how == "update" and old.get("mission") and not same(old["what"], c["what"]):  # the next step towards it, not something else in its place
+            return self.set_goal(p, {**c, "change": "new", "number": None}, t) if c["what"] else None
         elif how == "update":
-            was, old["what"], old["seen"] = old["what"], c["what"] or old["what"], t
+            was, old["what"], old["seen"] = old["what"], old["what"] if old.get("mission") else c["what"] or old["what"], t
             if was == old["what"]:
                 return
         else:

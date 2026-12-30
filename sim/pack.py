@@ -5,6 +5,8 @@ import re
 DAY = 24
 
 FOOD = {"berries": "berries", "fish": "fish", "meat": "meat", "cabbages": "cabbages", "roots": "roots", "grain": "bread"}  # what spoils first is eaten first
+from arms import arm_in, one as arm
+
 BAGS = {"basket": 4, "backpack": 9}  # how much more they hold
 WORDS = {"half": .5, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
 HAS_BAG = {"hunter": "backpack", "trader": "backpack", "traveller": "backpack", "god": "backpack", "forager": "basket", "farmer": "basket"}
@@ -43,7 +45,7 @@ class Pack:
     def packed(self, p, t):
         """Write down what they carry now, for whoever is watching."""
         p.pack = {k: round(v, 2) for k, v in p.pack.items() if v > .04}
-        self.log.append({"k": "pack", "t": round(t, 3), "who": p.id, "has": dict(p.pack), "bag": p.bag, "most": round(self.hold_most(p), 1)})
+        self.log.append({"k": "pack", "t": round(t, 3), "who": p.id, "has": dict(p.pack), "bag": p.bag, "most": round(self.hold_most(p), 1), **({"arms": list(p.arms)} if self.drive else {}), **({"side": p.side} if p.side else {})})
 
     def hold_most(self, p):
         return 1.5 + 4.5 * min(1.6, self.brawn(p)) + BAGS.get(p.bag, 0)
@@ -182,6 +184,7 @@ class Pack:
                     break
             if not got and self.fed_for(p) < .1:
                 yield from self.pause(p, .1, "stand", "Looking for something to eat")
+                p.stores = (round(self.total_food() / max(self.need(), 1)), self.day)
                 return "You have no food on you, and there is nothing to eat at home or in the granary."
         yield from self.pause(p, .3, "eat", "Eating what they carry")
         return self.bite(p, p.t)
@@ -297,6 +300,8 @@ class Pack:
 
     def act_take(self, p, L, c, who, end):
         what = (c["what"] or "").lower()
+        if (k := arm_in(what)) and (self.lying or not re.search("food|bread|wood", what)):
+            return (yield from self.pick_arm(p, k))
         home = "home" in what or "shel" in what
         if self.room(p) >= .3:
             b = self.buildings[p.home if home else 6]
@@ -312,6 +317,16 @@ class Pack:
         return self.load_up(p, p.t, what, home)
 
     def act_give(self, p, L, c, who, end):
+        if (k := arm_in(c["what"])) and k in p.arms:
+            if not (yield from self.walk_up(p, who, 3, f"Bringing {who.name} something")):
+                return f"You couldn't find {who.name}."
+            yield from self.pause(p, .04, "talk", f"Giving {who.name} something")
+            if k in who.arms or k not in p.arms:
+                return f"{who.name} has one already."
+            self.disarm(p, p.t, k)
+            self.arm(who, p.t, k)
+            self.strike(who, p.t, f"{p.name} gives you {arm(k)}.")
+            return f"You gave {who.name} your {k}."
         no = self.cannot_give(p, c["what"])
         if no:
             yield from self.pause(p, .05, "stand", "Checking their load")
@@ -334,7 +349,7 @@ class Pack:
         """Making a bag, as part of working in the workshop. Returns what came of it."""
         bag = next((k for k in BAGS if k in (what or "").lower()), None)
         if not bag:
-            return ""
+            return self.forge_arm(p, what, hours)
         if hours < 1.5:
             return f" The {bag} isn't finished. It takes a good two hours at a stretch."
         self.pack(p)

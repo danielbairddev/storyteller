@@ -20,10 +20,10 @@
   },
   {
    "id": 58,
-   "status": "now",
+   "status": "built",
    "area": "Minds",
    "title": "Pick a fight with someone who fights back",
-   "note": "Works in the scripted test case. In the first tries with Qwen, one villager begged and held the attacker back but never hit back.",
+   "note": "Whoever is attacked is told how badly hurt they are and by whom, and values their life. With Qwen the victim now hits back, and in the latest run overpowered and tied up the attacker.",
    "stage": null,
    "updated": "2026-12-29"
   },
@@ -776,10 +776,10 @@
   },
   {
    "id": 87,
-   "status": "next",
-   "area": "World",
+   "status": "built",
+   "area": "Combat",
    "title": "Combat beyond fists",
-   "note": "Today people can hit, hold each other back and run away. Missing: weapons, armour, blocking, wounds that heal slowly, and fighting side by side. Not yet tried with Qwen.",
+   "note": "Swords, axes, spears, clubs, bows, shields and armour, wounds that bleed until somebody binds them, and gates that can be barred or hacked down. Arrows still never run out.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -1076,7 +1076,7 @@
    "status": "weak",
    "area": "Minds",
    "title": "People think a building is finished too early",
-   "note": "Some say it is done when only the floor is laid.",
+   "note": "Better: whoever leads a job is told what is still missing when they call it done too early, and the test page shows both what they said and what really stands. People still say it to each other.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -1182,9 +1182,9 @@
   {
    "id": 132,
    "status": "now",
-   "area": "World",
+   "area": "Combat",
    "title": "A goblin camp that raids the village",
-   "note": "A few goblins with simple rules come now and then to steal food and fight. Villagers defend themselves with the actions they already have. Goblins react as slowly as a villager thinks, so they get no free hits.",
+   "note": "A small camp in the forest. Every day or two a few goblins sneak out to steal from the granary. They follow simple rules, need as long as the villagers to make up their minds, and are weaker than a grown person. Villagers who warn of a goblin now point at it, remember where they last saw it, and notice when it comes back into view. Still being tested with Qwen.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -1194,6 +1194,141 @@
    "area": "Minds",
    "title": "Villagers write their own small routines",
    "note": "While thinking things over, a villager could write down a rule for themselves, such as what to do when raiders come, and follow it at once without thinking first. To be designed together.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 134,
+   "status": "now",
+   "area": "Combat",
+   "title": "A castle under siege",
+   "note": "A test case: archers and warriors inside a castle, and an organised group that attacks it. It passes with Qwen: arrows, a gate that gets hacked down, wounded and dead on both sides.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 135,
+   "status": "built",
+   "area": "Tests",
+   "title": "Test cases without old baggage",
+   "note": "People in a test case keep their character, family and trade, but not the debts, secrets and old memories of their village, unless the case is about the past. The fight case is now two old enemies, one of whom says outright that he will kill the other.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 136,
+   "status": "now",
+   "area": "Tests",
+   "title": "Build a castle, with one overseer",
+   "note": "A long test case with one overseer who draws up the castle and hands out the work. With Qwen it reached 99% before time ran out. People lost many hours arguing over a block that was already in place, so now they can see for themselves.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 137,
+   "status": "next",
+   "area": "Combat",
+   "title": "Bodies stay, can be searched and buried",
+   "note": "The dead stay where they fall and still carry what they had. Anyone can search a body and take things, carry it off and bury it in a grave. Bodies left lying rot and upset whoever sees them. Later perhaps: the unburied come back as ghosts.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 138,
+   "status": "built",
+   "area": "Viewer",
+   "title": "See people fight, fall and get hurt",
+   "note": "People strike, aim, grab, tie up, tend, carry and fall over. Bruises, blood and bandages show how badly somebody is hurt, and the dead stay lying there. Works in recordings and in your world.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 139,
+   "status": "built",
+   "area": "Viewer",
+   "title": "Health bars",
+   "note": "A small bar appears above anybody who is hurt or fighting.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 140,
+   "status": "now",
+   "area": "Tests",
+   "title": "Get every test case green with Qwen",
+   "note": "Each failed case is looked into, the simulation is improved, and the case is played again. Checks are not made easier.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 141,
+   "status": "built",
+   "area": "Tests",
+   "title": "Missions: a test runs until its leader calls the job done",
+   "note": "Building cases get up to 72 village hours. What the leader claims is compared with what really stands.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 142,
+   "status": "built",
+   "area": "Player",
+   "title": "Switch off the slowdown while people talk",
+   "note": "A button on the test page: \"Slow down for talking\".",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 143,
+   "status": "built",
+   "area": "Minds",
+   "title": "Giving up a goal needs a reason",
+   "note": "People used to drop a job by accident while they still meant to go on. Now it stays on their list unless they say why.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 144,
+   "status": "built",
+   "area": "Minds",
+   "title": "Find people where you last saw or heard them",
+   "note": "People search where they were told, where they last saw or heard somebody, then at home and by the fire. Before, one search could take four hours.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 145,
+   "status": "built",
+   "area": "World",
+   "title": "Start the first field in a new village",
+   "note": "Farming was not offered where there was no field yet, so new villages never got one.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 146,
+   "status": "built",
+   "area": "Minds",
+   "title": "Name rooms, places and building sites in your own words",
+   "note": "\"The kitchen on the east side of the hall\" or \"the building site\" now end up in the right place.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 147,
+   "status": "built",
+   "area": "World",
+   "title": "The humming ruins can be solved",
+   "note": "Searching a ruin settles what people wondered about, so they stop going on about it.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 148,
+   "status": "weak",
+   "area": "Combat",
+   "title": "Arrows never run out",
+   "note": "Archers can shoot for ever.",
    "stage": 3,
    "updated": "2026-12-29"
   }

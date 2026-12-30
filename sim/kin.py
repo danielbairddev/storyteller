@@ -284,6 +284,8 @@ class Kin:
         """An open patch big enough to build or plant on, close to the village, with nothing solid in the way."""
         from world import GRASS, EARTH, FIELD
         solid, lines = {"oak", "birch", "pine", "dead tree", "rocky outcrop", "boulder", "standing stones", "fallen arch", "ruined wall"}, {b["id"] for b in self.buildings if (b.get("plan") or {}).get("form") == "line"}
+        if w * d > 250:  # for something as big as a castle, trees are felled
+            solid -= {"oak", "birch", "pine", "dead tree"}
         fields = {(f["x"], f["y"]) for f in self.fields}
         def fits(x, y, fire=11):
             return (3 < x and x + w < 172 and 4 < y and y + d < 126

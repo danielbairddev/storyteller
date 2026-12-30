@@ -96,7 +96,7 @@ def cases():
     for q in done.values():
         for r in q.values():
             r["stale"] = r.get("ts", 0) < code_at  # from before the last change to the simulation
-    return {"line": LINE.state(), "error": LINE.error, "cases": [{"id": s.id, "title": s.title, "now": s.now, "should": s.should, "hours": s.hours, "free": bool(s.free), **done.get(s.id, {})} for s in scenes.SCENES]
+    return {"line": LINE.state(), "error": LINE.error, "cases": [{"id": s.id, "title": s.title, "now": s.now, "should": s.should, "hours": s.hours, "limit": s.limit, "free": bool(s.free), **done.get(s.id, {})} for s in scenes.SCENES]
             + [{"id": k, "title": t, **done.get(k, {})} for k, (t, _) in scenes.PLAIN.items()]}
 
 

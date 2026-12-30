@@ -101,7 +101,7 @@ class Sight:
     def near(self, x, y, t, r, skip=()):
         """People awake within r tiles, with nothing solid in between."""
         out = []
-        for q in self.alive():
+        for q in self.bodies():
             if q.id in skip or q.infant:
                 continue
             qx, qy, act = self.at(q, t)
@@ -122,6 +122,8 @@ class Sight:
         self.look(p, *pts[-1], t1)
 
     def look(self, p, x, y, t):
+        if p.wild:
+            return
         bits = self.view(int(x), int(y), self.range_at(t))
         p.seen |= bits
         old = bits & self.altered
@@ -135,7 +137,7 @@ class Sight:
         for k, (rx, ry) in self.ruin_xy.items():
             if math.hypot(rx - x, ry - y) < TALL.get(k, 9) and p.places.get(k, {"by": 1})["by"] and bits >> (ry * W + rx) & 1:
                 heard = p.places.get(k)
-                p.places[k] = {"x": rx, "y": ry, "by": None, "day": self.day}
+                p.places[k] = {"x": rx, "y": ry, "by": None, "day": self.day, **({"gist": heard["gist"]} if heard and heard.get("gist") else {})}
                 self.log.append({"k": "place", "t": round(t, 2), "who": p.id, "name": k, "x": rx, "y": ry, "by": None})
                 if k not in self.known_ruins:
                     self.known_ruins.add(k)
@@ -166,6 +168,8 @@ class Sight:
         """b hears from a where something is. Directions are never perfect."""
         if k in a.places and k not in b.places:
             q = a.places[k]
-            b.places[k] = {"x": q["x"] + self.r.uniform(-5, 5), "y": q["y"] + self.r.uniform(-5, 5), "by": a.id, "day": self.day}
+            b.places[k] = {"x": q["x"] + self.r.uniform(-5, 5), "y": q["y"] + self.r.uniform(-5, 5), "by": a.id, "day": self.day, **({"gist": q["gist"]} if q.get("gist") else {})}
             self.log.append({"k": "place", "t": round(a.t, 2), "who": b.id, "name": k, "x": round(b.places[k]["x"], 1), "y": round(b.places[k]["y"], 1), "by": a.id})
             return True
+        if k in a.places and a.places[k].get("gist") and not b.places[k].get("gist"):  # they knew of the place, and now hear what is there
+            b.places[k]["gist"] = a.places[k]["gist"]

@@ -6,7 +6,7 @@ import re
 
 from goals import text
 from lay import way
-from structures import SMALL, THINGS, one
+from structures import SMALL, STRUCTURES, THINGS, one
 from world import BRIDGE, DEEP, FIELD, SHALLOW
 
 WAYS = ("east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east")
@@ -86,6 +86,9 @@ def read(form):
         if not isinstance(d, dict):
             return None
         out = {"form": form, "thought": text(d.get("thought"), 240) or ""}
+        if form == "castle":
+            import castle
+            return {**castle.read(d), **out, "name": text(d.get("name"), 30) or ""}
         if form in ("house", "room"):
             if "wide" not in d or "deep" not in d:
                 return None
@@ -235,6 +238,9 @@ def room_for(k, words, free, full, clear, p, x0, y0, others):
 def in_words(kind, plan):
     """A design in one line."""
     form = plan["form"]
+    if form == "castle":
+        import castle
+        return castle.in_words(plan)
     if form == "bridge":
         bits = [f"{plan['wide']} step{'s' if plan['wide'] > 1 else ''} wide", f"slanting {abs(plan['slant'])} steps to the {'south' if plan['slant'] > 0 else 'north'}" if plan["slant"] else "straight across"] + (["with rails"] if plan["rails"] else [])
         return ", ".join(bits) + (". Along the way: " + ", ".join(f"{q['for']} ({ {'start': 'near bank', 'end': 'far bank'}.get(q['at'], 'middle')})" for q in plan["places"]) if plan["places"] else "")
@@ -258,11 +264,14 @@ class Design:
         if form == "bridge" and where:
             out.append(f"The river is about {self.bridge_at(int(where[1]))[1]} steps wide there, and runs from north to south.")
         if form == "room":
-            up = sorted(self.can_grow(), key=lambda b: self.how_near(p, b))[:8]
+            up = sorted(self.can_grow(), key=lambda b: (not re.search(STRUCTURES[b["kind"]]["words"] if b["kind"] in STRUCTURES else re.escape(b["kind"]), words.lower()), self.how_near(p, b)))[:12]  # the one they named comes first
             out.append("BUILDINGS IT COULD GO ON: " + ", ".join(f"{'your home, ' if b['id'] == p.home else ''}{b['kind']} {b['id']} ({round(self.how_near(p, b))} steps {way(b['x'] + b['w'] / 2 - p.x, b['y'] + b['d'] / 2 - p.y)})" for b in up) + ".")
-        if form in ("house", "room", "bridge", "line"):
-            out.append(f"There is timber for about {int(self.wood)} blocks of wall. For comparison: a plain cottage of 9 by 7 steps takes one person around 35 hours, or four people 9. A hall of 12 by 10 takes one person around 70 hours. An open floor without walls takes one person around 28 hours at 12 by 12, and around 7 at 6 by 6. There are no nights here, but nobody works for more than a few hours at a stretch.")
-        return SYSTEMS[form], "\n".join(q for q in out if q) + self.ref() + "\nKIND:design", "none", read(form)
+        if form in ("house", "room", "bridge", "line", "castle"):
+            out.append(f"There is timber {'and stone ' if form == 'castle' else ''}for about {int(self.wood)} blocks of wall. For comparison: a plain cottage of 9 by 7 steps takes one person around 35 hours, or four people 9. A hall of 12 by 10 takes one person around 70 hours. An open floor without walls takes one person around 28 hours at 12 by 12, and around 7 at 6 by 6. There are no nights here, but nobody works for more than a few hours at a stretch.")
+        if form == "castle":
+            import castle
+            out.append("A castle of 21 by 16 with a keep of 9 by 6 and four towers takes one person around 80 hours, or ten people 8.")
+        return SYSTEMS[form] if form != "castle" else castle.SYSTEM, "\n".join(q for q in out if q) + self.ref() + "\nKIND:design", "none", read(form)
 
     def can_grow(self):
         """The buildings that a room can be added to."""
@@ -308,7 +317,11 @@ class Design:
             return self.run_line(kind, plan, t, at)
         if form == "room" and host:
             return self.join_on(kind, plan, t, host)
-        s = blocks({**plan, "rooms": plan.get("rooms", [])})
+        if form == "castle":
+            import castle
+            s = castle.castle_blocks(plan)
+        else:
+            s = blocks({**plan, "rooms": plan.get("rooms", [])})
         spot = self.clear_ground(s["w"], s["d"], 14, 44, None, at)
         return self.mark(kind, plan, s, *spot, t) if spot else None
 
@@ -324,6 +337,8 @@ class Design:
             if plan["walls"] is None:  # stones and bushes go, and it can be used from every side
                 b["front"] = (x + s["w"] / 2, y + s["d"] + .6)
         b["todo"], b["jobs"] = jobs, len(jobs)
+        if s.get("gate"):
+            b["gate"] = [(a + x, c + y) for a, c in s["gate"]]
         return b
 
     def join_on(self, kind, plan, t, b):
@@ -530,7 +545,12 @@ class Design:
 
     def how_far(self, b):
         """What still has to be done, for whoever thinks of working on it."""
-        return "still missing: " + self.missing(b) + f", about {self.hours_left(b)} hours of work for one person" if b["todo"] else "nearly done"
+        return "still missing: " + self.missing(b) + f", about {self.hours_left(b)} hours of work for one person" if b["todo"] else self.last_ones(b)
+
+    def last_ones(self, b):
+        """Every block is taken: who is putting the last ones in place."""
+        laid, no = self.being_laid(b), self.block_numbers(b)
+        return "and " + " and ".join(f"{q.name} is putting block {no[j]} in place" for j, q in laid.items()) + ". Nothing else is left to do" if laid else "nearly done"
 
     @staticmethod
     def hours_left(b):

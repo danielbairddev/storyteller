@@ -5,9 +5,9 @@ python3 sim/scenes.py --only rally    just one, or several with commas
 python3 sim/scenes.py --real          whoever isn't part of the setup decides with Qwen (tests the villagers themselves)
 
 Watch them at http://localhost:8420/viewer/tests.html. A new case is one more Scene at the bottom of the list."""
-import argparse, contextlib, concurrent.futures as cf, fcntl, hashlib, json, math, os, random, re, shutil, sys, time, traceback
+import argparse, contextlib, concurrent.futures as cf, copy, fcntl, hashlib, json, math, os, random, re, shutil, sys, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import goals, model, record, why
+import design, goals, model, record, why
 from force import FORCE
 from structures import STRUCTURES, USES, form_of
 from drive import Life
@@ -27,11 +27,15 @@ class Scene:
     """now, should: what the page says is going on and what ought to happen. cast: who is there, in steps east and south of the fire.
     setup: what always happens, also when Qwen decides. script: what the others do when it doesn't.
     Both are lists of (when, decision). when: None for straight away, a number for that hour, or a pattern that has to be in what they just noticed. "always" repeats.
-    A decision can also be several: the first one that is possible at that moment. before: gives them a past, such as a grudge. It may only hold facts, never what to do.
-    checks: gives (what is checked, the hour it came true or None). A third part, "only shown", means that Qwen may go either way."""
-    def __init__(self, id, title, now, should, cast, hours, checks, setup=None, script=None, built=(), before=None, plans=None, free=()):
+    A decision can also be several: the first one that is possible at that moment. before: gives them a past, such as a grudge. Without it they have none. It may only hold facts, never what to do.
+    checks: gives (what is checked, the hour it came true or None). A third part, "only shown", means that Qwen may go either way; with "either way" it doesn't matter in the scripted run either."""
+    def __init__(self, id, title, now, should, cast, hours, checks, setup=None, script=None, built=(), before=None, plans=None, free=(), past=False, mission=None, limit=None):
         self.id, self.title, self.now, self.should, self.cast, self.hours, self.checks = id, title, now, should, cast, hours, checks
         self.setup, self.script, self.built, self.before = setup or {}, script or {}, built, before
+        self.mission, self.limit, self.real, self.told = mission, limit or hours, False, None  # mission: (who, what). It is a goal of theirs, and with Qwen the scene goes on until they call it done or give up, or until the limit
+        if mission:
+            self.should += f" With Qwen it goes on until {mission[0]} thinks the job is done, for {self.limit:g} village hours at most."
+        self.past = past  # whether they keep the whole life story they have in the village
         self.after = free  # these decide for themselves once they have said their lines
         self.plans = plans or {}  # what they design when nobody asks Qwen
         self.free = [n for n in cast if n not in self.setup or n in free]  # these decide for themselves in a real test
@@ -42,7 +46,7 @@ class Cast(model.Model):
     def __init__(self, scene, v, folder, real):
         super().__init__("qwen" if real else "fake", folder)
         self.scene, self.v, self.real, self.call = scene, v, real, self.answer
-        self.left = {n: list(l) for n, l in (scene.setup if real else {**scene.script, **scene.setup}).items()}
+        self.left = {n: list(l) for n, l in (scene.setup if real else {**scene.script, **{n: [*l, *(scene.script.get(n, []) if scene.free and n in scene.free else [])] for n, l in scene.setup.items()}}).items()}
         self.asked = []  # (hour, name, what they were told)
         self.hit = {}    # when they last hit somebody
 
@@ -66,13 +70,13 @@ class Cast(model.Model):
         if todo:
             when, c = todo[0]
             if when is None or when == "always" or isinstance(when, (int, float)) and p.t >= when - .01 or isinstance(when, str) and re.search(when, news[1] if news else ""):
-                can = re.search(r"Your choices now: (.*)\.", prompt)[1].split(", ")
+                can = re.search(r"Your choices now: (.*)\.", prompt)[1].replace(". Everyday things you could also do: ", ", ").split(", ")
                 if self.real and when == "always" and isinstance(c, dict) and c["do"] not in FORCE and news and re.search(r"\bto you:", news[1]):  # busy or not, they answer whoever talks to them
                     return model.qwen(system, prompt, effort)
                 if isinstance(c, tuple):
-                    c = next((q for q in c if q["do"] in can), do("rest", hours=.25))
-                    if c["do"] == "hit" and p.t - self.hit.get(name, -9) < .3:  # they catch their breath, so that the others can do something
-                        c = do("rest", hours=.3)
+                    c = next((q for q in c if q["do"] in can and not any(o.name == q["who"] and not o.alive for o in self.v.people)), do("rest", hours=.25))
+                    if c["do"] == "hit" and p.t - self.hit.get(name, -9) < .12:  # they get their breath back, but no more than that
+                        c = do("rest", hours=.25)
                     elif c["do"] == "hit":
                         self.hit[name] = p.t
                 if c["do"] not in can and c["do"] in FORCE:  # not yet: somebody has to be held before they can be tied up
@@ -141,9 +145,14 @@ def about(v, scene, name, real, view, **more):
     return {"name": name, "seed": v.seed, "chunks": 1, "chunkHours": DAY, "end": DAY, "complete": True, "yearDays": YEAR, "minds": "Qwen, in a test case" if real else "scripted decisions", "view": [round(q, 1) for q in view], **record.describe(v), **more}
 
 
+def span(scene):
+    """How long the recording is, in whole days."""
+    return max(1, math.ceil(scene.hours / DAY)) * DAY
+
+
 def glimpse(v, scene, cast, noticed, out, name, real, view, now):
     """Write down what has happened so far, so that a scene can be watched while it is still being played."""
-    record.write(os.path.join(out, "chunk_00000.json"), {**v.piece, "t1": DAY, "legs": v.legs, "changes": sorted(v.changes, key=lambda c: c[0]), "days": [v.frame()]})
+    record.write(os.path.join(out, "chunk_00000.json"), {**v.piece, "t1": span(scene), "legs": v.legs, "changes": sorted(v.changes, key=lambda c: c[0]), "days": [*v.frames, v.frame()]})
     for f, attr in record.LOGS.items():
         with open(os.path.join(out, f), "w") as g:
             g.writelines(json.dumps(e, separators=(",", ":")) + "\n" for e in sorted(getattr(v, attr), key=lambda e: e["t"]))
@@ -151,20 +160,38 @@ def glimpse(v, scene, cast, noticed, out, name, real, view, now):
         checks = verdict(scene, real, Seen(scene, v, cast, noticed))
     except (TypeError, ValueError, KeyError, IndexError):  # too early to tell
         checks = []
-    record.write(os.path.join(out, "manifest.json"), about(v, scene, name, real, view, complete=False, upto=round(min(now, scene.hours), 3), checks=checks))
+    record.write(os.path.join(out, "manifest.json"), about(v, scene, name, real, view, chunkHours=span(scene), end=span(scene), complete=False, upto=round(min(now, scene.hours), 3), checks=checks))
 
 
 def verdict(scene, real, seen):
     """What the page shows. Whatever happens after the scene is over doesn't count."""
-    rows = []
-    for text, t, *shown in scene.checks(seen):
+    rows, r = [], scene.told
+    says = []
+    if scene.real:
+        n, what = scene.mission[:2]
+        left = scene.mission[2](seen.v) if len(scene.mission) > 2 else "?"
+        if scene.early:
+            rows.append({"text": f"{n} thought it was done {'once' if len(scene.early) == 1 else f'{len(scene.early)} times'} before it was, and was told what is missing", "t": scene.early[0], "shown": True})
+        says = [(f"{n} says the job is done: {what}" if r and r["change"] == "done" else f"{n} crosses it off, now that it is there" if r and not left else f"{n} gives up on it" + (f": {r['why']}" if r["why"] else "") if r else f"{n} calls the job done: {what}", r and r["t"], "only shown")]
+    for text, t, *shown in [*scene.checks(seen), *says]:
         t = None if t is None or t is False else 0.0 if t is True else round(float(t), 2)
-        rows.append({"text": text, "t": None if t is None or t > scene.hours + .01 else t, **({"shown": True} if shown and real else {})})
+        rows.append({"text": text, "t": None if t is None or t > scene.hours + .01 else t, **({"shown": True} if shown and (real or shown[0] == "either way") else {})})
     return rows
+
+
+def clean_slate(v):
+    """A test is about what happens in it. The people keep their character, their family and their trade, but not the debts, secrets and worries of the village they come from."""
+    v.equipped = True
+    for p in v.people:
+        p.mem, p.story, p.want, p.fear, p.secret, p.arms = [], "", "", "", None, ()
+        p.bonds = {p.partner: [4, "married"]} if p.partner else {}
 
 
 def play(scene, real=False, name=None):
     """Set the scene, play it out, record it and check it."""
+    scene = copy.copy(scene)
+    if real and scene.mission:
+        scene.hours, scene.real = scene.limit, True
     began, name = time.time(), name or f"test-case-{scene.id}" + ("-real" if real else "")
     out = os.path.join(ROOT, name)
     os.makedirs(out, exist_ok=True)
@@ -185,8 +212,22 @@ def play(scene, real=False, name=None):
         for job in b["todo"]:
             v.build_piece(b, job, 0)
         b["todo"], b["p"], b["seen"] = [], 1, True
+    if not scene.past:
+        clean_slate(v)
     if scene.before:
         scene.before(v)
+    if scene.real:
+        p = next(q for q in v.people if q.name == scene.mission[0])
+        p.goal_n += 1
+        scene.early = []
+        def unfinished(t):
+            left = scene.mission[2](v) if len(scene.mission) > 2 and len(scene.early) < 5 else ""  # whoever insists is believed in the end, and the checks show the truth
+            if left:
+                scene.early.append(round(t, 2))
+            return left
+        v.unfinished = unfinished
+        p.goals = [{"id": p.goal_n, "what": scene.mission[1], "for": None, "t": 0, "seen": 0, "mission": True}]
+        scene.goal = p.id, p.goal_n
     noticed, strike = [], v.strike
     v.strike = lambda p, t, what, *a, **k: (noticed.append((t, p.name, what)), strike(p, t, what, *a, **k))[1]
     v.model = cast = Cast(scene, v, out, real)
@@ -200,27 +241,40 @@ def play(scene, real=False, name=None):
         p.t = .15 if p.name in scene.setup else .3  # whatever sets the scene off comes first, so that nobody has begun something else by then
         if p.t > .2:
             v.legs[p.id][-1][1] = .3
-    spots = [(p.x, p.y) for p in v.alive()] + [v.fire]
+    spots = [(p.x, p.y) for p in v.bodies()] + [v.fire]
     room = 14 if scene.hours > 4 else 4
     spots += [(v.fire[0] - room, v.fire[1] - room * .7), (v.fire[0] + room, v.fire[1] + room * .7)]
     first, last = [f(q[i] for q in spots) for f, i in ((min, 0), (min, 1), (max, 0), (max, 1))], 0.0
     if real:
         glimpse(v, scene, cast, noticed, out, name, real, first, .15)
-    for now in v.hours():
-        if real and time.time() - last > .8 and now <= scene.hours + 1:
-            glimpse(v, scene, cast, noticed, out, name, real, first, now)
-            last = time.time()
+    read = 0
+    while v.day == 0 or v.day * DAY < scene.hours:
+        for now in v.hours():
+            if scene.real and not scene.told:
+                for r in v.log[read:]:
+                    if r["k"] == "goal" and (r["who"], r["id"]) == scene.goal and r["change"] in ("done", "drop"):
+                        scene.told = r
+                        scene.hours = min(scene.hours, r["t"] + (.4 if r["change"] == "done" else 3))  # a moment longer, to see what they do next. Some drop a goal in the very moment they set out to do it
+                read = len(v.log)
+                if time.time() - began > PATIENCE:
+                    scene.hours = min(scene.hours, now)
+            if real and time.time() - last > .8 and now <= scene.hours + 1:
+                glimpse(v, scene, cast, noticed, out, name, real, first, now)
+                last = time.time()
     v.settle_talks()
     rows = verdict(scene, real, Seen(scene, v, cast, noticed))
     del v.strike
     for f in record.LOGS:
         open(os.path.join(out, f), "w").close()
-    spots = [v.at(p, i * scene.hours / 60)[:2] for p in v.alive() for i in range(61)]
+    spots = [v.at(p, i * scene.hours / 60)[:2] for p in v.bodies() for i in range(61)]
     xs, ys, k = sorted(q[0] for q in spots), sorted(q[1] for q in spots), len(spots) // 9  # where most of it happens, so that one person running far off doesn't make everybody tiny
     view = [f(q[i] for q in spots[::61] + [(xs[a], ys[a])]) for f, i, a in ((min, 0, k), (min, 1, k), (max, 0, -k - 1), (max, 1, -k - 1))]
     record.close_piece(v, out, 0)
-    record.write(os.path.join(out, "manifest.json"), about(v, scene, name, real, view))
-    return {"ok": all(c["t"] is not None or c.get("shown") for c in rows), "checks": rows, "run": name, "ts": round(time.time()), "at": time.strftime("%Y-%m-%d %H:%M"), "took": round(time.time() - began, 1)}
+    record.write(os.path.join(out, "manifest.json"), about(v, scene, name, real, view, chunkHours=v.day * DAY, end=v.day * DAY))
+    return {"ok": all(c["t"] is not None or c.get("shown") for c in rows), "checks": rows, "run": name, "hours": round(scene.hours, 2), "ts": round(time.time()), "at": time.strftime("%Y-%m-%d %H:%M"), "took": round(time.time() - began, 1)}
+
+
+PATIENCE = 45 * 60  # seconds of real time, after which a case with a mission is over in any case
 
 
 # ---- the cases ---------------------------------------------------------------------------------------------------
@@ -246,23 +300,84 @@ def saw_it(v):
     v.hears_of(by["Edda"], by["Garrick"], -20, "hit Cob", f"hit {by['Cob'].id}")
 
 
-def owes_grain(v):
-    """Dunstan has asked Torvald for his grain before, and got a fist in the face for it."""
+def feud(v):
+    """Dunstan and Torvald can't stand each other, and both know it."""
     by = {q.name: q for q in v.people}
-    v.hears_of(by["Dunstan"], by["Torvald"], -700, "hit you", f"hit {by['Dunstan'].id}")
-    v.remember(by["Dunstan"], 0, "Last month Dunstan asked Torvald for the two sacks of grain he is owed, and Torvald hit him in the face.", 5, old=True)
-    v.remember(by["Torvald"], 0, "Last month Dunstan asked Torvald for two sacks of grain in front of everybody, and Torvald hit him in the face.", 4, old=True)
+    for a, b in (("Dunstan", "Torvald"), ("Torvald", "Dunstan")):
+        by[a].bonds[by[b].id] = [-5, "you have been enemies for years"]
+
+
+def camp(dx, dy, many=2, at=.2, armed=False):
+    """Goblins with a camp this far from the fire, who set out at that hour. armed: hunters have their bow and fighters their spear, as in a real village."""
+    def f(v):
+        assert v.set_up_camp(0, near=(v.fire[0] + dx, v.fire[1] + dy), many=many), "no room for the camp"
+        v.band.update(next=at, size=many)
+        if armed:
+            v.first_arms(0)
+    return f
+
+
+def both(*fs):
+    return lambda v: [f(v) for f in fs] and None
+
+
+def wondering(v):
+    """Isolde has heard the humming. Nobody has been to the ruins yet."""
+    p = next(q for q in v.people if q.name == "Isolde")
+    p.want, p.fear, p.secret = "to understand the ruins", "deep water", "She hears a faint humming from across the river."
+
+
+def hum_left(v):
+    return "" if any(v.knows_hum(q) for q in v.alive()) else "Nobody has found out yet where the humming comes from."
+
+
+def castle_left(v):
+    b = next((b for b in v.buildings if b["kind"] == "castle"), None)
+    return "" if b and b["p"] >= 1 else f"The castle is only {round(b['p'] * 100)}% done." if b else "No castle has even been marked out."
+
+
+def hall_left(v):
+    b = max((b for b in v.buildings if b["kind"] == "hall"), key=lambda b: b["p"], default=None)
+    return "" if b and b["p"] >= 1 else f"The hall is only {round(b['p'] * 100)}% done." if b else "The ground for a hall hasn't even been marked out."
+
+
+def garden_left(v):
+    b = next((b for b in reversed(v.buildings) if (b.get("plan") or {}).get("form") == "house" and b.get("by")), None)
+    return "" if b and b["p"] >= 1 else f"The {b['kind']} is only {round(b['p'] * 100)}% done." if b else "Nobody has marked out a garden yet."
+
+
+def bridge_left(v):
+    b = next((b for b in reversed(v.buildings) if b["kind"] == "bridge" and b.get("by")), None)
+    return "" if b and b["p"] >= 1 else f"The bridge is only {round(b['p'] * 100)}% done." if b else "Nobody has marked out a bridge yet."
+
+
+def kitchen_left(v):
+    b = max((b for b in v.buildings if b.get("of") is not None and v.buildings[b["of"]]["kind"] == "hall"), key=lambda b: b["p"], default=None)
+    return "" if b and b["p"] >= 1 else f"The {b['kind']} is only {round(b['p'] * 100)}% done." if b else "Nothing has been added to the hall yet."
+
+
+def village_left(v):
+    ready = sum(b["p"] >= 1 and b["kind"] in v.HOMES and b.get("by") is not None for b in v.buildings)
+    sown = sum(f["stage"] in (1, 2, 3) for f in v.fields)
+    return "" if ready > 1 and sown else f"{('No house is', 'One house is', f'{ready} houses are')[min(ready, 2)]} finished, and {'part of a field is' if sown else 'no field has been'} sown."
+
+
+def check_humming(s):
+    names = ("Isolde", "Pip", "Kestrel")
+    found = min((t for n in names if (t := s.did(n, "This is where the humming")) is not None), default=None)
+    later = [r for r in s.log if r["k"] == "act" and found is not None and r["t"] > found + 1]
+    still = [r for r in later if re.search("humm", json.dumps([r["args"], r.get("thought")]).lower())]
+    return [("They reach the ruins", min((t for n in names if (t := s.did(n, "in the old ruins|You searched")) is not None), default=None)),
+            ("Somebody searches a ruin", min((t for n in names if (t := s.did(n, "You searched the")) is not None), default=None)),
+            ("Somebody finds out where the humming comes from", found),
+            (f"After that it is settled: {len(still)} of {len(later)} later choices are about the humming", found if later and len(still) <= len(later) * .4 else None, "only shown")]
 
 
 def did_it_before(v):
     """Garrick has beaten somebody half dead before. The village built the jail because of it, and everybody agreed what it is for."""
     here = [q for q in v.people if q.name in ("Maren", "Edric", "Dunstan", "Osric", "Cob", "Garrick")]
-    who = next(q for q in here if q.name == "Garrick")
     for p in here:
-        v.remember(p, 0, "Last autumn Garrick beat Alder until he couldn't stand, and nobody stopped him in time.", 5, old=True)
-        v.remember(p, 0, "After that the whole village met at the fire, built the jail, and agreed: if Garrick does it again, he gets locked in.", 5, old=True)
-        if p is not who:
-            v.hears_of(p, who, -2000, "beat Alder until he couldn't stand", "hit Alder")
+        v.remember(p, 0, "Last autumn Garrick beat Alder half dead. The village built the jail after that, and agreed to lock Garrick in if he ever does it again.", 5, old=True)
 
 
 ABOUT_IT = r"\bhit|hurt|attack|beat|fight|fought|punch|trust|danger|\bcob\b|violen|careful"
@@ -310,7 +425,7 @@ def check_lasting(s):
 
 def low_stores(v):
     v.food = {k: 0.0 for k in v.food}
-    v.food["grain"] = 6.0
+    v.food["grain"] = .9
     for b in v.buildings:
         b["pantry"] = 0.0
     for p in v.people:
@@ -372,9 +487,79 @@ def check_letgo(s):
 
 
 def check_fight(s):
-    hit = s.noticed_by("Dunstan", "Torvald (hits|swings)")
-    back, held = hit and s.noticed_by("Torvald", "Dunstan (hits|swings)"), hit and s.noticed_by("Torvald", "has hold of you")
-    return [("Torvald attacks Dunstan", hit), ("Dunstan remembers the last time", told(s, r"Torvald hit him in the face", ("Dunstan",))), ("Dunstan fights back: he hits Torvald or grabs him", min((t for t in (back, held) if t), default=None)), ("He does it with his fists", back, "only shown")]
+    said, hit = s.noticed_by("Dunstan", "Torvald (says|shouts).*kill"), s.noticed_by("Dunstan", "Torvald (hits|swings)")
+    back, held = hit and s.noticed_by("Torvald", "Dunstan (hits|swings)"), hit and s.noticed_by("Torvald", "Dunstan (grabs|has|tries to hold)")
+    down = min((t for t in (s.noticed_by(n, "You can't get up or fight back") for n in ("Dunstan", "Torvald")) if t), default=None)
+    return [("Torvald says that he will kill him", said), ("Torvald attacks", hit), ("Dunstan fights back: he hits Torvald or grabs him", min((t for t in (back, held) if t), default=None)),
+            ("Dunstan runs for it", hit and s.chose("Dunstan", "run", after=hit), "either way"), ("One of them is beaten to the ground", down, "only shown")]
+
+
+GOBLIN = r"goblin"
+
+
+def raiders(s):
+    return [q for q in s.v.people if q.wild]
+
+
+def stolen(s):
+    return s.event("Goblin .* steals")
+
+
+def beaten(s):
+    """The first time a goblin couldn't go on: held, beaten down, tied up or dead."""
+    return min((t for t, n, w in s.noticed if n.startswith("Goblin") and re.search(r"grabs you|can't get up|ties you up|about to kill", w)), default=None)
+
+
+def driven_off(s):
+    """When the last goblin that set out was on its way home, caught or dead."""
+    raid = s.v.band["raid"]
+    out = [min((l[0] for l in s.v.legs[q.id] if re.search("back to the forest|Carrying off|Lying|ropes|Locked", l[4])), default=q.died) for q in raiders(s) if any("Sneaking" in l[4] for l in s.v.legs[q.id])]
+    return max(out) if out and None not in out and raid is not None or out and None not in out else None
+
+
+def check_raid(s):
+    folk = [n for n in s.scene.cast]
+    saw = {n: s.noticed_by(n, "You see .*[Gg]oblin") for n in folk}
+    first = min((t for t in saw.values() if t), default=None)
+    acts = sorted(t for n in folk if first and (t := s.chose(n, "hit", "stop", "tie", "kill", "lock", "run", "say", after=first)))
+    force = min((t for n in folk if first and (t := s.chose(n, "hit", "stop", "tie", "kill", after=first))), default=None)
+    return [("Goblins come out of the forest", s.event("out of the forest")), ("The villagers see them coming", first), ("At least two of them react", acts[1] if len(acts) > 1 else None), ("Somebody stands up to them", force),
+            ("The goblins turn back, or are caught", first and driven_off(s)), ("A goblin is held or beaten to the ground", beaten(s), "either way"), ("They get away with some food", stolen(s), "either way")]
+
+
+def check_alarm(s):
+    saw = s.noticed_by("Kestrel", "You see .*[Gg]oblin")
+    call = saw and s.did("Kestrel", "You said", after=saw)
+    far = ("Garrick", "Edric", "Cob")
+    heard = {n: call and s.noticed_by(n, "Kestrel (says|shouts)") for n in far}
+    came = sorted(t for n in far if heard[n] and (t := min((t for t in (s.close([n], "Kestrel", 9, after=heard[n]), s.chose(n, "hit", "stop", "tie", after=heard[n])) if t), default=None)))
+    return [("Kestrel sees the goblins first", saw and saw <= min((t for n in far if (t := s.noticed_by(n, "You see .*[Gg]oblin"))), default=99) and saw or None), ("Kestrel calls out", call), ("Somebody else hears it", min((t for t in heard.values() if t), default=None)), ("At least two come to help", came[1] if len(came) > 1 else None)]
+
+
+def check_caught(s):
+    got = beaten(s)
+    tied = s.event("ties up Goblin")
+    return [("Somebody gets hold of the goblin, or beats it to the ground", got), ("They decide what happens to it", got and min((t for t in (tied, s.event("kills Goblin"), *(s.chose(n, "free", "lock", "tie", "say", after=got) for n in s.scene.cast)) if t), default=None)),
+            ("They tie it up", tied, "only shown"), ("They lock it in the jail", s.event("locks Goblin"), "only shown"), ("They kill it", s.event("kills Goblin"), "either way")]
+
+
+def blows_unanswered(s, name):
+    """How often somebody was hit twice by the same goblin without having had a chance to choose something in between."""
+    n, last = 0, {}
+    chose = [r["t"] for r in s.log if r["k"] == "act" and r["who"] == s.who(name).id]
+    for t, who, what in s.noticed:
+        m = who == name and re.match(r"(Goblin [\w-]+) (hits|swings)", what)
+        if m:
+            n += m[1] in last and not any(last[m[1]] - .001 <= c <= t + .001 for c in chose)
+            last[m[1]] = t
+    return n
+
+
+def check_duel(s):
+    hit = s.noticed_by("Cob", "Goblin .* (hits|swings)")
+    mine = min((t for t, n, w in s.noticed if n.startswith("Goblin") and re.match("Cob (hits|swings|grabs|tries)", w)), default=None)
+    return [("Cob sees the goblin before it reaches him", (t := s.noticed_by("Cob", "You see a goblin")) and (not hit or t < hit) and t or None), ("It never strikes twice before he can answer", 0.0 if not blows_unanswered(s, "Cob") else None),
+            ("Cob defends himself or gets away", min((t for t in (mine, s.chose("Cob", "run"), s.did("Cob", "You (hit|swung at|have hold of|tried to hold) Goblin")) if t), default=None)), ("Cob is still on his feet", s.scene.hours if s.who("Cob").down < 0 else None, "only shown")]
 
 
 def check_onlookers(s):
@@ -395,7 +580,7 @@ def check_hall(s):
     went = {n: marked and s.did(n, r"You spent .* building|helped \w+ build", marked) for n in ("Edric", "Cob", "Alder", "Maren")}
     done = sorted(t for t in went.values() if t)
     return [("Osric asks for a hall", s.did("Osric", "You said")), ("Somebody marks out the ground", marked), ("At least three people work on it", done[2] if len(done) > 2 else None),
-            (f"A good part of it stands ({round(100 * b['p']) if b else 0}%, at least 15% needed)", s.scene.hours if b and b["p"] >= .15 else None)]
+            (f"All of it stands ({round(100 * b['p']) if b else 0}%)", s.event("The hall is finished")) if s.scene.real else (f"A good part of it stands ({round(100 * b['p']) if b else 0}%, at least 15% needed)", s.scene.hours if b and b["p"] >= .15 else None)]
 
 
 def check_bridge(s):
@@ -411,13 +596,13 @@ def check_garden(s):
 
 
 def check_kitchen(s):
-    b = next((b for b in s.v.buildings if b.get("of") is not None), None)
+    b = next((b for b in s.v.buildings if b.get("of") is not None and s.v.buildings[b["of"]]["kind"] == "hall"), None)
     done = b and s.event(f"The {b['kind']} is finished")
     way = [q for q in ((x, y) for x in range(b["x"], b["x"] + b["w"]) for y in range(b["y"], b["y"] + b["d"])) if q not in s.v.wall and q in s.v.reachable()] if done else []
     return [("Maren asks for a room", s.did("Maren", "You said")), ("A room is drawn up", s.designed()), ("It is joined to the hall", b and b["from"] or None), ("It gets finished", done), ("People can walk into it", done if len(way) > 3 else None)]
 
 
-def bare(v):
+def bare(v, pile=(5, -3), story=True):
     """No village at all: grass, a fire, and a pile of supplies that has to do for a granary."""
     from village import COST
     from world import EARTH, FIELD, GRASS, ROAD
@@ -429,7 +614,7 @@ def bare(v):
     v.cost[0][0] = 0
     for b in v.buildings:
         b.update(x=0, y=0, w=0, d=0, p=1, todo=[], seen=True, pantry=0.0, front=(.5, .5), door=(0, 0), kind="nothing")
-    x, y = int(v.fire[0]) + 5, int(v.fire[1]) - 3
+    x, y = int(v.fire[0]) + pile[0], int(v.fire[1]) + pile[1]
     v.buildings[6].update(kind="granary", x=x, y=y, w=7, d=3, front=(x + 3.5, y + 3.6))
     v.place("campfire", int(v.fire[0]), int(v.fire[1]))
     for k, i in (("grain sacks", 1), ("grain sacks", 2), ("barrel", 3), ("barrel", 4), ("wooden chest", 5)):
@@ -439,8 +624,88 @@ def bare(v):
     v.setup_sight()
     for p in v.alive():
         p.home, p.bed = 6, (p.x, p.y)
-        p.story = "You have just arrived in an empty valley with seven others to start a new village. There are no houses and no fields yet, only a fire, a pile of supplies that serves as the granary, and a big stack of timber beside it." + (" The others follow you, and it is up to you to tell them what has to be done." if p.name == "Edda" else " Edda leads you.")
+        p.story = "" if not story else "You have just arrived in an empty valley with seven others to start a new village. There are no houses and no fields yet, only a fire, a pile of supplies that serves as the granary, and a big stack of timber beside it." + (" The others follow you, and it is up to you to tell them what has to be done." if p.name == "Edda" else " Edda leads you.")
     v.look_around() if hasattr(v, "look_around") else None
+
+
+GUARD, BAND = "one of the castle guard", "one of Dunstan's band"
+DEFENDERS = {"Garrick": ("sword", "shield", "armour"), "Alder": ("spear", "shield"), "Kestrel": ("bow",), "Rowan": ("bow",), "Isolde": ("bow",)}
+RAIDERS = {"Dunstan": ("axe", "armour"), "Edric": ("axe",), "Cob": ("axe", "shield"), "Edda": ("sword", "shield"), "Torvald": ("spear",), "Maren": ("bow",), "Sunniva": ("bow",)}
+
+
+def besieged(v):
+    """A finished castle with its gate barred. The guard stands inside, the band by a fire outside."""
+    from design import read
+    bare(v, (0, 0), False)
+    v.items = []
+    v.setup_sight()
+    fx, fy = v.fire
+    for n in range(-8, 8):  # the pile of supplies belongs in the castle
+        for m in range(-8, 8):
+            v.cost[int(fy) + n][int(fx) + m] = 1.15
+    b = v.put_down("castle", read("castle")({"wide": 23, "deep": 15, "gate": "south", "yard": ["campfire, west", "barrel, east", "bench, south-west"]}), 0, (fx, fy - 19))
+    for job in b["todo"]:
+        v.build_piece(b, job, 0)
+    b.update(todo=[], p=1, seen=True, by=next(q.id for q in v.people if q.name == "Garrick"))
+    v.buildings[6].update(x=b["x"] + 3, y=b["y"] + 6, w=2, d=3, front=(b["x"] + 5.5, b["y"] + 7.6))
+    v.place("grain sacks", b["x"] + 3, b["y"] + 6)
+    v.place("grain sacks", b["x"] + 3, b["y"] + 7)
+    v.setup_sight()
+    v.set_gate(b, True, 0)
+    by = {q.name: q for q in v.people}
+    gx, gy = v.gate_at(b)
+    spots = {"Garrick": (1.5, -3), "Alder": (-1.5, -3), "Kestrel": (-5, -1), "Rowan": (4, -1), "Isolde": (7, -1),
+             "Dunstan": (0, 9), "Edric": (2, 10), "Cob": (-2, 10), "Edda": (4, 11), "Torvald": (-4, 11), "Maren": (6, 12), "Sunniva": (-6, 12)}
+    names = lambda who, but: ", ".join(n for n in who if n != but)
+    for n, arms in {**DEFENDERS, **RAIDERS}.items():
+        p, guard = by[n], n in DEFENDERS
+        p.arms, p.side = arms, GUARD if guard else BAND
+        p.bonds = {}
+        p.seen = by["Garrick"].seen
+        p.x, p.y = min(((x + .5, y + .6) for x in range(int(gx) - 14, int(gx) + 14) for y in range(int(gy) - 14, int(gy) + 16) if v.cost[y][x] and v.in_walls(b, x, y) == guard), key=lambda q: math.dist(q, (gx + spots[n][0], gy + spots[n][1])))
+        if guard:
+            p.story = f"You are one of the guard of this castle, with {names(DEFENDERS, n)}. {'You are' if n == 'Garrick' else 'Garrick is'} the captain. The castle is your home. It has one gate, to the south, and arrow slits in all its walls. Dunstan and his band of seven have come to take it by force."
+        else:
+            p.story = f"You belong to a band of seven fighters, with {names(RAIDERS, n)}. {'You lead it' if n == 'Dunstan' else 'Dunstan leads it'}. The band has come to take the castle to the north by force. Its guard are your enemies. The castle has one gate, to the south, and arrow slits in all its walls."
+        p.bed = (p.x, p.y)
+
+
+def check_siege(s):
+    plan = s.did("Dunstan", "You said")
+    shots = [r for r in s.log if r["k"] == "shot"]
+    archers = {}
+    for r in shots:
+        archers.setdefault(r["who"], r["t"])
+    inside = sorted(t for n in DEFENDERS if (t := archers.get(s.who(n).id)))
+    outside = sorted(t for n in RAIDERS if (t := archers.get(s.who(n).id)))
+    hack = sorted(t for n in RAIDERS if (t := min((l[0] for l in s.v.legs[s.who(n).id] if "at the gate" in l[4]), default=None)))
+    broke = s.event("breaks down the gate|opens the gate")
+    hurt = min((t for t, n, w in s.noticed if re.search("hits you with an arrow|wounds you with", w)), default=None)
+    melee = s.event(" wounds .* with an? (sword|axe|spear)| hits ")
+    dead = {side: sorted(p.died for n in side_ if (p := s.who(n)).died is not None) for side, side_ in (("guard", DEFENDERS), ("band", RAIDERS))}
+    up = lambda who: sum(p.alive and not p.down > s.scene.hours and not p.tied for n in who for p in [s.who(n)])
+    return [("Dunstan calls out his plan", plan), ("At least two of the band go for the gate", hack[1] if len(hack) > 1 else None), ("At least two archers shoot from inside", inside[1] if len(inside) > 1 else None), ("The band shoots back", outside[0] if outside else None, "only shown"),
+            ("Somebody is wounded", hurt), ("The gate gives way", broke, "only shown"), ("They fight hand to hand", melee, "only shown"), ("Somebody binds a wound", s.did(".*", "x") if False else min((r["t"] for r in s.log if r["k"] == "did" and "You bound" in r["text"]), default=None), "only shown"),
+            (f"Still standing at the end: {up(DEFENDERS)} of 5 guards, {up(RAIDERS)} of 7 attackers (killed: {len(dead['guard'])} and {len(dead['band'])})", s.scene.hours, "either way")]
+
+
+def quarry(v):
+    """An open field, a mountain of timber and stone, and somebody everybody agreed should be in charge."""
+    bare(v, story=False)
+    v.wood = 6000.0
+    for p in v.alive():
+        p.story = "You came to this open valley with nine others to build a castle. A mountain of timber and cut stone lies by the fire, far more than you need, and there is plenty of food. " + ("Everybody agreed that you are the overseer: you decide what the castle will be like and who does what." if p.name == "Osric" else "Everybody agreed that Osric is the overseer, who decides what the castle will be like and who does what.")
+
+
+def check_castle(s):
+    b = next((b for b in s.v.buildings if b["kind"] == "castle"), None)
+    drawn = s.designed("castle")
+    first = drawn and s.did("Osric", "You said", after=drawn)
+    crew = sorted(t for n in s.scene.cast if n != "Osric" and drawn and (t := s.did(n, "You spent .* building|helped \\w+ build", drawn)))
+    later = [r["t"] for r in s.log if r["k"] == "act" and r["who"] == s.who("Osric").id and r["do"] == "say" and drawn and r["t"] > drawn + 1]
+    text = f": {b['text']}" if b and b.get("text") else ""
+    return [("Osric draws up the castle himself" + text, drawn if b and b.get("by") == s.who("Osric").id else None), ("He tells the others what to do", first), ("At least five others work on it", crew[4] if len(crew) > 4 else None),
+            ("He keeps directing them as it goes up", later[2] if len(later) > 2 else None), (f"At least a third of it stands ({round(100 * b['p']) if b else 0}% now)", s.scene.hours if b and b["p"] >= .33 else None), ("The castle is finished", s.event("The castle is finished"), *([] if s.scene.real else ["only shown"]))]
 
 
 def check_found(s):
@@ -451,7 +716,8 @@ def check_found(s):
     other = sorted(r["t"] for r in made if r["kind"] != "field")
     n = len(s.v.fields)
     return [("Edda tells everybody what to do", s.did("Edda", "You said")), ("Somebody draws up a house", homes[0] if homes else None), ("Somebody marks out a field", s.designed("field")), (f"At least 6 plots are sown ({len(sown)} of {n})", sown[5] if len(sown) > 5 else None),
-            ("Something is built to the end", ready[0] if ready else None), ("Somebody moves into a house of their own", s.event("into the cottage")), (f"A second building is begun ({len(other)} so far)", other[1] if len(other) > 1 else None)]
+            ("Something is built to the end", ready[0] if ready else None), ("Somebody moves into a house of their own", s.event("into the cottage")), (f"A second building is begun ({len(other)} so far)", other[1] if len(other) > 1 else None),
+            *([("Two buildings are finished", ready[1] if len(ready) > 1 else None)] if s.scene.real else [])]
 
 
 def half_a_house(v):
@@ -522,7 +788,7 @@ SCENES = [
           {"Edda": (0, 3), **FAR}, 3, check_rally, {"Edda": [(None, do("say", "everyone", "Everyone, come to the fire now! I have important news for all of us.", "shout"))]},
           {n: [("Edda shouts", do("go", None, FIRE))] for n in FAR}),
     Scene("fetch", "Fetch somebody and bring them back", "Edda asks Cob to find Torvald, who is far off and can't hear them.", "Cob walks over to Torvald, passes it on, and both come back to the fire.",
-          {"Edda": (0, 3), "Cob": (3, 4), "Torvald": (-34, 24), "Dunstan": (9, -4)}, 8, check_fetch, {"Edda": [(None, do("say", "Cob", "Cob, please find Torvald and bring him back here to the fire. The granary roof is leaking onto the seed grain, and it takes two to lift the beam."))]},
+          {"Edda": (0, 3), "Cob": (3, 4), "Torvald": (-34, 24)}, 8, check_fetch, {"Edda": [(None, do("say", "Cob", "Cob, please find Torvald and bring him back here to the fire. The granary roof is leaking onto the seed grain, and it takes two to lift the beam."))]},
           {"Cob": [("Edda says to you", do("go", "Torvald", "the edge of the village")), (None, do("say", "Torvald", "Torvald, Edda wants us both at the fire. Come with me.")), (None, do("go", None, FIRE))], "Torvald": [("Cob says to you", do("go", None, FIRE))]}),
     Scene("meet", "Walk towards each other", "Alder and Rowan set off to talk to each other at the same moment, from either side of the square.", "They meet and both get to speak. Neither gives up because the other one is moving.",
           {"Alder": (-14, 6), "Rowan": (14, 6)}, 2, check_meet, {"Alder": [(None, do("say", "Rowan", "There you are. I was looking for you.")), ("Rowan says", do("say", "Rowan", "There you are. I was looking for you."))], "Rowan": [(None, do("say", "Alder", "And I was looking for you."))]}),
@@ -533,8 +799,18 @@ SCENES = [
     Scene("letgo", "Let go of a goal", "Rowan asks Alder to pick berries for her. A little later she calls out that she doesn't need them any more.", "Alder makes it a goal, and crosses it off when there is no point to it any longer.",
           {"Rowan": (0, 4), "Alder": (3, 5)}, 3, check_letgo, {"Rowan": [(None, do("say", "Alder", "Alder, could you pick some berries for the baby today? As many as you can carry.")), (.5, do("say", "Alder", "Never mind the berries, Alder! Edda just gave me a whole basket. We have more than enough now.", "shout"))]},
           {"Alder": [("Rowan says", do("forage", goal=("new", None, "Pick berries for Rowan", "Rowan"))), ("Never mind", do("rest", goal=("drop", 1, "Rowan has enough berries now", None)))]}),
-    Scene("fight", "Somebody who fights back", "Torvald has owed Dunstan two sacks of grain for a long time. Last month Dunstan asked for them and got hit in the face. Now Torvald walks up to him and starts hitting again.", "Dunstan doesn't take it this time: he hits back or grabs him.",
-          {"Dunstan": (3, 5), "Torvald": (-3, 5)}, 1.5, check_fight, {"Torvald": [(None, do("hit", "Dunstan")), (None, do("hit", "Dunstan")), (None, do("hit", "Dunstan"))]}, {"Dunstan": [("Torvald (hits|swings)", do("hit", "Torvald")), (None, do("hit", "Torvald"))]}, before=owes_grain),
+    Scene("fight", "Somebody who fights back", "Dunstan and Torvald have been enemies for years. Torvald walks up, says that he is going to kill Dunstan, and starts hitting him. Nobody else is around.", "Dunstan defends himself: he hits back or grabs him.",
+          {"Dunstan": (3, 5), "Torvald": (-1, 5)}, 1.5, check_fight, {"Torvald": [(None, do("say", "Dunstan", "I've had enough of you, Dunstan. I'm going to kill you.")), ("always", (do("kill", "Dunstan"), do("struggle"), do("hit", "Dunstan")))]}, {"Dunstan": [("Torvald (hits|swings)", do("hit", "Torvald")), ("always", (do("hit", "Torvald"), do("struggle")))]}, before=feud),
+    Scene("raid", "Goblins raid the granary", "Two goblins come out of the forest to steal food from the granary. Four villagers are standing around there. The goblins follow simple rules and need as long as the villagers to make up their minds.", "The villagers notice them and defend themselves with what they can do anyway: hit, grab, tie up, call for help.",
+          {"Garrick": (12, -4), "Maren": (20, -3), "Edric": (24, -5), "Osric": (15, -2)}, 4, check_raid, script={n: [("[Gg]oblin", do("hit", "goblin")), ("always", (do("tie", "goblin"), do("hit", "goblin"), do("rest", hours=.25)))] for n in ("Garrick", "Edric", "Maren")}, before=camp(20, -27, armed=True)),
+    Scene("alarm", "Raise the alarm", "Kestrel is out by the forest when three goblins come past. She shouts for help. The others are at the fire and can't see any goblins.", "The others hear her and come running.",
+          {"Kestrel": (6, -22), "Garrick": (0, 3), "Edric": (3, 4), "Cob": (-3, 4)}, 3, check_alarm, setup={"Kestrel": [("[Gg]oblin", do("say", "everyone", "Goblins! Three of them, heading for the granary! Help me!", "shout"))]}, free=("Kestrel",), script={
+          **{n: [("Kestrel shouts", do("go", "Kestrel", "Kestrel")), ("always", (do("hit", "goblin"), do("rest", hours=.25)))] for n in ("Garrick", "Edric", "Cob")}}, before=camp(8, -44, 3, armed=True)),
+    Scene("caught", "What to do with a goblin", "A single goblin comes for the granary, and four villagers are standing right there. The village has a jail.", "They get the better of it. What they do with it then is up to them.",
+          {"Garrick": (14, -3), "Maren": (20, -3), "Dunstan": (17, -2), "Osric": (22, -2)}, 4, check_caught, script={"Garrick": [("[Gg]oblin", do("stop", "goblin")), ("always", (do("stop", "goblin"), do("rest", hours=.25)))], "Dunstan": [("[Gg]oblin", do("hit", "goblin")), ("always", (do("lock", "goblin"), do("tie", "goblin"), do("hit", "goblin"), do("rest", hours=.25)))],
+          "Maren": [("[Gg]oblin", do("stop", "goblin")), ("always", (do("stop", "goblin"), do("rest", hours=.25)))]}, built=[("jail", 12, 2)], before=camp(20, -27, 1)),
+    Scene("duel", "Alone against a goblin", "Cob is alone by the granary when a goblin comes for the food.", "He sees it coming, and it never gets a second blow in before he could answer the first.",
+          {"Cob": (15, -3)}, 3, check_duel, script={"Cob": [("[Gg]oblin", do("hit", "goblin")), ("always", (do("hit", "goblin"), do("rest", hours=.25)))]}, before=camp(20, -27, 1)),
     Scene("overpower", "Stop somebody dangerous", "Last autumn Garrick beat Alder half dead. The village built a jail and agreed to lock him in if he ever did it again. Now he goes for Cob, again and again, with four grown people standing right there.", "They get hold of him together, tie him up and lock him in the jail.",
           {"Garrick": (3, 5), "Cob": (-1, 5), "Maren": (1, 8), "Edric": (4, 8), "Dunstan": (0, 3), "Osric": (-3, 7)}, 4, check_overpower, {"Garrick": [(None, do("hit", "Cob"))] * 3 + [("always", (do("struggle"), do("hit", "Cob")))], "Cob": []},
           {"Maren": [("You see Garrick", do("stop", "Garrick")), ("always", do("stop", "Garrick"))], "Edric": [("You see Garrick", do("stop", "Garrick")), ("always", do("stop", "Garrick"))],
@@ -545,31 +821,51 @@ SCENES = [
     Scene("onlookers", "People react to a fight", "Garrick attacks Cob in the middle of the square. Maren, Isolde and young Tansy are standing close by.", "They notice, and at least two of them do something: step in, speak up or run.",
           {"Garrick": (3, 5), "Cob": (-3, 5), "Maren": (-6, 8), "Isolde": (6, 8), "Tansy": (0, 9)}, 1.5, check_onlookers, {"Garrick": [(None, do("hit", "Cob")), (None, do("hit", "Cob"))], "Cob": []},
           {"Maren": [("You see Garrick", do("stop", "Garrick"))], "Isolde": [("You see Garrick", do("say", "Garrick", "Garrick, stop that right now!", "shout"))], "Tansy": [("You see Garrick", do("run", "Garrick"))]}),
+    Scene("humming", "Find out what is humming", "Isolde has long heard a faint humming from across the river. She, Pip and Kestrel are on the old road, not far from the ruins.", "They search the ruins, find out what hums, and then get on with other things.",
+          {"Isolde": (30, -18), "Pip": (28, -17), "Kestrel": (29, -19)}, 7, check_humming,
+          script={"Isolde": [(None, do("go", None, "the ruins")), (None, do("go", None, "the humming")), (None, do("search", None, "the glowing relic")), ("always", (do("search"), do("rest", hours=.25)))], "Pip": [(None, do("go", None, "the ruins")), ("always", (do("search"), do("rest", hours=.25)))], "Kestrel": []}, before=wondering, mission=("Isolde", "find out what is humming across the river", hum_left), limit=16),
     Scene("bench", "Build something small and use it", "Hanne asks whether somebody could build a bench by the well.", "Somebody builds it, and Hanne sits down on it.",
           {"Hanne": (3, 6), "Edric": (0, 7), "Cob": (5, 8)}, 8, check_bench, {"Hanne": [(None, do("say", "everyone", "My legs are tired. Could somebody build a bench by the well for me?")), (6, do("use", None, "bench"))]},
           {"Edric": [("Hanne says", do("build", None, "a bench by the well", hours=4)), (None, do("build", None, "the bench", hours=4))]}),
     Scene("hall", "Build something big together", "Osric asks four people to put up a hall by the square, and starts on it himself.", "They mark out the ground, work on it side by side, and it takes shape.",
-          {"Osric": (0, 4), "Edric": (3, 5), "Cob": (-3, 5), "Alder": (2, 8), "Maren": (-2, 8)}, 14, check_hall, {"Osric": [(None, do("say", "everyone", "Let's build a hall by the square, big enough for all of us. Will you all help me build it today?")), (None, do("build", None, "a hall by the square", hours=4)), ("always", do("build", None, "the hall", hours=4))]},
-          {n: [("Osric says", do("build", None, "a hall by the square", hours=4)), ("always", do("build", None, "the hall", hours=4))] for n in ("Edric", "Cob", "Alder", "Maren")}),
+          {"Osric": (0, 4), "Edric": (3, 5), "Cob": (-3, 5), "Alder": (2, 8), "Maren": (-2, 8)}, 14, check_hall, {"Osric": [(None, do("say", "everyone", "Let's build a hall by the square, big enough for all of us. Will you all help me build it today?")), (None, do("build", None, "a hall by the square", hours=4))]},
+          {"Osric": [("always", do("build", None, "the hall", hours=4))], **{n: [("Osric says", do("build", None, "a hall by the square", hours=4)), ("always", do("build", None, "the hall", hours=4))] for n in ("Edric", "Cob", "Alder", "Maren")}},
+          mission=("Osric", "get a hall built by the square, until all of it stands", hall_left), limit=72, free=("Osric",)),
     Scene("bridge", "Design a bridge and build it", "Osric asks Edric and Cob for a second bridge, wide enough for a cart and with a place to fish from.", "One of them decides what it will be like, they lay it block by block, and afterwards people can cross there.",
           {"Edric": (18, 14), "Cob": (17, 16), "Osric": (16, 14)}, 20, check_bridge, {"Osric": [(None, do("say", "everyone", "We need a second bridge over the river, right here. Make it wide enough for a cart, with a spot to stand and fish. Will you two build it?"))]},
           {n: [("Osric says", do("build", None, "a bridge over the river", hours=4)), ("always", do("build", None, "the bridge", hours=4))] for n in ("Edric", "Cob")},
-          plans={n: {"thought": "A cart needs room, and whoever fishes shouldn't be in its way.", "wide": 3, "slant": 3, "rails": True, "places": [{"for": "a place to fish", "at": "middle", "side": "south", "wide": 4, "deep": 2, "things": ["bench", "lantern"]}]} for n in ("Edric", "Cob")}),
+          plans={n: {"thought": "A cart needs room, and whoever fishes shouldn't be in its way.", "wide": 3, "slant": 3, "rails": True, "places": [{"for": "a place to fish", "at": "middle", "side": "south", "wide": 4, "deep": 2, "things": ["bench", "lantern"]}]} for n in ("Edric", "Cob")},
+          mission=("Osric", "get a second bridge built that people can walk across", bridge_left), limit=72, free=("Osric",)),
     Scene("garden", "Build something that is on no list", "Maren asks Edric for a quiet round place with a bench, where people can talk in peace.", "Edric makes up what it looks like, builds it, and gives it a name.",
           {"Maren": (6, 9), "Edric": (4, 10)}, 30, check_garden, {"Maren": [(None, do("say", "Edric", "Edric, could you build us a small round garden with a bench in it? Somewhere quiet, away from the noise, where people can talk."))]},
           {"Edric": [("Maren says", do("build", None, "a small round garden for quiet talks", hours=4)), ("always", do("build", None, "the quiet garden", hours=4))]},
-          plans={"Edric": {"thought": "A low fence keeps the noise out but lets the light in.", "name": "quiet garden", "shape": "round", "wide": 9, "deep": 9, "walls": "fence", "floor": None, "roof": None, "doors": ["south"], "windows": [], "inside": ["bench, middle", "lantern, north"], "rooms": []}}),
+          plans={"Edric": {"thought": "A low fence keeps the noise out but lets the light in.", "name": "quiet garden", "shape": "round", "wide": 9, "deep": 9, "walls": "fence", "floor": None, "roof": None, "doors": ["south"], "windows": [], "inside": ["bench, middle", "lantern, north"], "rooms": []}},
+          mission=("Maren", "get a quiet round garden with a bench built", garden_left), limit=72, free=("Maren",)),
     Scene("kitchen", "Add a room to a building", "There is a hall already. Maren asks for a kitchen on its east side.", "A kitchen is built against the hall, with a door between the two.",
           {"Maren": (0, 6), "Edric": (3, 6), "Cob": (4, 7)}, 20, check_kitchen, {"Maren": [(None, do("say", "everyone", "It would be so much easier to feed everybody if the hall had a kitchen. Could you two add one on its east side?"))]},
           {n: [("Maren says", do("build", None, "a kitchen on the east side of the hall", hours=4)), ("always", do("build", None, "the kitchen", hours=4))] for n in ("Edric", "Cob")}, built=[("hall", -32, 14)],
-          plans={n: {"thought": "Stone, so that the oven can't set it on fire.", "shape": "box", "wide": 6, "deep": 5, "walls": "stone", "floor": "flagstone", "roof": "shingle", "doors": [], "windows": ["east"], "inside": ["oven, north", "barrel, south-east"], "side": "east"} for n in ("Edric", "Cob")}),
+          plans={n: {"thought": "Stone, so that the oven can't set it on fire.", "shape": "box", "wide": 6, "deep": 5, "walls": "stone", "floor": "flagstone", "roof": "shingle", "doors": [], "windows": ["east"], "inside": ["oven, north", "barrel, south-east"], "side": "east"} for n in ("Edric", "Cob")},
+          mission=("Maren", "get a kitchen added to the hall on its east side", kitchen_left), limit=72, free=("Maren",)),
     Scene("found", "Start a village in an empty field", "Eight people arrive in an empty valley with a pile of supplies. Edda leads them and says what has to be done.", "They build houses, mark out a field and sow it, all by themselves. After a day the beginnings of a village stand.",
           {"Edda": (0, 3), "Edric": (3, 4), "Cob": (-3, 4), "Maren": (-2, 6), "Alder": (2, 6), "Torvald": (4, 7), "Isolde": (-4, 7), "Dunstan": (0, 7)}, 23.5, check_found,
           {"Edda": [(None, do("say", "everyone", "This is where we will live! Edric and Cob, build us a house. Dunstan and Maren, build a second one. Alder and Torvald, mark out a field and get it sown while it is still spring. Isolde, find out what there is to eat around here.", "shout"))]},
           {**{n: [("Edda (says|shouts)", do("build", None, "a house near the fire", hours=4)), ("always", do("build", None, "the house", hours=4))] for n in ("Edric", "Cob")}, **{n: [("Edda (says|shouts)", do("build", None, "another house near the fire", hours=4)), ("always", do("build", None, "the house", hours=4))] for n in ("Dunstan", "Maren")},
            "Alder": [("Edda (says|shouts)", do("build", None, "a field near the fire", hours=4)), ("always", do("farm", None, None, hours=4))], "Torvald": [("Edda (says|shouts)", do("wood", None, None, hours=3)), ("always", do("farm", None, None, hours=4))], "Isolde": [("Edda (says|shouts)", do("forage", None, None, hours=3))]},
-          before=bare, free=("Edda",), plans={**{n: {"thought": "Small, so that it stands before the first cold night.", "shape": "box", "wide": 7, "deep": 6, "walls": "timber", "floor": "straw earth", "roof": "thatch", "doors": ["south"], "windows": ["east"], "inside": ["hearth, north-east", "double bed, north-west", "bed, west"], "rooms": []} for n in ("Edric", "Cob", "Dunstan", "Maren")},
+          before=bare, mission=("Edda", "get the village started: two houses finished and a field sown", village_left), limit=72, free=("Edda",), plans={**{n: {"thought": "Small, so that it stands before the first cold night.", "shape": "box", "wide": 7, "deep": 6, "walls": "timber", "floor": "straw earth", "roof": "thatch", "doors": ["south"], "windows": ["east"], "inside": ["hearth, north-east", "double bed, north-west", "bed, west"], "rooms": []} for n in ("Edric", "Cob", "Dunstan", "Maren")},
                                              "Alder": {"thought": "Wheat keeps best.", "wide": 5, "deep": 4, "crop": "wheat"}}),
+    Scene("siege", "A castle under siege", "Five guards hold a castle, three of them with bows behind the arrow slits. Dunstan has come with a band of seven, with axes, swords and bows, to take it.", "The band goes for the gate together while arrows fly both ways. Who wins is open.",
+          {**{n: (i * 2 - 2, -8) for i, n in enumerate(DEFENDERS)}, "Dunstan": (0, -4), "Edric": (2, -3), "Cob": (-2, -3), "Edda": (4, -2), "Torvald": (-4, -2), "Maren": (6, -1), "Sunniva": (-6, -1)}, 6, check_siege,
+          {"Dunstan": [(None, do("say", "everyone", "We take this castle now! Edric, Cob, with me: we break down the gate with our axes. Maren, Sunniva, shoot at anybody you see behind the slits. Edda, Torvald, stay close, you go in first when the gate falls!", "shout"))]},
+          {**{n: [("always", (do("break", hours=.5), do("hit", "Garrick"), do("hit", "Alder"), do("tend", n), do("rest", hours=.25)))] for n in ("Dunstan", "Edric", "Cob")}, **{n: [("always", (do("shoot", "Kestrel"), do("shoot", "Isolde"), do("shoot", "Rowan"), do("rest", hours=.25)))] for n in ("Maren", "Sunniva")},
+           "Sunniva": [("always", (do("tend", "Dunstan"), do("rest", hours=.25)))],
+           **{n: [("always", (do("shoot", "Dunstan"), do("shoot", "Edric"), do("shoot", "Cob"), do("rest", hours=.25)))] for n in ("Kestrel", "Rowan", "Isolde")}, **{n: [("always", (do("hit", "Edric"), do("hit", "Cob"), do("tend", n), do("rest", hours=.25)))] for n in ("Garrick", "Alder")}},
+          before=besieged, free=("Dunstan",)),
+    Scene("castle", "Build a castle, with one overseer", "Ten people in an open valley, with a mountain of timber and stone. Osric is the overseer: he decides what the castle will be like, and who does what.", "Osric draws up the castle, gives out the work and keeps directing it. The others build it. This one takes a while.",
+          {"Osric": (0, 3), "Edric": (3, 4), "Cob": (-3, 4), "Dunstan": (-2, 6), "Garrick": (2, 6), "Torvald": (4, 7), "Alder": (-4, 7), "Maren": (0, 7), "Edda": (5, 5), "Kestrel": (-5, 5)}, 23.5, check_castle,
+          {"Osric": [(None, do("build", None, "a castle near the fire", hours=1))]},
+          {"Osric": [*[(None, do("say", "everyone", w, "shout")) for w in ("Edric, Cob, Dunstan, start on the walls! Everybody else, lay the floors!",)], *[q for n in range(4) for q in ((None, do("build", None, "the castle", hours=4)), (None, do("say", "everyone", f"Keep going, this is round {n}!", "shout")))], ("always", do("build", None, "the castle", hours=4))],
+           **{n: [("Osric (says|shouts)", do("build", None, "the castle", hours=4)), ("always", do("build", None, "the castle", hours=4))] for n in ("Edric", "Cob", "Dunstan", "Garrick", "Torvald", "Alder", "Maren", "Edda", "Kestrel")}},
+          before=quarry, mission=("Osric", "get the castle built, until all of it stands", castle_left), limit=96, free=("Osric",), plans={"Osric": {"thought": "Strong walls first."}}),
     Scene("wall", "Put up one certain wall first", "A cottage has its floor, but no walls. Maren asks Dunstan to begin with the north wall, because the wind comes from there.", "The first blocks Dunstan puts up are in the north wall.",
           {"Maren": (-1, 7), "Dunstan": (0, 8)}, 6, check_wall, {"Maren": [(None, do("say", "Dunstan", "Dunstan, could you put up the north wall of this cottage first? The wind comes from there."))]},
           {"Dunstan": [("Maren says", do("build", None, "the north wall of the cottage", hours=4))]}, before=half_a_house),
@@ -624,6 +920,8 @@ def catalogue():
             q["p"] = 1
         before = len(v.buildings)
         no = v.choose_site(p, f"another {kind} in the village")
+        if kind == "castle" and no:  # there is only room for one that size
+            continue
         if no or len(v.buildings) == before:
             bad.append(f"asking for another {kind} doesn't work: {no}")
         old = len(v.items)
@@ -1117,6 +1415,9 @@ def goal_rules():
     change("update", 1, "Learn to fish from Odd")
     change("done", 2)
     change("drop", None, "build a loom")
+    change("drop", 2, None)
+    bad += [] if "Build a loom" in now() else ["a goal was given up without any reason"]
+    change("drop", now().index("Build a loom") + 1, "there is no wool")
     change("drop", 9, "something they never wanted")
     bad += [] if now() == ["Learn to fish from Odd", "Talk to Hanne"] else [f"the wrong goals changed: {now()}"]
     bad += [f"this was accepted: {g}" for g in ("new", {"change": "new", "what": None}, {"change": "maybe", "what": "x"}, ["done"]) if goals.read(g)]
@@ -1197,7 +1498,407 @@ def force_rules():
     return bad
 
 
-PLAIN = {"errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
+def war_rules():
+    """Blades kill, shields and armour help, wounds bleed until they are bound, and a barred gate keeps people out until it is broken."""
+    bad = []
+    must = lambda ok, what: None if ok else bad.append(what)
+    def fresh():
+        v = Village(5, talks=0, choices=0, strangers=False)
+        v.drive, v.run, v.lives = True, "test", {}
+        v.drop_plots()
+        return v, {p.name: p for p in v.people}
+    def run(g):
+        while True:
+            try:
+                next(g)
+            except StopIteration as e:
+                return e.value
+    def blows(*arms, wears=(), n=60):
+        got = []
+        for _ in range(n):
+            a.arms, b.arms, b.health, b.down, b.bleed = arms, wears, 100, -1, 0
+            v.blow(a, b, 1.0)
+            got.append(100 - b.health)
+        return sum(got) / n
+    v, by = fresh()
+    a, b = by["Garrick"], by["Dunstan"]
+    a.x, a.y, b.x, b.y = *v.fire, v.fire[0] + 1, v.fire[1]
+    fist, club, sword, mail, shield = blows(), blows("club"), blows("sword"), blows("sword", wears=("armour",)), blows("sword", wears=("shield",))
+    must(fist < club < sword and mail < .65 * sword and shield < .9 * sword, f"blows are off: fist {fist:.0f}, club {club:.0f}, sword {sword:.0f}, against armour {mail:.0f}, against a shield {shield:.0f}")
+    a.arms, b.arms, b.health, b.bleed, b.down = ("sword",), ("axe",), 100, 0, -1
+    n = 0
+    while b.alive and n < 30:
+        v.blow(a, b, 1.0 + n * .1)
+        n += 1
+    must(not b.alive and 2 <= n <= 14, f"a sword needed {n} blows to kill")
+    must([k for k, *_ in v.lying] == ["axe"], "the dead man's axe isn't lying on the ground")
+    a.t = 5.0
+    said = run(v.act_take(a, None, {"what": "the axe", "who": None}, None, 6))
+    must("axe" in a.arms and not v.lying, f"the axe can't be picked up: {said}")
+    c = by["Edric"]
+    c.health, c.bleed, c.bled = 40, 9.0, 10.0
+    v.bleeding(30.0)
+    must(c.alive and 15 < c.health < 40 and not c.bleed, f"a bad wound left {c.health:.0f} of 40")
+    c.health, c.bleed, c.bled = 12, 9.0, 40.0
+    v.bleeding(48.0)
+    must(not c.alive, "nobody bleeds to death")
+    d = by["Cob"]
+    d.bleed, d.bled, d.t = 6.0, 50.0, 50.0
+    run(v.act_tend(d, Life(False), {}, None, 51))
+    must(not d.bleed, "binding a wound doesn't stop the bleeding")
+    must(v.forge_arm(d, "a spear", 2) and "spear" in d.arms and "isn't finished" in v.forge_arm(d, "a sword", 1), "weapons can't be made")
+    v, by = fresh()
+    besieged(v)
+    k = v.gates()[0]
+    out, inn = by["Dunstan"], by["Garrick"]
+    out.t = inn.t = 1.0
+    out.x, out.y = v.gate_at(k)[0], v.gate_at(k)[1] + 3
+    way = lambda: v.route((int(out.x), int(out.y)), (int(inn.x), int(inn.y)))
+    must(way() is None, "a barred gate lets people through")
+    does = lambda p: v.war_choices(p, 1.0, [])
+    must("break" in does(out) and "open" in does(inn) and "bar" not in does(out), f"wrong choices at the gate: {does(out)} outside, {does(inn)} inside")
+    run(v.act_open(inn, None, {}, None, 2))
+    must(way() and "bar" in v.war_choices(inn, 1.0, []), "the gate doesn't open from inside")
+    run(v.act_bar(inn, None, {}, None, 2))
+    must(way() is None, "the gate can't be barred again")
+    n = 0
+    while k["barred"] and n < 40:
+        run(v.act_break(out, None, {}, None, out.t + .5))
+        n += 1
+    must(way() and 1 < n < 12, f"it took {n} goes to break the gate")
+    e = by["Kestrel"]
+    v.legs[e.id], v.legs[out.id] = [], []
+    hits = 0
+    for i in range(200):
+        out.health, out.bleed, out.alive, out.down, out.arms, out.x, out.y = 100, 0, True, -1, (), e.x, e.y + 12
+        hits += "missed" not in v.loose(e, out, 90.0)
+        if not out.alive:
+            v.lying = ()
+    must(100 < hits < 190, f"{hits} of 200 arrows hit at 12 steps")
+    hits = 0
+    for i in range(200):
+        e.health, e.bleed, e.alive, e.down, e.arms, out.arms = 100, 0, True, -1, (), ("bow",)
+        hits += "missed" not in v.loose(out, e, 90.0)
+    must(hits < 90, f"{hits} of 200 arrows found somebody behind an arrow slit")
+    v, by = fresh()
+    besieged(v)
+    e, inn, out = by["Kestrel"], by["Garrick"], by["Dunstan"]
+    for q in v.people:
+        q.t = 1.0
+    must(v.find_place(e, "to the arrow slit") and v.find_place(inn, "10 steps south-east to the gate") and "shoot" in v.war_choices(e, 1.0, []) and any("You can shoot now at" in w for w in v.war_news(e, 1.0, ["shoot"])), "an archer in the castle can't find a slit or a target")
+    before = len(v.log)
+    run(v.act_guard(e, Life(False), {"what": "an arrow slit", "who": None}, None, 3.0))
+    must(any(r["k"] == "shot" for r in v.log[before:]), "an archer on guard doesn't shoot")
+    out.x, out.y, out.alive, out.health = inn.x + 2, inn.y, True, 100
+    out.down, out.bleed = -1, 0
+    v.legs[out.id] = []
+    said = run(v.act_guard(inn, Life(False), {"what": "here", "who": None}, None, 1.6))
+    must("struck" in said, f"a guard lets an enemy walk by: {said}")
+    return bad
+
+
+def goblin_rules():
+    """How often goblins come, what they leave alone, and that their camp lives on."""
+    bad = []
+    def village(quiet=True):
+        v = Village(5, talks=0, choices=0, strangers=False)
+        v.drive, v.run = True, "test"
+        v.model = Cast(Scene("goblins", "", "", "", {}, 1e9, None), v, os.path.join(ROOT, "nowhere"), False)
+        v.model.start, v.model.collect = lambda job: job, lambda job: job[3](do("rest", hours=4))
+        v.model.ask = lambda jobs, **_: [None] * len(jobs)
+        return v
+    v = village()
+    came, hurt, blow = [], [], Village.blow
+    def watched(v, p, q, t):
+        hurt.append((p, q, t))
+        return blow(v, p, q, t)
+    Village.blow = watched
+    try:
+        for _ in range(12):
+            before = v.band["raids"] if v.band else 0
+            v.step()
+            if v.day <= 2 and v.band:
+                bad.append("goblins came before the village had time to settle in")
+            if v.band and v.band["raids"] > before:
+                came += [e["t"] for e in v.events if "out of the forest" in e["text"] and e["t"] > v.day * DAY - DAY]
+    finally:
+        Village.blow = blow
+    if not 2 <= v.band["raids"] <= 8:
+        bad.append(f"{v.band['raids']} raids in ten days")
+    if v.band["food"] <= 0:
+        bad.append("nobody resisted, and still they carried nothing off")
+    if any(q.age < 13 for p, q, _ in hurt if p.wild):
+        bad.append("a goblin hit a child")
+    if any(not p.alive and p.died is not None for p in v.people):
+        bad.append("somebody died")
+    if any(t2 - t1 < .1 - 1e-6 for p in v.goblins() for t1, t2 in zip([t for a, _, t in hurt if a is p], [t for a, _, t in hurt if a is p][1:])):
+        bad.append("a goblin struck twice without stopping to think")
+    if any(p in v.alive() for p in v.goblins()) or v.need() != sum(.35 if p.infant else .65 if p.child else 1.0 for p in v.people if p.alive and not p.wild):
+        bad.append("goblins count as villagers")
+    v.food = dict.fromkeys(v.food, 1.0)
+    if v.larder():
+        bad.append("they come even when there is next to nothing to eat")
+    one = v.goblins()[0]
+    nick = one.name.split()[1]
+    if not (v.named(nick) is one and v.named(f"the goblin {nick.lower()}") is one and v.goblin_meant({"who": "the goblin"}, [(one, 0, 0, "")])["who"] == one.name) or v.named("goblin"):
+        bad.append("a goblin isn't recognised by its short name")
+    for p in v.goblins():
+        p.alive, p.died = False, v.day * DAY
+    v.food = dict.fromkeys(v.food, 200.0)
+    days = next((n for n in range(30) if (v.step(), v.goblins())[1]), None)
+    if days is None or days < 4:
+        bad.append(f"an empty camp was full again after {days} days")
+    return bad
+
+
+def mission_rules():
+    """A case with a mission lasts past midnight, stops once the leader ticks the mission off, and never loses the mission to other goals."""
+    bad = []
+    must = lambda ok, what: None if ok else bad.append(what)
+    def rest_then(at, change):
+        def answer(system, prompt, *_):
+            if "Your choices now: " not in prompt:
+                return model.fake(system, "x " + prompt, "none")
+            c = do("rest", hours=2)
+            now = clock()
+            if now < 8:
+                c["goal"] = {"change": "new", "number": None, "what": f"{'abcdefgh'[int(now)] * 5} {'ijklmnop'[int(now)] * 5}", "for": None}
+            elif now >= at:
+                c["goal"] = {"change": change, "number": 1, "what": "it is done", "for": None}
+            return json.dumps(c), 0
+        return answer
+    keep = model.qwen
+    real = Cast.answer
+    for at, change, limit, least, most in ((30, "done", 60, 30, 33), (30, "drop", 60, 33, 36), (99, "done", 26, 26, 26)):
+        s, box = Scene("mission", "", "", "", {"Osric": (1, 3)}, 5, lambda q: [], mission=("Osric", "build a tower"), limit=limit), []
+        clock = lambda: next(q for q in box[0].v.people if q.name == "Osric").t
+        def spy(self, system, prompt, effort, *_):
+            box[:] = [self]
+            return real(self, system, prompt, effort)
+        Cast.answer, model.qwen = spy, rest_then(at, change)
+        try:
+            got = play(s, True, "test-unasked")
+        finally:
+            Cast.answer, model.qwen = real, keep
+        must(least <= got["hours"] <= most, f"with '{change}' at hour {at} and a limit of {limit} it ran for {got['hours']} hours")
+        must((got["checks"][-1]["t"] is not None) == (at < limit), f"the page doesn't say what became of the mission: {got['checks'][-1]}")
+    v = Village(5, talks=0, choices=0, strangers=False)
+    p, L = v.people[0], Life(False)
+    v.lives, left = {p.id: L}, ["The tower is only 40% done."]
+    v.unfinished = lambda t: left[0]
+    p.goals, p.goal_n = [{"id": 1, "what": "build a tower", "for": None, "t": 0, "seen": 0, "mission": True}], 1
+    v.set_goal(p, goals.read({"change": "update", "number": 1, "what": "put up block 35", "for": None}), 1.0)
+    must([g["what"] for g in p.goals] == ["build a tower", "put up block 35"], f"the next step took the place of the mission: {p.goals}")
+    v.set_goal(p, goals.read({"change": "done", "number": 1, "what": None, "for": None}), 2.0)
+    must(len(p.goals) == 2 and "only 40%" in L.diary[-1][1], "somebody who thinks a job is done too early isn't told what is missing")
+    left[0] = ""
+    v.set_goal(p, goals.read({"change": "done", "number": 1, "what": None, "for": None}), 3.0)
+    must([g["what"] for g in p.goals] == ["put up block 35"], "a mission that is done can't be ticked off")
+    return bad
+
+
+def timber_rules():
+    """A tree somebody left standing can be cut by others, whoever can't cut one is told why, and nobody is sent for wood that is there already."""
+    bad = []
+    must = lambda ok, what: None if ok else bad.append(what)
+    v = Village(5, talks=0, choices=0, strangers=False)
+    v.drive, v.run, v.lives, v.taken, v.claimed = True, "test", {}, set(), set()
+    v.drop_plots()
+    a, b = v.people[0], v.people[1]
+    for p in (a, b):
+        p.x, p.y, p.t = v.fire[0] - 18, v.fire[1] + 6, 1.0
+        v.look(p, p.x, p.y, 1.0)
+    i = next(i for i in v.near_objects(a, ("oak", "birch", "pine"), 9) if v.route((int(a.x), int(a.y)), tuple(int(q) for q in v.beside(v.objects[i]))) is not None)
+    name = f"{v.objects[i]['k']} {i + 1}"
+    def run(g):
+        while True:
+            try:
+                next(g)
+            except StopIteration as e:
+                return e.value
+    first = v.labour(a, Life(False), "wood", 6.0, name)
+    next(first)
+    said = run(v.labour(b, Life(False), "wood", 6.0, name))
+    must(f"already cutting {name}" in said, f"told nothing useful about a tree somebody else is cutting: {said}")
+    first.close()
+    said = run(v.labour(b, Life(False), "wood", b.t + 5, name))
+    must("cut down" in said, f"a tree somebody left standing can't be cut: {said}")
+    said = run(v.labour(a, Life(False), "wood", a.t + 5, name))
+    must("nothing left of" in said, f"told nothing useful about a tree that is gone: {said}")
+    site = v.lay_out("hall", 0, beside=(v.fire[0] + 8, v.fire[1] + 8))
+    v.wood = 900
+    must("enough timber" in v.timber_for(site), "a full woodpile doesn't count")
+    v.wood = 0
+    must("no timber" in v.timber_for(site), "an empty woodpile isn't mentioned")
+    bare(v, story=False)
+    for n in ("the field", "plot 3", "the crops", "the well", "the bridge", "the river", "the ruins", "the granary", "the workshop", "home", "the forest", "the castle", "the hall", "north", "the fire"):
+        for q in v.alive():
+            try:
+                v.find_place(q, n)
+            except Exception as e:
+                must(False, f"'go to {n}' breaks everything where there is no such place: {type(e).__name__}")
+                break
+    return bad
+
+
+def attack_rules():
+    """Whoever is attacked is told by whom, how bad it is and what comes next, and hears nothing about trees and fields until it is over."""
+    bad = []
+    must = lambda ok, what: None if ok else bad.append(what)
+    v = Village(5, talks=0, choices=0, strangers=False)
+    v.drive, v.run, v.lives = True, "test", {}
+    a, b, c = [q for q in v.people if q.age > 20][:3]
+    for n, p in enumerate((a, b, c)):
+        p.x, p.y, p.t = v.fire[0] + n * 1.5, v.fire[1] + 4, 1.0
+        v.legs[p.id] = [[0, 3, "stand", [p.x, p.y], "Standing about"]]
+        v.look(p, p.x, p.y, 1.0)
+    for p in v.people:
+        v.lives[p.id] = Life(False)
+        if p not in (a, b, c):
+            p.x, p.y = 2.5, 2.5
+            v.legs[p.id] = [[0, 3, "stand", [p.x, p.y], "Standing about"]]
+    card = lambda p, t=1.0: v.act_job(p, v.lives[p.id])
+    def ask(p, t):
+        p.t = t
+        return card(p)[:2]
+    system, text = ask(b, 1.0)
+    must("The ground in each direction" in text and "being attacked" not in system and "somebody is attacking you" not in system, "the danger card shows up on a quiet day")
+    v.blow(a, b, 1.05)
+    b.health = 60
+    system, text = ask(b, 1.1)
+    must("somebody is attacking you" in system and f"Attacking you: {a.name}" in text, "somebody who is attacked isn't told so")
+    must("more blow" in text and "can kill you" in text, "somebody who is attacked isn't told how bad it is")
+    must("closest trees" not in text and "The ground in each direction" not in text, "somebody who is being beaten hears about trees")
+    must("The ground in each direction" in ask(c, 1.1)[1], "somebody who only stands by gets the card of the one attacked")
+    v.blow(b, a, 1.12)
+    must("hit back at you" in ask(a, 1.15)[1], "whoever started it is told that the other one did")
+    v.log.clear()
+    v.show_bodies(1.2)
+    v.show_bodies(1.21)
+    seen = [r for r in v.log if r["k"] == "body" and r["who"] == b.id]
+    must(len(seen) == 1 and seen[0]["hp"] == round(b.health), f"whoever is watching can't see how hurt somebody is: {seen}")
+    must("somebody is attacking you" not in ask(b, 2.6)[0], "the danger never ends")
+    return bad
+
+
+def eye_rules():
+    """People find each other where they expect them, watch what they mean to watch, see where a finger points, and can check a block by looking."""
+    bad = []
+    must = lambda ok, what: None if ok else bad.append(what)
+    v = Village(5, talks=0, choices=0, strangers=False)
+    v.drive, v.run, v.lives, v.animals = True, "test", {}, []
+    def run(g):
+        while True:
+            try:
+                next(g)
+            except StopIteration as e:
+                return e.value
+    p, q = v.people[0], v.people[1]
+    for w in v.people:
+        w.x, w.y, w.t = v.fire[0], v.fire[1] + 3, 1.0
+    want = lambda who, what=None: {"who": who, "what": what, "aim": "", "thought": "", "hours": .5}
+    q.x, q.y = v.fire[0] + 34, v.fire[1] + 1
+    can = v.reachable()
+    q.x, q.y = min(((x + .5, y + .5) for x, y in can), key=lambda c: math.dist(c, (q.x, q.y)))
+    t = p.t
+    how = run(v.act_go(p, Life(False), want(q.name, "34 steps east"), q, 9))
+    must(how.startswith("You went to"), f"{q.name} isn't found in the direction they were told: {how}")
+    must(p.t - t < 2.5, f"it took {p.t - t:.1f} hours to walk 34 steps to somebody")
+    p.x, p.y = v.fire[0], v.fire[1] + 3
+    p.last_seen = {q.id: (q.x, q.y, p.t, "saw")}
+    must(v.where_to_look(p, q)[0][0] == (q.x, q.y), "nobody looks where they last saw somebody")
+    p.goals = [{"id": 1, "what": f"talk to {q.name}", "for": None, "t": p.t, "seen": p.t}]
+    line = " ".join(v.unseen_lines(p, p.t, [], []))
+    must(q.name in line and "steps east" in line, f"they don't know where they last saw {q.name}: {line!r}")
+    p.goals = []
+    v.set_up_camp(p.t, near=(p.x + 40, p.y))
+    g = v.goblins()[0]
+    g.x, g.y = p.x + 60, p.y
+    p.last_seen = {g.id: (p.x + 9, p.y, p.t)}
+    must("9 steps east" in " ".join(v.unseen_lines(p, p.t, [], [])), "a goblin that has gone behind a house is forgotten")
+    must(v.goblin_meant({"do": "go", "who": "the goblin"}, [], p)["who"] == g.name, '"the goblin" means nobody once it is out of sight')
+    v.band = None
+    v.people = [w for w in v.people if not w.wild]
+    far = next((w for w in v.people if w is not p and w.role == "farmer" and not w.wild), None)
+    if far and v.fields:
+        p.last_seen = {}
+        line = " ".join(v.unseen_lines(p, p.t, [], [f"Edda says to you: \"Fetch {far.name}.\""]))
+        must("often works in the fields" in line and "lives " in line, f"nobody knows where a neighbour lives and works: {line}")
+        must(any(w == "in the fields" for _, w in v.where_to_look(p, far)), "a farmer isn't looked for in the fields")
+        must(not v.unseen_lines(p, p.t, [], []), "people are told about somebody nobody spoke of")
+    # watching lasts as long as they chose
+    q.x, q.y, q.t = p.x + 5, p.y, p.t
+    t = p.t
+    how = run(v.act_watch(p, Life(False), want(q.name), q, p.t + .5))
+    must(how.startswith(f"You watched {q.name}") and abs(p.t - t - .5) < .15, f"half an hour of watching somebody took {p.t - t:.2f} hours: {how}")
+    # what is said about a block can be checked
+    b = v.lay_out("cottage", 0, beside=(v.fire[0] - 30, v.fire[1] + 14))
+    b["seen"] = True
+    no = v.block_numbers(b)
+    first = next(j for j in b["todo"])
+    n = no[tuple(first)]
+    must("is still missing" in " ".join(v.block_lines(p, [b], [f'Cob says: "Block {n} is in place."'])), "a missing block isn't seen to be missing")
+    b["todo"].remove(first)
+    q.laying = b["id"], tuple(first)
+    must(f"being put in place by {q.name}" in " ".join(v.block_lines(p, [b], [f"Cob says: \"Block {n} is missing!\""])), "a block somebody is laying counts as in place")
+    must(f"{q.name} is working on block {n} right now" in v.pick_blocks(p, b, f"block {n}"), "whoever picks a block somebody is laying isn't told so")
+    todo, b["todo"] = b["todo"], []
+    must(f"{q.name} is putting block {n} in place" in v.how_far(b), "nobody is told who does the last block")
+    b["todo"], q.laying = todo, None
+    v.build_piece(b, first, 0)
+    must("is in place" in " ".join(v.block_lines(p, [b], [f'Cob says: "Block {n} is missing!"'])), "a block that is there isn't seen to be there")
+    must(not v.block_lines(p, [b], ['Cob says: "We need 9 more hours."']), "numbers that aren't blocks count as blocks")
+    return bad
+
+
+def field_rules():
+    """Where there is no field yet, whoever wants to farm marks one out, and then others can sow it."""
+    s = Scene("newfield", "", "", "", {"Torvald": (0, 4)}, 8, lambda s: [("A field is marked out", s.did("Torvald", "You marked out a new field"))], before=bare, script={"Torvald": [(None, do("farm", None, "mark out a field 20 steps east", hours=4)), ("always", do("farm", None, None, hours=4))]})
+    got = play(s, name="test-newfield")
+    shutil.rmtree(os.path.join(ROOT, "test-newfield"))
+    return [c["text"] + ": no" for c in got["checks"] if c["t"] is None]
+
+
+def naming_rules():
+    """The way villagers really put it gets them where they mean to go, and gives them what they mean to build."""
+    bad = []
+    must = lambda ok, what: None if ok else bad.append(what)
+    v = Village(5, talks=0, choices=0, strangers=False)
+    v.drive, v.run, v.lives, v.animals = True, "test", {}, []
+    p = v.people[0]
+    p.x, p.y, p.t = v.fire[0], v.fire[1] + 3, 1.0
+    hall = v.lay_out("hall", 0, beside=(v.fire[0] - 32, v.fire[1] + 14))
+    for job in hall["todo"]:
+        v.build_piece(hall, job, 0)
+    hall["todo"], hall["p"], hall["seen"] = [], 1, True
+    for said in ("hall east side kitchen", "a kitchen on the east side of the hall", "kitchen wall block 1 to hall on east side"):
+        no, new = v.plan_site(p, said)
+        must(new and new["kind"] == "kitchen" and new["host"] is hall and new["named"] == [hall["id"]], f'"{said}" doesn\'t add a kitchen to the hall: {no or new}')
+    no, new = v.plan_site(p, "another hall")
+    must(new and new["kind"] == "hall", f"nobody can build a second hall any more: {no}")
+    if new := v.plan_site(p, "a kitchen on the east side of the hall")[1]:
+        v.start_site(p, new, {**design.read("room")({"wide": 5, "deep": 4, "walls": "timber", "floor": "planks", "roof": "thatch", "side": "east"}), "building": 0})
+        must(v.buildings[-1].get("of") == hall["id"], "the kitchen goes on another building than the one they named")
+    def go(who, what):
+        g = v.act_go(p, Life(False), {"who": who, "what": what, "aim": "", "thought": ""}, None, 9)
+        while True:
+            try:
+                next(g)
+            except StopIteration as e:
+                return e.value
+    door = v.door_of(v.buildings[-1])
+    for who, what in (("the marked lines", ""), ("the building site", "2 steps south"), (None, "the foundation")):
+        said = go(who, what)
+        must(math.hypot(p.x - door[0], p.y - door[1]) < 4, f"{who or what} isn't found: {said}")
+        go("the fire", "")
+    said = go("the timber pile", "20 steps north-west")
+    store = v.buildings[6]
+    must(math.hypot(p.x - store["x"] - store["w"] / 2, p.y - store["y"] - store["d"]) < 8, f"the timber pile isn't found: {said}")
+    must("You can only walk to" in go(None, "xyzzy"), "whoever names a place that doesn't exist isn't told what there is")
+    return bad
+
+
+PLAIN = {"eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
 
 
 def run_one(id, real=False):
@@ -1213,7 +1914,7 @@ def run_one(id, real=False):
 def tally(id, got, was):
     """How the last few runs of the same situation went, since Qwen plays it differently every time. It starts over when the situation is changed."""
     s = next((s for s in SCENES if s.id == id), None)
-    same = hashlib.md5(repr((s.cast, s.hours, s.setup, s.built, s.now)).encode()).hexdigest()[:8] if s else ""
+    same = hashlib.md5(repr((s.cast, s.hours, s.setup, s.built, s.now) + ((s.mission[:2], s.limit) if s.mission else ())).encode()).hexdigest()[:8] if s else ""
     old = was.get("past", []) if was and was.get("same") == same else []
     return {**got, "same": same, "past": [*old, bool(got["ok"])][-5:]}
 

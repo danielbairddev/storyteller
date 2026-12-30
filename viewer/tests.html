@@ -44,7 +44,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
     <label style="white-space:nowrap"><input type="checkbox" id="flow" style="display:inline;width:auto;margin:0 4px 0 0"> Play them all</label>
     <span class="grow" aria-hidden="true"><i id="how"></i></span>
     <label>Decisions <select id="who" autocomplete="off"><option value="real" selected>by Qwen</option><option value="script">scripted</option></select></label>
-    <button id="run">Run this one again</button><button id="all">Run all</button><button id="debug" aria-pressed="true" title="Click anybody in the scene to see their thoughts, goals and memories, and exactly what Qwen was told">Debug: on</button>
+    <button id="run">Run this one again</button><button id="all">Run all</button><button id="slow" aria-pressed="true" title="On: time slows down while people talk, so that you can read everything. Off: one steady speed throughout">Slow down for talking: on</button><button id="debug" aria-pressed="true" title="Click anybody in the scene to see their thoughts, goals and memories, and exactly what Qwen was told">Debug: on</button>
   </footer>
 </main>
 <script type="module">
@@ -79,14 +79,14 @@ function show() {
 }
 const key = r => `${r.run} ${r.ts}`, stage = run => { $("stage").src = `/viewer/index.html?scene&run=${encodeURIComponent(run)}&t=0&v=${Date.now()}`; };
 function ticks() {
-  const c = now(), r = got(c), e = shown && eye(), live = swap || mine(), rows = live ? e?.M?.checks || [] : r?.checks || [], t = e ? e.t : 0, end = !live && (over || c && t >= c.hours), wait = live && e?.M?.upto != null && t >= e.M.upto - .002;
+  const c = now(), r = got(c), e = shown && eye(), live = swap || mine(), rows = live ? e?.M?.checks || [] : r?.checks || [], t = e ? e.t : 0, end = !live && (over || c && t >= (r?.hours || c.hours)), wait = live && e?.M?.upto != null && t >= e.M.upto - .002;
   const html = rows.map(q => { const yes = q.t !== null && (live ? t >= q.t && q.t > 0 : t >= q.t || end), no = q.t === null && end; return `<li class="${yes ? "yes" : no ? q.shown ? "either" : "no" : ""}">${esc(q.text)}${no ? q.shown ? " (did not happen, which is fine too)" : " (did not happen)" : ""}</li>`; }).join("") + (wait ? `<li class="wait">Qwen is deciding what they do next</li>` : ""); if ($("checks").dataset.h !== html) { $("checks").innerHTML = html; $("checks").dataset.h = html; }
   const w = !live && r && !r.ok && r.why, soon = w === "soon" && Date.now() / 1000 - r.ts < 900, note = soon ? "The larger Qwen is working out what went wrong. This takes about a minute." : w && w.what ? `<b>Where it went wrong, as the larger Qwen sees it:</b> ${esc(w.what)}${w.thought ? ` <b>${esc(w.name)} was thinking:</b> “${esc(w.thought)}”` : ""}${w.after ? ` <b>What came of it:</b> ${esc(w.after)}` : ""}${w.why ? " " + esc(w.why) : ""} <button id="there">Show that moment</button>` : "";
   if ($("why").dataset.h !== note) { $("why").innerHTML = note; $("why").dataset.h = note; $("why").hidden = !note; }
-  $("how").style.width = (c ? Math.min(100, 100 * t / c.hours) : 0) + "%"; $("pause").textContent = playing && !over ? "Pause" : "Play"; $("pause").disabled = over;
+  $("how").style.width = (c ? Math.min(100, 100 * t / (live ? c.limit : r?.hours || c.hours)) : 0) + "%"; $("pause").textContent = playing && !over ? "Pause" : "Play"; $("pause").disabled = over;
 }
 function tick() {
-  const c = now(), e = shown && eye(); if (c && e?.M) { if (!over) { e.setSpeed(+$("speed").value); e.setPlay(playing); e.inner(debug); } if (!over && e.t >= c.hours) { over = true; e.setPlay(false); if ($("flow").checked) setTimeout(() => over && $("flow").checked && step(1), 2500); } } ticks();
+  const c = now(), e = shown && eye(); if (c && e?.M) { if (!over) { e.setSpeed(+$("speed").value); e.setPlay(playing); e.linger?.(slow); e.inner(debug); } if (!over && e.t >= (swap || mine() ? c.limit : got(c)?.hours || c.hours)) { over = true; e.setPlay(false); if ($("flow").checked) setTimeout(() => over && $("flow").checked && step(1), 2500); } } ticks();
 }
 const step = n => { const l = scenes(), i = l.findIndex(c => c.id === id); open(l[(i + n + l.length) % l.length].id); };
 async function load() {
@@ -102,8 +102,10 @@ $("plain").onclick = () => { plain = !plain; try { localStorage.testPlain = plai
 $("prev").onclick = () => step(-1); $("next").onclick = () => step(1); $("again").onclick = () => { eye()?.set(0); over = false; playing = true; ticks(); }; $("pause").onclick = () => { playing = !playing; tick(); };
 $("debug").onclick = () => { debug = !debug; try { localStorage.testDebug = debug ? "on" : "off"; } catch { } paint(); };
 $("run").onclick = () => run(id); $("all").onclick = () => run(""); $("halt").onclick = () => send({ stop: true }); $("who").onchange = () => open(id);
+let slow = true; try { slow = localStorage.testSlow !== "off"; } catch { }
+$("slow").onclick = () => { slow = !slow; try { localStorage.testSlow = slow ? "on" : "off"; } catch { } paint(); };
 let debug = true; try { debug = localStorage.testDebug !== "off"; } catch { }
-function paint() { $("debug").textContent = `Debug: ${debug ? "on" : "off"}`; $("debug").setAttribute("aria-pressed", debug); try { eye()?.inner(debug); } catch { } }
+function paint() { $("slow").textContent = `Slow down for talking: ${slow ? "on" : "off"}`; $("slow").setAttribute("aria-pressed", slow); try { eye()?.linger?.(slow); } catch { } $("debug").textContent = `Debug: ${debug ? "on" : "off"}`; $("debug").setAttribute("aria-pressed", debug); try { eye()?.inner(debug); } catch { } }
 paint(); load(); setInterval(() => load().catch(() => { }), 1200); setInterval(tick, 200);
 </script>
 </body>

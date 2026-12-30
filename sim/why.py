@@ -36,7 +36,7 @@ def events(folder, hours, scripted=()):
             elif r["k"] == "design":
                 rows.append((r["t"], r["who"], None, f"{who} designs a {r['kind']}: {r['text']}"))
             elif r["k"] == "goal":
-                rows.append((r["t"], r["who"], None, f"{who} {dict(new='sets a goal', update='changes a goal', done='marks a goal done', drop='drops a goal')[r['change']]}: {r['what']}"))
+                rows.append((r["t"], r["who"], None, f"{who} {dict(new='sets a goal', update='changes a goal', done='marks a goal done', early='marks a goal done although it is not', kept='keeps a goal after all', drop='drops a goal')[r['change']]}: {r['what']}"))
     return sorted(rows, key=lambda r: r[0])
 
 

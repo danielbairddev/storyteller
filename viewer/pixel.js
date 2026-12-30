@@ -62,6 +62,7 @@ const SHAPE = { // rows from the shoulders down, before the legs
 const TOOLS = { // held upright. Swung forward they turn a quarter
   axe: ["mmm..", "mmmo.", "mmmo.", "...o.", "...o.", "...o.", "...o.", "...o."], hammer: ["mmmmm", "mmmmm", "mmmmm", "..o..", "..o..", "..o..", "..o..", "..o.."], hoe: ["mmmm.", "m..o.", "...o.", "...o.", "...o.", "...o.", "...o.", "...o.", "...o."], sickle: [".mmm.", "m...m", "....m", "...m.", "..o..", "..o.."], spoon: ["oo", "oo", ".o", ".o", ".o", ".o"],
   sword: [".i.", ".im", ".im", ".im", ".im", ".im", ".im", "yyy", ".o."],
+  club: [".oo", "ooo", "ooo", "oo.", ".n.", ".n.", ".n."], spear: ["..i", ".im", ".mm", ...Array(9).fill(".o.")],
 };
 const turn = r => Array.from({ length: Math.max(...r.map(q => q.length)) }, (_, y) => Array.from({ length: r.length }, (_, x) => r[r.length - 1 - x][y] || ".").join(""));
 const GEAR = {
@@ -72,16 +73,38 @@ const GEAR = {
 const JOB = { farm: "hoe", forage: "basket", chop: "axe", build: "hammer", craft: "hammer", cook: "spoon", hunt: "bow", explore: "staff", fish: "rod" };
 const CX = 17, FOOT = 30; // where the middle and the soles are in a picture of 34 by 32
 
+const LOW = new Set(["tend", "search", "bind", "hunch"]), low = (view, frame, act) => view === "sit" || view === "work" && (LOW.has(act) || act === "lift" && frame % 2 === 0); // sitting or kneeling
+const SEAT = { front: ["..pppppppppp..", "..kkkp..pkkk.."], side: ["...pppppp.....", "..kkkppppp...."] };
+// What hands do that isn't a trade: [rows, x, y] from the shoulder, one for each frame
+const HANDS = {
+  hold: [[["aaaaahh"], 6, 1], [["aaaaahh"], 6, 2]], tend: [[["aaa..", "..aah", "..iii"], 6, 1], [["aaa..", ".aaah", "...ii"], 6, 2]], bind: [[["aaaaww", "...hww"], 6, 2], [["aaaah.", "...www"], 6, 2]],
+  search: [[["aa...", ".aa..", "..aah"], 6, 1], [["aaa..", "..aa.", "...hh"], 6, 1]], push: [[["aaaaah", "", "aaaaah"], 6, 1], [["aaaaah", "", "aaaaah"], 7, 1]], struggle: [[["...hh", "..aa.", "aaa.."], 6, -1], [["aaaa.", "...hh"], 6, 2]],
+  eat: [[["aaa.", "..hn"], 6, 2], [["..n", "..h", ".aa", "aa."], 7, -2]], give: [[["aaaah", "...oo", "...oo"], 6, 1], [["aaaahh", "....oo", "....oo"], 6, 1]], think: [[["..h", ".aa", "aa."], 6, 0], [["..h", ".aa", "aa."], 6, 0]],
+  write: [[["aaaah"], 6, 1], [["aaa..", "...ah"], 6, 1]], shout: [[["...h", "..aa", "aaa."], 6, -1], [["...h", "..aa", "aaa."], 6, 0]], reel: [[["aa...", ".aaah"], 5, 0], [["aa...", ".aaah"], 5, 1]], hunch: [[["aa..", ".aah"], 6, 1], [["aa..", ".aah"], 6, 1]], kick: [[["haa."], 3, 1], [["haa."], 3, 1]],
+};
+const LEAN = { strike: [-1, 3, 0], hold: [1, 2], tend: [2, 2], bind: [2, 2], search: [3, 4], push: [2, 4], reel: [-4, -2], struggle: [-2, 2], kick: [0, -2], lift: [2, 0] };
+function lean(g, k) { // the higher up, the further it leans. The feet stay where they are
+  for (let y = 0; y < FOOT - 3; y++) { const d = Math.round(k * (FOOT - 3 - y) / 18); if (!d) continue; const r = g.p.slice(y * g.w, (y + 1) * g.w); for (let x = 0; x < g.w; x++) g.p[y * g.w + x] = r[x - d] ?? null; }
+}
+const RED = "#b3202c", DRY = "#7e1a2c";
+function hurts(g, o, v, x, head, y, n) { // how it shows on them: 1 bruised, 2 bleeding, 3 badly hurt
+  const dot = (i, j, c) => g.at(i, j) && g.set(i, j, c), side = v === "side", blue = mix(o.skin, -.42);
+  if (v !== "back") { for (const [i, j] of side ? [[8, 7], [9, 7], [8, 6]] : [[4, 7], [5, 7], [3, 6]]) dot(x + i, head + j, blue); if (n > 1) for (const [i, j] of side ? [[10, 3], [10, 4], [9, 4], [8, 5]] : [[9, 3], [10, 4], [10, 5], [10, 6], [9, 8]]) dot(x + i, head + j, RED); }
+  else if (n > 1) for (const [i, j] of [[8, 4], [8, 5], [9, 5]]) dot(x + i, head + j, RED);
+  if (n > 1) for (const [i, j] of [[5, 2], [6, 2], [6, 3]]) dot(x + i, y + j, RED);
+  if (n > 2) { for (const [i, j] of [[7, 1], [8, 1], [8, 2], [7, 2], [8, 3], [7, 4], [5, 3], [5, 4]]) dot(x + i, y + j, RED); for (const [i, j] of [[8, 5], [5, 5], [5, 6], [8, 7]]) dot(x + i, y + j, DRY); if (v === "front") for (const [i, j] of [[4, 4], [5, 8], [6, 8]]) dot(x + i, head + j, RED); }
+}
 function paint(o, view, frame, act) {
-  const g = new Pix(34, 32), v = view === "work" ? "side" : view, S = SHAPE[v], swing = view === "walk", len = o.len || 7, step = o.step ? frame % 4 : 0, x = CX - 7, lift = step % 2;
+  const g = new Pix(34, 32), v = view === "work" ? "side" : view === "sit" || view === "lie" ? "front" : view, down = low(view, frame, act), S = SHAPE[v], swing = view === "walk", len = (o.len || 7) + (view === "lie" ? 1 : 0), step = view === "lie" ? frame % 2 : o.step && !down ? frame % 4 : 0, x = CX - 7, lift = view === "lie" ? 0 : step % 2;
   const s = { s: o.skin, h: o.skin, W: "#ffffff", e: o.eye, c: mix(o.skin, -.12), t: o.top, a: o.sleeve || mix(o.top, .12), b: o.belt || "#5b3a2a", y: "#f2c14e", p: o.legs, k: o.boots || "#46302c", v: o.apron, r: o.hair, q: o.cloth || "#b34a3a", m: "#b9c4d0", o: "#8a5a34", n: "#6b4226", i: "#fff6df", g: "#6ff0e0", G: "#d8fffa", w: "#d9a45a", f: "#a89a84", x: "#d8473a" };
-  const rows = [S.top, S.arm]; if (len > 6) rows.push(S.arm); rows.push(S.belt); if (len > 5) rows.push(S.hem); const legs = o.skirt ? [v === "side" ? "...tttttttt..." : "..tttttttttt.."] : [S.legs[step]]; if (len > 7) legs.push(o.skirt ? legs[0] : S.legs[step]);
-  const y = FOOT - rows.length - legs.length - 1 - lift, head = y - 9, hair = head - 2, gear = o.gear || [], W = g.w;
+  const rows = [S.top, S.arm]; if (len > 6) rows.push(S.arm); rows.push(S.belt); if (len > 5) rows.push(S.hem); const legs = o.skirt ? [v === "side" ? "...tttttttt..." : "..tttttttttt.."] : [S.legs[step]]; if (len > 7 || view === "lie") legs.push(o.skirt ? legs[0] : S.legs[step]); if (down) legs.splice(0, 9, ...SEAT[v].map(r => o.skirt ? r.replace(/p/g, "t") : r));
+  const y = FOOT - rows.length - legs.length - (down ? 0 : 1) - lift, head = y - 9, hair = head - 2, gear = o.gear || [], W = g.w;
   const bag = o.bag === "backpack", bx = v === "side" ? x : x + 1;
   if (bag && v === "side") g.layer([".ooo", "oooo", "onno", "oooo", "oooo", ".ooo"], s, x, y - 1); if (bag && v === "front") g.layer(["..oooooooooo..", ".oooooooooooo.", ".oooooooooooo.", ".oooooooooooo.", ".oooooooooooo."], s, x, y - 1);
   if (gear.includes("bow") && v !== "back") g.layer(GEAR.quiver, s, v === "side" ? x : x + 10, y - 3, "ix");
   if (o.cut === "long" && v === "front") g.layer(["", "", "", "", "", "", "", ...HAIR.long.front.slice(7)], s, x, hair);
-  g.layer([...rows, ...legs], s, x, y); g.layer([S.feet[step]], s, x, FOOT - 1, "k"); if (o.skirt && lift) g.layer([S.feet[0]], s, x, FOOT - 1 - lift);
+  if (view === "work" && act === "strike" && gear.includes("shield")) g.layer(GEAR.shield, s, x + 8, y, "y");
+  g.layer([...rows, ...legs], s, x, y); if (!down) g.layer([S.feet[step]], s, x, FOOT - 1, "k"); if (o.skirt && lift) g.layer([S.feet[0]], s, x, FOOT - 1 - lift);
   if (o.apron && v !== "back") g.layer(Array(rows.length - 1).fill(v === "side" ? ".......vvv...." : "....vvvvvv...."), s, x, y + 1);
   if (o.wide) { if (v === "side") g.layer(Array(rows.length - 1).fill("...t......t..."), s, x, y + 1); else g.layer(["t............t", ...Array(rows.length - 3).fill("a............a"), "h............h"], s, x, y + 1); }
   if (o.plate) g.layer(v === "side" ? ["...mmmmmmmm...", "....mmmmmm....", "....mmmmmm...."] : ["..mmmmmmmmmm..", ".mmmmmmmmmmmm.", v === "back" ? "...mmmmmmmm..." : "...mmmyymmm..."], s, x, y - 1, "y");
@@ -93,17 +116,36 @@ function paint(o, view, frame, act) {
   if (o.cut !== "bald" && o.cover !== "hat" && o.cover !== "helm" || full && o.cover !== "helm") { const m = full || o.cover === "cap" ? s.q : s.r; for (const [i, j, k] of [[5, 1, .42], [6, 1, .42], [4, 2, .3], [3, 2, .42], [2, 3, .3], [8, 2, -.2], [10, 2, -.2], [11, 3, -.25], [7, 3, -.2]]) if (g.at(x + i, hair + j)) g.set(x + i, hair + j, mix(m, k)); }
   if (o.crown) g.layer(["y..y.yy.y..y", "yyyyyyyyyyyy"], s, x + 1, hair);
   if (v === "back") { if (gear.includes("bow")) g.layer(GEAR.quiver, s, x + 6, y - 2, "ix"); if (gear.includes("shield")) g.layer(GEAR.shield, s, x + 3, y, "y"); if (bag) g.layer(["..oooooooo..", ".oooooooooo.", ".onnooooono.", ".oooyyooooo.", ".oooooooooo.", "..oooooooo.."].map(r => r.slice(0, 12)), s, bx, y - 1, "y"); }
-  if (v === "side") { // the near arm, swinging or working
-    const job = view === "work" && JOB[act], up = job && frame % 2 === 0, tool = job && TOOLS[job], L = Math.max(2, rows.length - 2);
+  if (o.hurt) hurts(g, o, v, x, head, y, o.hurt);
+  if (o.bandage) { g.layer([v === "side" ? "..iiiiiiiiii.." : ".iiiiiiiiiiii."], s, x, head + 2, "i"); g.layer(["ii"], s, x + 5, y + 2, "i"); }
+  if (o.tied) { const twist = v === "side" ? "....WNWWNW...." : "..WNWWNWWNWW..", cord = twist, w = { ...s, W: "#f0dca4", N: "#a5743a" }; for (let j = 1; j < rows.length - 1; j += 2) g.layer([cord], w, x, y + j, "WN"); if (v === "side") g.layer(["aa.", ".aa", ".WN"], w, x + 2, y + 1, "WN"); else g.layer(["N", "W"], w, x + 7, y + 2, "WN"); if (down || view === "lie") g.layer([cord], w, x, FOOT - 2, "WN"); }
+  else if (view === "lie") { g.layer(["haaaa"], s, x - 2, y + (act === "dead" ? 0 : 1)); if (act === "dead") g.layer(["aaaah"], s, x + 11, y + 1); else g.layer(["aa.", ".ah"], s, x + 9, y + 1); }
+  else if (view === "work" && act === "strike") { // blows: 0 drawn back, 1 struck, 2 on their guard
+    const k = ["sword", "axe", "spear", "club"].find(k => gear.includes(k)), T = k && TOOLS[k], f = frame % 3;
+    if (!k) g.layer(...(f === 0 ? [["haa.", ".aaa"], s, x + 3, y] : f === 1 ? [["aaaaahh", "....ahh"], s, x + 6, y] : [["...hh", "aaaah"], s, x + 6, y]));
+    else if (f === 0 && k !== "spear") { g.layer(T, s, x + 13 - (T[0].length > 3 ? 1 : 0), y - 3 - T.length, "y"); g.layer(["......hh", "....aaa.", "..aaa...", "aaa....."], s, x + 7, y - 4); }
+    else if (f === 2) { g.layer(["aaaah"], s, x + 6, y + 2); g.layer(T, s, x + 10 - (T[0].length > 3 ? 2 : 0), y + 3 - T.length + (k === "spear" ? 5 : 0), "y"); }
+    else { const q = turn(T); g.layer(q, s, x + (f ? 10 : 5), y + 2 - (q.length >> 1), "y"); g.layer([f ? "aaah" : "aah"], s, x + 6, y + 1); if (f && k !== "spear") for (const [i, j] of [[13, -7], [15, -6], [16, -5], [17, -4], [18, -2], [18, -3]]) g.set(x + i, y + j, "#fff6df"); }
+  }
+  else if (view === "work" && act === "aim") { // 0 an arrow on the string, 1 drawn, 2 let go
+    const f = frame % 3; g.layer(GEAR.bow.map(r => r.replace(/f/g, ".")), s, x + 12, y - 4, "w"); const hx = f === 1 ? x + 8 : x + 13, hy = y + 1; g.line(x + 13, y - 3, hx, hy, 1, "#f2ead0"); g.line(hx, hy, x + 13, y + 4, 1, "#f2ead0");
+    if (f < 2) { g.line(hx, hy, hx + 8, hy, 1, s.o); g.set(hx + 9, hy, "#e8f0f6"); g.set(hx, hy, "#fff6df"); } g.layer(["aaaaaaaa"], s, x + 7, y + 2); g.set(x + 15, hy, s.h); g.layer(f === 1 ? ["aah"] : ["aaaaah"], s, x + 6, y + 1); if (f === 1 || f === 0) g.set(hx, hy, "#fff6df");
+  }
+  else if (view === "work" && act === "lift") { if (down) { g.layer(["aaa..", "..aah"], s, x + 6, y + 1); g.box(x + 11, FOOT - 6, 7, 6, "#c9a468"); } else { g.box(x + 9, y - 1, 7, 6, "#c9a468"); g.layer(["aaaaah"], s, x + 6, y + 3); } }
+  else if (view === "work" && HANDS[act]) { const [r, i, j] = HANDS[act][frame % 2]; if (act === "kick" && frame % 2) g.layer(["pppppkk", "ppp..kk"], s, x + 6, FOOT - 5); g.layer(r, s, x + i, y + j, "iwo"); }
+  else if (v === "side") { // the near arm, swinging or working
+    const job = view === "work" && (act === "fight" ? ["sword", "axe", "spear", "club"].find(k => gear.includes(k)) : JOB[act]), up = job && frame % 2 === 0, tool = job && TOOLS[job], L = Math.max(2, rows.length - 2);
     if (job === "rod") { g.layer(["aaah"], s, x + 6, y + 2); g.line(x + 10, y + 1, x + 21, y - 9, 1, s.o); for (let j = y - 8; j < FOOT - 1 - (frame % 2); j++) g.set(x + 21, j, "#e8f4f6"); }
     else if (job === "bow") { g.layer(GEAR.bow, s, x + 10, y - 3, "wf"); g.layer(["aaaaah"], s, x + 6, y + 2); if (up) { g.line(x + 10, y + 1, x + 15, y + 1, 1, s.o); g.set(x + 16, y + 1, s.m); } }
     else if (tool) { if (up) { g.layer(["..h", ".aa", "aa.", "aa."], s, x + 7, y - 2); g.layer(tool, s, x + 7 + (tool[0].length > 3 ? 0 : 1), y - 1 - tool.length, "y"); } else { const q = turn(tool); g.layer(q, s, x + 11, y + 3 - (q.length >> 1), "y"); g.layer(["aaah"], s, x + 7, y + 2); } }
     else if (job === "basket") { g.layer(up ? ["aa..", "aaa.", ".aah"] : ["aa..", ".aa.", "..ah", "...h"], s, x + 6, y + 1); g.layer(GEAR.basket, s, x + 10, FOOT - 6, "Gx"); }
     else { const k = step === 1 ? 2 : step === 3 ? -2 : 0; for (let j = 0; j < L; j++) g.layer(["aa"], s, x + 6 + Math.round(k * j / L), y + 1 + j, j ? "a" : ""); g.layer(["hh"], s, x + 6 + k, y + 1 + L, "h"); }
   }
-  if (view !== "work") {
+  if (view === "work" && LEAN[act]?.[frame]) lean(g, LEAN[act][frame]);
+  if (view !== "work" && view !== "sit" && view !== "lie" && !o.tied) {
     const hx = v === "side" ? x + 10 : v === "back" ? x - 2 : x + 12; if (gear.includes("spear")) g.layer(GEAR.spear, s, hx, FOOT - 21 - lift, "i"); if (gear.includes("staff")) g.layer(GEAR.staff, s, hx - 1, FOOT - 16 - lift, "o"); if (gear.includes("wand")) g.layer(GEAR.wand, s, hx - 1, FOOT - 17 - lift, "gGy");
     if (gear.includes("shield") && v !== "back") g.layer(GEAR.shield, s, v === "side" ? x + 5 : x - 2, y + 1, "y"); if (gear.includes("sword") && v !== "back") g.layer(turn(TOOLS.sword).map(r => r), s, v === "side" ? x + 9 : x + 11, y + 2, "iy");
+    if (!gear.includes("sword")) for (const k of ["axe", "club"]) if (gear.includes(k)) { g.layer(TOOLS[k], s, hx - 1, y - 2, "m"); break; }
     if (o.bag === "basket") g.layer(GEAR.basket, s, v === "side" ? x + 6 : v === "back" ? x - 4 : x + 11, y + 1 - (lift ? 0 : 0), "Gx"); if (o.logs) g.layer(GEAR.logs, s, x + 2, y - 3 + (v === "front" ? 5 : 0), "");
   }
   return g;
@@ -112,7 +154,9 @@ const folk = new Map();
 // One picture of somebody: view is front, side, back or work. frame 0 to 3 is the step they are in, or 0 and 1 for working.
 export function figure(o, view = "front", frame = 0, act = "") {
   const key = `${o.key}|${view}|${frame}|${act}`; let c = folk.get(key); if (c) return c; if (folk.size > 6000) folk.clear();
-  const p = paint(o, view, frame, act); if (o.asleep) for (let y = FOOT - (o.len || 7) + 1; y < p.h; y++) for (let x = 0; x < p.w; x++) p.set(x, y, null);
+  const lie = view === "lie"; let p = paint(lie || o.tied ? { ...o, gear: [], bag: null, logs: false, asleep: act === "dead", skin: act === "dead" ? mix(o.skin, -.14) : o.skin } : o, view, frame, act);
+  if (lie) { const q = new Pix(p.h, p.w); for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (p.at(x, y)) q.set(y, p.w - 1 - x, p.at(x, y)); c = { c: q.bake(), ax: 20, ay: 25, tall: 16, wide: 26 }; folk.set(key, c); return c; } // on their back, with the head to the left
+  if (o.asleep) for (let y = FOOT - (o.len || 7) + 1; y < p.h; y++) for (let x = 0; x < p.w; x++) p.set(x, y, null);
   let top = 0; while (top < p.h - 1 && p.p.slice(top * p.w, (top + 1) * p.w).every(q => !q)) top++; c = { c: p.bake(), ax: CX + 1, ay: FOOT + 1, tall: FOOT - top, wide: 14 }; folk.set(key, c); return c;
 }
 
@@ -122,14 +166,15 @@ const LOOKS = {
   human: { skin: ["#f3c49a", "#f0b98d", "#d99a6c", "#b87a50", "#8f5a3c"], hair: ["#5e3a2a", "#8a4b2a", "#2f2430", "#c98a3a", "#a8552c", "#3f2f2a", "#e0b85a"], eye: ["#3a5a9a", "#4a6a3a", "#5b3826", "#33201c"], top: ["#4d7fb0", "#c0563a", "#b98a34", "#7d8f4e", "#3f8f8a", "#a4506a", "#6f6aa8"] },
   elf: { skin: ["#f9dcb8", "#f3cfa6", "#e6bd98"], hair: ["#f0dc8c", "#d8dce8", "#c8743a", "#8a5a3a"], eye: ["#2f8a5a", "#3a7ab0", "#7a5ab0"], top: ["#3f8a5a", "#6a9a4a", "#7f9fae", "#4a7a86", "#9aa04a"] },
   dwarf: { skin: ["#eeb088", "#dd9a74", "#c98660"], hair: ["#d0622a", "#a8431f", "#6e4028", "#3a2a2a", "#e0a03a"], eye: ["#4a5a7a", "#5b3826"], top: ["#8a3b3b", "#a8622f", "#6a5a86", "#54687a", "#7c6a3a"] },
+  goblin: { skin: ["#8fbf3f", "#7fb04a", "#a3c24e", "#6fa050"], hair: ["#2a2420", "#4a3a2a"], eye: ["#e0c020", "#d8902a"], top: ["#5a4632", "#6b5236", "#4c4438"] },
   orc: { skin: ["#7fae5a", "#6b9a54", "#93ad62", "#5f8a62"], hair: ["#2f2a34", "#3a2a2a", "#5a4a4a"], eye: ["#a03a2a", "#b0802a", "#2a2a2a"], top: ["#8a6a48", "#6e5848", "#a08a5a", "#7a4a3a"] },
 };
 // p: id, race, sex, age, grown, old, role, bag, logs, and kin: the ids that the skin and the hair come from
 export function looksOf(p) {
   const L = LOOKS[p.race] || LOOKS.human, id = p.id, child = p.age < (p.grown ?? 13), old = p.age > (p.old ?? 62), grey = p.age > (p.old ?? 62) - 14, f = p.sex === "f", [skinOf, hairOf] = p.kin || [id, id];
   const o = { skin: one(L.skin, skinOf, 1), hair: old ? "#e6e6ea" : grey && hash(seedOf(id), 9) > .4 ? "#a9a3a6" : one(L.hair, hairOf, 2), eye: one(L.eye, hairOf, 3), top: one(L.top, id, 4), legs: one(["#5a4a52", "#6a5a42", "#4a5262", "#7a5a44"], id, 5), gear: [], bag: p.bag || null, logs: !!p.logs };
-  const tall = p.race === "elf" || p.race === "orc" ? 8 : p.race === "dwarf" ? 6 : 7; o.len = child ? p.age < 6 ? 5 : p.age < 11 ? Math.min(6, tall) : Math.min(7, tall) : tall; if (child && p.race === "dwarf") o.len = 5;
-  o.ears = p.race === "elf"; o.tusks = p.race === "orc" && !child; o.wide = !child && (p.race === "dwarf" || p.race === "orc"); o.asleep = !!p.asleep; o.step = !!p.step;
+  const tall = p.race === "elf" || p.race === "orc" ? 8 : p.race === "dwarf" ? 6 : p.race === "goblin" ? 5 : 7; o.len = child ? p.age < 6 ? 5 : p.age < 11 ? Math.min(6, tall) : Math.min(7, tall) : tall; if (child && p.race === "dwarf") o.len = 5;
+  o.ears = p.race === "elf" || p.race === "goblin"; o.tusks = p.race === "orc" && !child || p.race === "goblin"; o.wide = !child && (p.race === "dwarf" || p.race === "orc"); o.asleep = !!p.asleep; o.step = !!p.step;
   o.cut = f ? one(p.race === "dwarf" || p.race === "orc" ? ["braids", "braids", "bun"] : ["long", "braids", "bun", "long"], id, 6) : p.race === "elf" ? "long" : old && p.race !== "orc" ? one(["bald", "short"], id, 6) : p.race === "orc" ? one(["short", "braids"], id, 6) : "short";
   o.skirt = f && hash(seedOf(id), 7) < .75; o.beard = !f && !child && p.race !== "elf" && (p.race === "dwarf" || old || p.age > 24 && hash(seedOf(id), 8) < .42);
   if (!child) switch (p.role) {
@@ -143,7 +188,13 @@ export function looksOf(p) {
     case "elder": o.collar = true; o.cloth = one(["#8c3f4a", "#5a4a8c", "#3f6a5a"], id, 10); o.gear.push("staff"); break;
     case "god": Object.assign(o, { top: "#fff3d0", sleeve: "#ffffff", belt: "#f2c14e", hair: "#ffd95e", cut: "long", skirt: true, crown: true, cover: null, beard: false }); o.gear.push("wand"); break;
   }
-  o.key = [o.skin, o.hair, o.eye, o.top, o.legs, o.cloth, o.cut, o.cover, o.len, +o.skirt, +!!o.beard, +o.ears, +o.tusks, +o.wide, o.apron, o.collar, o.plate, o.crown, o.gear, o.bag, +o.logs, +o.asleep, +o.step].join(); return o;
+  if (p.arms) { // what they really carry, instead of what goes with their trade
+    const mail = p.arms.includes("armour"); o.gear = [...o.gear.filter(k => !/bow|spear|shield/.test(k)), ...p.arms.filter(k => k !== "armour")];
+    if (mail) { o.cover = "helm"; o.plate = true; o.skirt = false; } else if (o.plate) { o.plate = false; o.cover = null; }
+  }
+  o.hurt = p.hurt; o.tied = p.tied; o.bandage = p.bandage;
+  if (p.side) { o.top = /guard/.test(p.side) ? "#3f6fb0" : "#b0403f"; o.cloth = mix(o.top, .2); o.apron = null; o.sleeve = null; }
+  o.key = [o.skin, o.hair, o.eye, o.top, o.legs, o.cloth, o.cut, o.cover, o.len, +o.skirt, +!!o.beard, +o.ears, +o.tusks, +o.wide, o.apron, o.collar, o.plate, o.crown, o.gear, o.bag, +o.logs, +o.asleep, +o.step, o.hurt | 0, +!!o.tied, +!!o.bandage].join(); return o;
 }
 
 // ---- trees, rocks and crops ---------------------------------------------------------------------------------

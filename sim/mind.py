@@ -54,7 +54,7 @@ def whole(v, lo, hi, d=0):
 OWN_SECRET = {
     "Torvald": "You promised Dunstan two sacks of grain for a plough blade last year and never paid.",
     "Cob": "You were drunk at the river crossing and dropped the seed sacks. You told everyone the current took them.",
-    "Isolde": "On still nights you hear humming from across the river. You're afraid you are going mad.",
+    "Isolde": "On calm days you hear a faint humming from across the river. You have told nobody.",
     "Garrick": "You were one of the soldiers who burned Harrow Vale. You deserted that night and joined the survivors.",
     "Osric": "On the pass you heard the slow group calling for help, and kept everyone walking. Joss was among them.",
     "Kestrel": "You saw a scar on Garrick's arm like the brand the soldiers wore, and have told no one.",
@@ -80,12 +80,14 @@ class Minds:
         p.nature, p.want, p.fear, p.secret, p.story, p.todo, p.gone_to = "", "", "", None, "", [], {}
 
     def named(self, name):
-        return next((q for q in self.people if isinstance(name, str) and q.name.lower() == name.strip().lower()), None)
+        if not isinstance(name, str):
+            return None
+        return next((q for q in self.people if q.name.lower() == name.strip().lower()), None) or self.goblin_called(name)
 
     # ---- memory -------------------------------------------------------------
     def remember(self, p, t, what, w, src=None, about=(), key=None, secret=False, old=False):
         """Keep something in mind. src is who told them; None means they lived it."""
-        if p.age < 5 or key and any(m["key"] == key for m in p.mem):
+        if p.age < 5 or p.wild or key and any(m["key"] == key for m in p.mem):
             return False
         self.memo += 1
         about = set(about) | {q.id for q in self.people if q.name in what}
@@ -214,6 +216,15 @@ class Minds:
             return "by the village fire"
         if any(abs(f["x"] - x) < 3 and abs(f["y"] - y) < 3 for f in self.fields):
             return "in the fields"
+        if self.drive and self.in_ruins(x, y):
+            return "in the old ruins across the river"
+        if self.drive:  # right in front of a building isn't "outside the village"
+            off = lambda b: math.hypot(max(b["x"] - x, 0, x - b["x"] - b["w"]), max(b["y"] - y, 0, y - b["y"] - b["d"]))
+            b = min((b for b in self.buildings if b["w"] * b["d"] > 12 and b["kind"] != "bridge" and b["p"] >= 1), key=off, default=None)
+            if b and off(b) < 5:
+                return f"next to the {b['kind']}"
+            if math.hypot(x - self.fire[0], y - self.fire[1]) < 26:
+                return "in the village"
         return "by the river" if abs(x - self.world["river"][int(y)]) < 9 else "across the river" if x > self.world["river"][int(y)] else "outside the village"
 
     def ago(self, m):

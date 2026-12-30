@@ -20,6 +20,7 @@ STRUCTURES = {
     "bakery": dict(words=r"bakery|bakehouse", size=(8, 6), made=("timber", "flagstone", "shingle"), inside=[("bread oven", 0, 0, 2), ("dining table", 3, 0, 2), ("grain sacks", 5, 0, 1)]),
     "workshop": dict(words=r"workshop|forge|smithy", size=(8, 6), made=("timber", "packed earth", "shingle")),
     "jail": dict(words=r"jail|prison|gaol|lockup|dungeon", size=(6, 6), made=("stone", "flagstone", "shingle"), inside=[("bench", 0, 0, 2), ("barrel", 3, 0, 1)]),
+    "castle": dict(words=r"castle|fortress|stronghold|citadel|\bfort\b", size=(23, 18), made=("stone", None, None), form="castle"),
     "sheep pen": dict(words=r"\bpen\b|fold", size=(9, 7), made=("fence", None, None)),
     "bridge": dict(words=r"bridge", size=(0, 2), made=(None, "planks", None), form="bridge"),
     "fence": dict(words=r"fence", size=(7, 1), made=("fence", None, None), form="line"),
@@ -152,6 +153,9 @@ class Structures:
         thing = re.split(r"\bwith\b", thing)[0]  # a garden with a bench is a garden
         kind, going, room = called(thing), [b for b in self.buildings if b["p"] < 1], None
         fresh = re.match(r"\s*(?:start |build |make |put up )*(?:on )?(?:an?|another|one|new|some|my own)\b", thing)
+        extra = re.search(STRUCTURES["room"]["words"], what)
+        if kind and extra and form_of(kind) != "room" and any(b["p"] >= 1 and b["kind"] == kind for b in self.buildings):  # "hall east side kitchen": the hall stands already, so it is the kitchen they want
+            thing, kind, where = f"{extra[0]} {what.replace(extra[0], '', 1)}", "room", ""
         bit = not fresh and (self.part_of(thing) or re.search(r"\d+ of\b|\bblocks?\b|\bpieces?\b|missing|section|\brest\b|remaining|unfinished|frame|foundation", thing))
         if bit and kind and "thing" in STRUCTURES[kind] and not re.search(r"\d", thing):  # "bench by the well" is a bench of its own, unless one belongs in something that is being built
             has = lambda b: b["kind"] in STRUCTURES and re.search(STRUCTURES[b["kind"]]["words"], where) or b["kind"] not in STRUCTURES and b["kind"] in where
@@ -200,7 +204,7 @@ class Structures:
         done = next((b for b in self.buildings if b["p"] >= 1 and b["kind"] == kind and kind != "cottage" and form not in ("room", "line", "field") and (kind not in SMALL or kind == "bridge" or math.hypot(b["x"] - at[0], b["y"] - at[1]) < 14)), None)
         if done and not again:
             return f"There is already {one(kind)} {'there' if kind in SMALL and kind != 'bridge' else 'in the village'}. If you want one more, say so: another {kind}.", None
-        host = None
+        host, named = None, []
         if form == "room":
             kind = re.search(STRUCTURES["room"]["words"], thing)[0].replace("rooms", "room").replace("extension", "room")
             up = self.can_grow()
@@ -216,7 +220,7 @@ class Structures:
             room = self.inside_of(w, at) if by in ("in", "inside") else None
             if by in ("in", "inside") and not room and re.search("|".join(q["words"] for k, q in STRUCTURES.items() if k not in SMALL), where):
                 return f"There is no room for {one(kind)} in there, or no such building yet.", None
-        return "", {"kind": kind, "form": form, "at": at, "room": room, "host": host, "words": what.strip()}
+        return "", {"kind": kind, "form": form, "at": at, "room": room, "host": host, "named": [b["id"] for b in named], "words": what.strip()}
 
     def start_site(self, p, new, plan=None):
         """Mark it out, the way they drew it up or else the plain way."""
@@ -224,6 +228,9 @@ class Structures:
         if not plan and form in ("room", "field"):
             from design import read
             plan = read(form)({"wide": STRUCTURES[form]["size"][0], "deep": STRUCTURES[form]["size"][1], "walls": "timber", "floor": "planks", "roof": "thatch", "side": heading_side(new["words"])})
+        if not plan and form == "castle":
+            from design import read
+            plan = read(form)({})
         if form == "field":
             return self.lay_field(p, plan, p.t, at)
         if not kind:
@@ -232,7 +239,7 @@ class Structures:
             kind = plan["name"]
         if plan and kind == "jail":  # it has to hold somebody
             plan = {**plan, "walls": plan["walls"] if plan["walls"] in ("stone", "timber") else "stone", "doors": plan["doors"][:1]}
-        host = next((b for b in self.can_grow() if plan and b["id"] == plan.get("building")), new["host"]) if form == "room" else new["host"]
+        host = next((b for b in self.can_grow() if plan and b["id"] == plan.get("building") and not (new.get("named") and b["id"] not in new["named"])), new["host"]) if form == "room" else new["host"]
         b = self.put_down(kind, plan, p.t, at, host) if plan else None
         if not b and kind in STRUCTURES and form not in ("room", "field"):
             w, d = STRUCTURES[kind]["size"]

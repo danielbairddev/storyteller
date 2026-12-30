@@ -153,12 +153,21 @@ class Labels:
             return ""
         ok = [n for n in mine if jobs[n] in left]
         if not ok:
+            laid = self.being_laid(b)
+            busy = [f"{laid[jobs[n]].name} is working on block {n} right now" for n in mine if jobs[n] in laid]
+            if busy:
+                rest = " The others you chose are in place." if len(busy) < len(mine) else ""
+                return f"{' and '.join(busy)}, so there is nothing for you to do there.{rest} The {b['kind']} is {round(b['p'] * 100)}% done, {self.how_far(b)}."
             return f"Those blocks are in place already. The {b['kind']} is {round(b['p'] * 100)}% done, {self.how_far(b)}."
         if any(j[0] == "wall" for j in left if no[j] not in ok) and all(jobs[n][0] == "roof" for n in ok):
             return self.before_roof(b)
         ok.sort(key=lambda n: jobs[n][0] == "roof")  # a roof can only go on last
         p.only = [jobs[n] for n in ok]
         return ""
+
+    def being_laid(self, b):
+        """The blocks somebody is putting in place at this moment, and who."""
+        return {q.laying[1]: q for q in self.people if getattr(q, "laying", None) and q.laying[0] == b["id"]}
 
     def next_picked(self, p, b):
         """Where the next block they chose is in the list of what is missing, None if they are all in place, or False if they didn't choose any."""

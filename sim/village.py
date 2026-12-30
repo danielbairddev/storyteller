@@ -43,6 +43,10 @@ class Person:
     goals, goal_n = (), 0  # what they have set out to do, and how many goals they have ever had
     past, digest = (), None  # what they no longer know word for word, and what it was boiled down to
     diary, news = (), ()  # what they did and noticed lately
+    shown, shown_at, struck_at = None, 0, -9.0  # their state as last written down for whoever is watching, and when they were last struck
+    hurt_by = {}  # who has gone for them: since when, when last, and how often
+    wild, mood, felt, blows, goal_spot, foes, last_seen = False, None, None, 0, None, {}, {}  # a goblin, what it is up to, how it was when it last looked, how many it has hit in this raid, where the food is, and who hit or grabbed it when
+    arms, bleed, bled, shot_at, side = (), 0.0, 0.0, -9.0, None  # weapons, how fast they lose blood and since when that was worked out, and which group they belong to
     player, left = False, None  # someone at the keyboard, and when they left
 
     def __init__(s, pid, name, sex, age, role, home, skill, race="human"):
@@ -431,7 +435,7 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
         return self.day % YEAR // 24
 
     def alive(self):
-        return [p for p in self.people if p.alive]
+        return [p for p in self.people if p.alive and not p.wild]
 
     @property
     def bounty(self):
@@ -498,6 +502,7 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
         self.conceive()
         self.morning(t0)
         if self.drive and self.model:
+            self.goblin_day(t0)
             yield from self.swarm(t0, sky)
             yield from self.dusk(t0)
             return
@@ -865,13 +870,17 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
         for i in self.near_objects(p, ("oak", "birch", "pine", "dead tree"), 1):
             o = self.objects[i]
             self.taken.add(i)
-            if not (yield from self.go(p, *self.beside(o), why)):
-                return False
-            if self.changed.get(i) in ("tree stump", "gone"):
-                p.notes[i] = self.changed[i]
-                return False
-            (yield from self.stay(p, min(p.t + 2.6 / self.eff(p, "wood") * (.7 if self.can("tools") else 1), max(end, p.t + 1)), "chop", why))
-            self.change(p.t, "o", i, "tree stump")
+            try:
+                if not (yield from self.go(p, *self.beside(o), why)):
+                    return False
+                if self.changed.get(i) in ("tree stump", "gone"):
+                    p.notes[i] = self.changed[i]
+                    return False
+                (yield from self.stay(p, min(p.t + 2.6 / self.eff(p, "wood") * (.7 if self.can("tools") else 1), max(end, p.t + 1)), "chop", why))
+                self.change(p.t, "o", i, "tree stump")
+            finally:
+                if self.drive and self.changed.get(i) != "tree stump":  # whoever leaves a tree standing leaves it to others, and can come back to it
+                    self.taken.discard(i)
             self.worked(p, "cut down", o["k"])
             site = self.site_near(p) if self.drive else None
             if site:
@@ -929,11 +938,14 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
                 load += haul
             if not b["todo"] or self.drive and self.pick_piece(p, b) is None:
                 break
+            if self.drive:
+                self.block_numbers(b)  # every block has its number before the first one leaves the list
             job = b["todo"].pop(self.pick_piece(p, b) if self.drive else 0)  # several people may be building at once
             if job[0] == "wall" and getattr(b, "get", None) and job[3].endswith(":door") and tuple(job[1:3]) in self.wall and any(j[0] == "wall" for j in b["todo"]):
                 b["todo"].append(job)  # the way through comes last
                 job = b["todo"].pop(next(i for i, j in enumerate(b["todo"]) if j[0] == "wall"))
             x, y = job[1:3] if job[0] != "item" else job[2:4]
+            p.laying = b["id"], tuple(job)
             try:
                 for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, 1), (0, 0)):
                     if job[0] == "roof" or self.cost[y + dy][x + dx]:
@@ -942,10 +954,12 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
                             break
                 (yield from self.stay(p, p.t + {"wall": .19 if fence else .38, "floor": .16, "roof": .12, "item": .8}[job[0]] / self.eff(p, "build") * (.8 if self.can("joints") else 1) * (.85 if self.can("tools") else 1), "build", why))
             except GeneratorExit:  # called away: the piece and the timber stay for whoever comes next
+                p.laying = None
                 b["todo"].insert(0, job)
                 self.leave_timber(b, load)
                 raise
             load -= need
+            p.laying = None
             self.build_piece(b, job, p.t)
             self.worked(p, "put up" if job[0] != "floor" else "laid", {"wall": "wall block", "roof": "piece of roof", "floor": "floor block"}.get(job[0]) or job[1])
             done += 1

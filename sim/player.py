@@ -55,7 +55,7 @@ class LiveVillage(Village):
     act_job, spread, find_place = (guest_counts(n) for n in ("act_job", "deliver", "find_place"))
 
     def alive(self):
-        return [p for p in self.people if p.alive and (self.counting or not p.player)]
+        return [p for p in self.people if p.alive and not p.wild and (self.counting or not p.player)]
 
     @property
     def player(self):
@@ -91,7 +91,7 @@ class LiveVillage(Village):
     # ---- taking someone over ----------------------------------------------------------------------------
     def take_over(self, q, t):
         """Step into a villager. Returns why not, if it can't be done now."""
-        if not q or not q.alive or q.player:
+        if not q or not q.alive or q.player or q.wild:
             return "There's nobody there to take over."
         if q.age < 4:
             return f"{q.name} is too young."
@@ -324,7 +324,7 @@ class LiveVillage(Village):
         if how:
             return [["struggle", "", None, {"held": "Struggle to get free", "tied": "Work at the ropes", "jail": "Work at the door"}[how]]] if how != "down" else []
         near = sorted((q for q, *_ in self.near(me.x, me.y, t, 3, (me.id,)) if q.age >= 4), key=lambda q: math.dist(self.at(q, t)[:2], (me.x, me.y)))
-        mine = [q for q in self.alive() if q.led == me.id or q.grip.get(me.id, -1) > t]
+        mine = [q for q in self.bodies() if q.led == me.id or q.grip.get(me.id, -1) > t]
         jail, out = self.jail(), []
         for q in dict.fromkeys(mine + near[:1]):
             how, have, name = self.captive(q, t), q in mine, q.name
@@ -342,7 +342,7 @@ class LiveVillage(Village):
                 armed = self.armed and self.armed[0] == q.id and t - self.armed[1] < 1
                 out.append(["kill", "", q.id, f"Kill {name} now" if armed else f"Kill {name}"])
         if jail and self.beside_building(me, jail):
-            out += [["free", "", q.id, f"Let {q.name} out of the jail"] for q in self.alive() if q.cell == jail["id"]]
+            out += [["free", "", q.id, f"Let {q.name} out of the jail"] for q in self.bodies() if q.cell == jail["id"]]
         return out
 
     armed = None  # whom the player is about to kill, and since when
@@ -392,7 +392,7 @@ class LiveVillage(Village):
         me = self.player
         if not me or not self.drive or not self.lives:
             return
-        for q in self.alive():
+        for q in self.bodies():
             if q.grip.get(me.id, -1) > t:
                 if math.dist(self.at(q, t)[:2], (me.x, me.y)) < 2.8 and not self.captive(me, t):
                     q.grip = {**q.grip, me.id: t + GRIP}
@@ -477,7 +477,9 @@ class LiveVillage(Village):
         lines = self.brief(p, t, [q for q, *_ in sees[:9]]).split("\n")
         do = [k for k in self.choices(p, L, t, sees) if k not in ("on", "court", "accept", "play") and not (s.get("quiet") and k == "say")]
         do += [k for k in ("give", "put") if "take" in do and k not in do]  # they may load up first
-        spots = {"the granary": self.door_of(self.buildings[6]), "the workshop": self.door_of(self.buildings[7]), "the village fire": self.fire, "the fields": (self.fields[0]["x"], self.fields[0]["y"])}
+        spots = {"the granary": self.door_of(self.buildings[6]), "the workshop": self.door_of(self.buildings[7]), "the village fire": self.fire}
+        if self.fields:
+            spots["the fields"] = (self.fields[0]["x"], self.fields[0]["y"])
         if any(i["k"] == "stone well" for i in self.items):
             spots["the well"] = self.find_place(p, "the well")
         if p.player:  # a traveller only knows who and what they have come across

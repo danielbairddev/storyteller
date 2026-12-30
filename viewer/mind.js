@@ -4,15 +4,20 @@ const DO = { talk: "to talk to", gather: "to call everyone to the fire", hoard: 
 export const deedText = (r, name) => `${DO[r.do] || r.do}${r.with && /talk|give|teach|court/.test(r.do) ? " " + name(r.with) : ""}${r.about ? `: ${r.about.replace(/\.$/, "")}` : ""}`;
 export let talks = [], rows = [];
 let packs = [];
-export const packOf = (id, t) => { const r = packs.findLast(r => r.who === id && r.t <= t); return r ? { bag: r.bag || (r.has.backpack ? "backpack" : r.has.basket ? "basket" : null), wood: r.has.wood || 0 } : null; };
+export const packOf = (id, t) => { const r = packs.findLast(r => r.who === id && r.t <= t); return r ? { bag: r.bag || (r.has.backpack ? "backpack" : r.has.basket ? "basket" : null), wood: r.has.wood || 0, arms: r.arms, side: r.side } : null; };
+// Arrows in the air or sticking in the ground, and weapons lying about
+let shots = [], lying = [];
+export const shotsAt = t => { const o = []; for (let i = shots.length - 1; i >= 0 && shots[i].t > t - 2; i--) if (shots[i].t <= t) o.push(shots[i]); return o; };
+export const lyingAt = t => lying.findLast(r => r.t <= t)?.list || [];
+export let bodies = []; // how hurt people are and what state they are in, whenever that changes
 // What somebody carries, in words
 export function carries(id, t) {
   const r = packs.findLast(r => r.who === id && r.t <= t); if (!r) return "";
   const food = { berries: "berries", fish: "fish", meat: "meat", cabbages: "cabbages", roots: "roots", grain: "bread" }, l = Object.entries(r.has).filter(([k]) => food[k]), n = l.reduce((s, [, v]) => s + v, 0), out = [];
-  if (l.length) out.push(`food for ${n < .8 ? "half a day" : n < 1.3 ? "a day" : Math.round(n) + " days"} (${l.map(([k]) => food[k]).join(", ")})`); if (r.has.wood) out.push("firewood"); for (const k of ["basket", "backpack"]) if (r.has[k]) out.push(`a spare ${k}`);
+  if (l.length) out.push(`food for ${n < .8 ? "half a day" : n < 1.3 ? "a day" : Math.round(n) + " days"} (${l.map(([k]) => food[k]).join(", ")})`); if (r.has.wood) out.push("firewood"); for (const k of r.arms || []) out.push(k === "armour" ? k : `${/^[aeiou]/.test(k) ? "an" : "a"} ${k}`); for (const k of ["basket", "backpack"]) if (r.has[k]) out.push(`a spare ${k}`);
   return `${out.length ? out.join(" and ") : "nothing"}${r.bag ? `, ${out.length ? `in a ${r.bag}` : `but has a ${r.bag}`}` : ""}`;
 }
-export function load(list) { rows = list; packs = list.filter(r => r.k === "pack"); talks = list.filter(r => r.k === "talk"); acts = list.filter(r => r.k === "act"); did = new Map(list.filter(r => r.k === "did").map(r => [r.ask, r])); }
+export function load(list) { rows = list; packs = list.filter(r => r.k === "pack"); shots = list.filter(r => r.k === "shot"); lying = list.filter(r => r.k === "lying"); talks = list.filter(r => r.k === "talk"); bodies = list.filter(r => r.k === "body"); acts = list.filter(r => r.k === "act"); did = new Map(list.filter(r => r.k === "did").map(r => [r.ask, r])); }
 export let acts = [], did = new Map(); // every action anyone chose, and what came of it
 // ---- know-how, languages and the storyteller's notes --------------------------------------------------------
 export const SKILL = { farm: "Farming", forage: "Finding wild food", fish: "Fishing", hunt: "Hunting", wood: "Felling timber", build: "Building", craft: "Craft and metal" };
@@ -37,7 +42,7 @@ export function mindAt(id, t) {
   for (const r of rows) {
     if (r.t > t) break;
     if (r.k === "talk" ? !(r.who.includes(id) || r.heard.includes(id)) : r.who !== id) continue;
-    if (r.k === "mem") m.mem.push(r); else if (r.k === "digest") m.digest = r; else if (r.k === "word") { const l = m.known[r.about] ||= {}; if (r.key.startsWith("kept ")) delete l["said " + r.key.slice(5)]; l[r.key] = r; } else if (r.k === "fade") gone.add(r.id); else if (r.k === "bond") m.bonds[r.to] = r; else if (r.k === "thought") m.thought = r; else if (r.k === "plan") m.plan = r; else if (r.k === "goal") { const was = m.goals.find(g => g.id === r.id); m.goals = m.goals.filter(g => g !== was); if (r.change === "new" || r.change === "update") m.goals.push({ ...r, since: was?.since ?? r.t }); else m.past.push({ ...r, since: was?.since ?? r.t }); }
+    if (r.k === "mem") m.mem.push(r); else if (r.k === "digest") m.digest = r; else if (r.k === "word") { const l = m.known[r.about] ||= {}; if (r.key.startsWith("kept ")) delete l["said " + r.key.slice(5)]; l[r.key] = r; } else if (r.k === "fade") gone.add(r.id); else if (r.k === "bond") m.bonds[r.to] = r; else if (r.k === "thought") m.thought = r; else if (r.k === "plan") m.plan = r; else if (r.k === "goal") { const was = m.goals.find(g => g.id === r.id); m.goals = m.goals.filter(g => g !== was); if (r.change === "new" || r.change === "update" || r.change === "early" || r.change === "kept") m.goals.push({ ...r, since: was?.since ?? r.t }); else m.past.push({ ...r, since: was?.since ?? r.t }); }
     else if (r.k === "story") { m.story = r.story; m.want = r.want; } else if (r.k === "place") { if (r.by === null || !m.places[r.name]) m.places[r.name] = r; } else if (r.k === "talk") m.talks.push(r);
   }
   m.lost = m.mem.filter(r => gone.has(r.id)).length; m.mem = m.mem.filter(r => !gone.has(r.id)); return m;

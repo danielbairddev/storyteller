@@ -75,7 +75,7 @@ function stride(dt) {
 const folk = () => !me || !M || !A.state()?.day ? [] : M.people.filter(p => p.id !== me && A.isAlive(p, A.now())).map(p => { const a = A.at(p.id, A.now(), live.chunk); return a && { p, a, d: Math.hypot(a.x - pos.x, a.y - pos.y) }; }).filter(q => q && q.d < 14 && !live.unseen(A.state(), pos)(q.a)).sort((a, b) => a.d - b.d);
 let shown = []; // the list keeps its rows while the mouse is over it, so nobody slips under the pointer
 const still = () => { const all = folk(); if (shown.length && A.$("panel").matches(":hover")) return shown.map(id => all.find(q => q.p.id === id) || { p: M.byId[id], a: { act: "gone" }, d: 99 }); const l = all.slice(0, 12).sort((a, b) => a.p.name < b.p.name ? -1 : 1); shown = l.map(q => q.p.id); return l; };
-const nearest = () => folk().find(q => q.d < 3.4 && q.a.act !== "sleep" && A.ageOf(q.p, A.now()) >= 4);
+const nearest = () => folk().find(q => q.d < 3.4 && q.p.race !== "goblin" && q.a.act !== "sleep" && A.ageOf(q.p, A.now()) >= 4);
 
 // ---- what you carry, and what you can do with it here ---------------------------------------------------------
 let grip = []; // like the list of people, the buttons stay put while the mouse is over them
@@ -133,7 +133,7 @@ function send(aloud) { // aloud: say it as it stands, instead of doing it
 // ---- speaking to anyone, when everybody decides for themselves ------------------------------------------------
 function address(to) { const s = A.$("sayto"); fillTo(true, to); s.value = to || ""; if (s.value !== (to || "")) s.value = ""; if (direct() && !A.$("say").value.trim()) A.$("say").value = "/say "; A.$("say").focus(); }
 function fillTo(force, plus) {
-  const s = A.$("sayto"), l = folk().filter(q => q.d < 14 && A.ageOf(q.p, A.now()) >= 4).slice(0, 14), key = l.map(q => q.p.id).sort().join() + (plus || ""); if (!force && (key === folkKey || document.activeElement === s)) return; folkKey = key; const old = s.value, ids = [...new Set([...l.map(q => q.p.id), ...[plus || old].filter(Boolean)])];
+  const s = A.$("sayto"), l = folk().filter(q => q.d < 14 && q.p.race !== "goblin" && A.ageOf(q.p, A.now()) >= 4).slice(0, 14), key = l.map(q => q.p.id).sort().join() + (plus || ""); if (!force && (key === folkKey || document.activeElement === s)) return; folkKey = key; const old = s.value, ids = [...new Set([...l.map(q => q.p.id), ...[plus || old].filter(Boolean)])];
   s.innerHTML = `<option value="">to everyone near</option>` + ids.map(i => `<option value="${i}">to ${A.esc(M.byId[i]?.name)}</option>`).join(""); s.value = ids.includes(old) ? old : "";
 }
 const target = () => folk().find(q => q.d < 2.3 && q.a.act !== "gone");
@@ -150,7 +150,7 @@ function voices() { // what has been heard, said and seen around you, and a box 
 // ---- taking someone over -------------------------------------------------------------------------------
 let taking = false;
 function openTake(on) {
-  taking = on; if (on) A.$("takelist").innerHTML = M.people.filter(p => A.isAlive(p, A.now()) && p.id !== me && A.ageOf(p, A.now()) >= 4).sort((a, b) => a.name < b.name ? -1 : 1).map(p => `<button class="who" data-be="${p.id}"><span>${A.esc(p.name)}</span><span>${A.ageOf(p, A.now())}, ${A.esc(A.jobOf(p, A.now()))}</span></button>`).join(""); dock();
+  taking = on; if (on) A.$("takelist").innerHTML = M.people.filter(p => A.isAlive(p, A.now()) && p.id !== me && p.race !== "goblin" && A.ageOf(p, A.now()) >= 4).sort((a, b) => a.name < b.name ? -1 : 1).map(p => `<button class="who" data-be="${p.id}"><span>${A.esc(p.name)}</span><span>${A.ageOf(p, A.now())}, ${A.esc(A.jobOf(p, A.now()))}</span></button>`).join(""); dock();
 }
 async function become(to) { openTake(false); goal = null; path = []; allMem = false; const r = await act("possess", { to }); if (!r.error) { document.activeElement?.blur(); tell(`You are ${M.byId[to].name} now. Walk and talk as usual.`, 10); } }
 function inside(p, f, house, who) {

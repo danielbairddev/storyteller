@@ -2,21 +2,23 @@
 
 Made from `viewer/tracker.json` by `python3 status.py`, so change the tracker and not this file. "You" means whoever is playing.
 
-## Being worked on (9)
+## Being worked on (11)
 
 Built or half built, and not proven yet.
 
 - **Qwen in the driver's seat: villagers choose every action themselves** (Minds, #56): Works in live worlds and new seasons: villagers over four choose every action from what they see, hear and remember. The very young, the ill and people on arrival day still follow simple rules. Not yet run for a whole season with Qwen.
-- **Pick a fight with someone who fights back** (Minds, #58): Works in the scripted test case. In the first tries with Qwen, one villager begged and held the attacker back but never hit back.
 - **Fork the timeline: jump into a recording at any moment, hop out, and carry on from there** (Player, #49): Works: jump in from a recording's latest save, leave, and let the season carry on from there. Missing: picking any moment in seasons started before today, and switching timelines in the viewer.
 - **Villagers forget what they were just asked** (Minds, #95): Better, not solved. Whoever is stopped on an errand is now told why they had set out, and that they haven't passed it on yet. Passing on a message worked in 3 of 3 tries. Bringing somebody back to the square is still hard: 1 of the last 3.
 - **Overpowering, tying up, locking up or killing somebody** (Player, #101): Somebody hurt or outnumbered can be held, tied up, led away and locked in a jail, or killed as a decision of its own. The same rules hold for you, with buttons above the chat, and nobody is stuck for ever. In the last three tries, Qwen's villagers locked up the attacker twice.
 - **Villagers see the real land around them** (Minds, #102): They are told what lies in each direction, which buildings, plants and animals they can see and how far away, and which places they know. They can walk to any of it. Try it in your world.
 - **Lasting memory: what happened and what they learned** (Minds, #103): When a dozen older things have piled up, Qwen boils them down to a few lines that stay with that person. Click somebody and open Mind to read them. In the test case, all three tries refused bread to somebody who had stolen it two days before.
 - **Reputations: what people say about each other** (Minds, #104): Everybody remembers what others did in front of them and what they were told about it, with who said it. In 3 of 4 tries with Qwen, somebody was turned away over something the other had only heard about. People rarely bring it up by themselves: 1 of 4 did when asked for news.
-- **A goblin camp that raids the village** (World, #132): A few goblins with simple rules come now and then to steal food and fight. Villagers defend themselves with the actions they already have. Goblins react as slowly as a villager thinks, so they get no free hits.
+- **A goblin camp that raids the village** (Combat, #132): A small camp in the forest. Every day or two a few goblins sneak out to steal from the granary. They follow simple rules, need as long as the villagers to make up their minds, and are weaker than a grown person. Villagers who warn of a goblin now point at it, remember where they last saw it, and notice when it comes back into view. Still being tested with Qwen.
+- **A castle under siege** (Combat, #134): A test case: archers and warriors inside a castle, and an organised group that attacks it. It passes with Qwen: arrows, a gate that gets hacked down, wounded and dead on both sides.
+- **Build a castle, with one overseer** (Tests, #136): A long test case with one overseer who draws up the castle and hands out the work. With Qwen it reached 99% before time ran out. People lost many hours arguing over a block that was already in place, so now they can see for themselves.
+- **Get every test case green with Qwen** (Tests, #140): Each failed case is looked into, the simulation is improved, and the case is played again. Checks are not made easier.
 
-## Known problems (14)
+## Known problems (15)
 
 Good places to help.
 
@@ -32,8 +34,9 @@ Good places to help.
 - **You can do little by hand yet** (Player, #54): You can walk, look, talk, shout, lead people, hit, eat, give, load up and unload. Work such as fishing or building only happens through "Do it".
 - **Crowds take 10 to 40 seconds to decide** (Qwen, #64): Still about 20 seconds in a busy village: people share 8 slots, and each person's card is read afresh every time. More prompt cache on the server might help.
 - **People talk more than they do** (Minds, #78): Still true with Qwen: 54 of 90 decisions in a one-minute test were to say something. When somebody shouts, others pile on and repeat each other.
-- **People think a building is finished too early** (Minds, #120): Some say it is done when only the floor is laid.
+- **People think a building is finished too early** (Minds, #120): Better: whoever leads a job is told what is still missing when they call it done too early, and the test page shows both what they said and what really stands. People still say it to each other.
 - **"Call everyone together" proves little** (Tests, #126): It passes easily, so it says little about whether villagers can be won over. It needs a harder version.
+- **Arrows never run out** (Combat, #148): Archers can shoot for ever.
 
 ## Next (11)
 
@@ -49,7 +52,7 @@ Agreed, not started.
 - **Should the world live on while you're away?** (Player, #65): Today it stands still. It could run at full speed until you come back.
 - **More to carry: tools, weapons and trade goods** (World, #82): Also missing: robbing somebody, walking slower under a heavy load, and drawing the bags on people.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
-- **Combat beyond fists** (World, #87): Today people can hit, hold each other back and run away. Missing: weapons, armour, blocking, wounds that heal slowly, and fighting side by side. Not yet tried with Qwen.
+- **Bodies stay, can be searched and buried** (Combat, #137): The dead stay where they fall and still carry what they had. Anyone can search a body and take things, carry it off and bury it in a grave. Bodies left lying rot and upset whoever sees them. Later perhaps: the unburied come back as ghosts.
 
 ## Later (7)
 
@@ -73,8 +76,9 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (85)
+## Built (97)
 
+- **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
 - **Season with Qwen: alderford3** (Recording, #48)
 - **Season with Qwen: alderford2 (stopped at day 4 of 24)** (Recording, #1)
@@ -124,6 +128,7 @@ These work, and wait for the owner to try them or decide something.
 - **Compare models side by side** (Qwen, #83)
 - **TV viewer told about the new wording** (TV viewer, #85)
 - **Gathered food goes into the pack** (World, #86)
+- **Combat beyond fists** (Combat, #87)
 - **Debug: see where everybody is heading** (Player, #88)
 - **Food looks after itself** (World, #89)
 - **Villagers can build and use most things** (World, #90)
@@ -160,3 +165,13 @@ These work, and wait for the owner to try them or decide something.
 - **Nobody hits first and gets tied up afterwards** (Minds, #129)
 - **Every action takes at least a moment** (Minds, #130)
 - **Villagers know when a home is crowded** (Minds, #131)
+- **Test cases without old baggage** (Tests, #135)
+- **See people fight, fall and get hurt** (Viewer, #138)
+- **Health bars** (Viewer, #139)
+- **Missions: a test runs until its leader calls the job done** (Tests, #141)
+- **Switch off the slowdown while people talk** (Player, #142)
+- **Giving up a goal needs a reason** (Minds, #143)
+- **Find people where you last saw or heard them** (Minds, #144)
+- **Start the first field in a new village** (World, #145)
+- **Name rooms, places and building sites in your own words** (Minds, #146)
+- **The humming ruins can be solved** (World, #147)
