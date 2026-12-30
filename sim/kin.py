@@ -152,7 +152,7 @@ class Kin:
             c.x, c.y = c.bed
             c.nature = f"{r.choice(NATURES)}, {r.choice(NATURES)}"
             c.want, c.fear = r.choice(WANTS), r.choice(FEARS)
-            c.story = f"You were born in Alderford to {p.name}{' and ' + dad.name if dad else ''}, and have never lived anywhere else."
+            c.story = f"You were born in {self.town} to {p.name}{' and ' + dad.name if dad else ''}, and have never lived anywhere else."
             c.seen, c.places, c.notes, c.stores, c.deer = self.view(int(c.x), int(c.y), 6), {}, {}, None, None
             for i in c.parents:
                 self.by_id(i).bonds[c.id] = [5, "their child"]

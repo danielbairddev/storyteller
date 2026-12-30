@@ -256,7 +256,7 @@ class Knowhow:
                 self.pick_up(a, hear, .016, t)
 
     def names_known(self):
-        return {q.name for q in self.people} | {"Alderford", "Harrow", "Vale", "Karn", "Durra"}
+        return {q.name for q in self.people} | {self.town, "Alderford", "Harrow", "Vale", "Karn", "Durra"}
 
     def spoken(self, p):
         return ", ".join(f"{TONGUES[k]['name']} ({fluency(v)})" for k, v in sorted(p.tongues.items(), key=lambda c: -c[1]) if v > .05)

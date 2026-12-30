@@ -12,6 +12,7 @@ ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, ROOT]
 import numpy as np
 import record
+from floors import first_floor
 from model import KINDS, PLAYING, URGENT, Model, player_is
 from player import LiveVillage
 from serve import Handler
@@ -571,12 +572,14 @@ def fork(source, name, day):
     return {"run": source, "day": v.day}
 
 
-def fresh(name, seed):
-    """A new village on its first day of spring: everybody healthy, the stores full and nothing remembered yet."""
+def fresh(name, seed, floor=False):
+    """A new village on its first day of spring: everybody healthy, the stores full and nothing remembered yet. Or the first morning on a floor."""
     out = os.path.join(RECORDINGS, name)
     os.makedirs(out)
-    v = LiveVillage(seed)
+    v = LiveVillage(seed, strangers=not floor, floor=floor)
     v.drive, v.run, v.origin = True, name, None
+    if floor:
+        first_floor(v)
     record.write(os.path.join(out, "map.json"), record.map_of(v))
     for f in record.LOGS:
         open(os.path.join(out, f), "w").close()
@@ -588,6 +591,7 @@ def main():
     a = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=__doc__)
     a.add_argument("--copy", help="the recording to start from")
     a.add_argument("--fresh", type=int, metavar="SEED", help="start a new village on its first day. The same number always gives the same people")
+    a.add_argument("--floor", type=int, metavar="SEED", help="start on the first morning of the first floor, a land with monsters and a boss")
     a.add_argument("--day", type=int, help="start from the last save at or before this day")
     a.add_argument("--name", help="what to call the new timeline")
     a.add_argument("--minds", choices=list(KINDS), default="qwen")
@@ -595,13 +599,14 @@ def main():
     a.add_argument("--behind", action="store_true", help="for tests: only use Qwen's spare slots while somebody is playing elsewhere")
     a.add_argument("--port", type=int, default=PORT)
     a = a.parse_args()
-    if not a.name and a.fresh is not None:
+    seed, sort = (a.fresh, "fresh") if a.floor is None else (a.floor, "floor")
+    if not a.name and seed is not None:
         i = 1
-        while os.path.exists(os.path.join(RECORDINGS, f"fresh{i}")):
+        while os.path.exists(os.path.join(RECORDINGS, f"{sort}{i}")):
             i += 1
-        a.name = f"fresh{i}"
-    if a.fresh is not None and not os.path.exists(os.path.join(RECORDINGS, a.name)):
-        fresh(a.name, a.fresh)
+        a.name = f"{sort}{i}"
+    if seed is not None and not os.path.exists(os.path.join(RECORDINGS, a.name)):
+        fresh(a.name, seed, sort == "floor")
     if not a.name:
         i = 1
         while os.path.exists(os.path.join(RECORDINGS, f"{a.copy}-visit{i}")):

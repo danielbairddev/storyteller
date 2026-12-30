@@ -16,7 +16,7 @@ def write(path, data):
 def describe(v):
     """The people, animals and buildings, as the viewer wants them."""
     return {
-        "origin": getattr(v, "origin", None), "nightless": v.nightless,
+        "origin": getattr(v, "origin", None), "nightless": v.nightless, **({"floor": v.level, "cleared": v.cleared} if v.level else {}),
         "people": [{"id": p.id, "name": p.name, "sex": p.sex, "race": p.race, "dob": round(p.dob, 1), "came": p.came, "left": p.left, "player": p.player, "grown": RACES[p.race]["grown"], "old": RACES[p.race]["old"], "role": p.role, "home": p.home, "partner": p.partner, "parents": p.parents,
                     "bed": p.bed, "born": p.born, "died": p.died, "nature": p.nature, "secret": p.secret} for p in v.people],
         "animals": [{"id": x["id"], "k": x["k"], "died": x["died"], "born": x.get("born")} for x in v.animals],

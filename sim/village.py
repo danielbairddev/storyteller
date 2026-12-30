@@ -52,7 +52,7 @@ class Person:
     marks = {}  # deeds that still lift or weigh on them: kind -> (when, what)
     lost, widow_of = {}, None  # the dead they know of and when they heard, and the husband or wife who died
     wild, mood, felt, blows, goal_spot, foes, last_seen = False, None, None, 0, None, {}, {}  # a goblin, what it is up to, how it was when it last looked, how many it has hit in this raid, where the food is, and who hit or grabbed it when
-    beast, move, spent, lair, saw, told_moves = None, None, -9.0, None, {}, frozenset()  # which kind of animal, the move it has announced, until when it is out of breath, where it lives, and who has noticed it when. See beasts.py
+    beast, move, spent, lair, saw, told_moves, belt, shunned = None, None, -9.0, None, {}, frozenset(), None, {}  # which kind of animal, the move it has announced, until when it is out of breath, where it lives, and who has noticed it when. See beasts.py
     loot = {}  # what they took from somebody by force and still have: {that person: (what, when)}
     arrows = None  # how many they have. None: nobody has counted yet
     arms, bleed, bled, shot_at, side = (), 0.0, 0.0, -9.0, None  # weapons, how fast they lose blood and since when that was worked out, and which group they belong to
@@ -79,11 +79,11 @@ class Village(Spirits, Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
 
     eased = False
 
-    def __init__(self, seed=7, model=None, talks=2, choices=2, strangers=True):
+    def __init__(self, seed=7, model=None, talks=2, choices=2, strangers=True, floor=False):
         self.eased = True
         self.seed, self.r, self.strangers = seed, random.Random(seed), strangers
         self.homes, self.roles, self.unions = [], [], []
-        w = make_world(seed)
+        w = make_world(seed, floor)
         self.terrain = [[int(c) for c in row] for row in w["terrain"]]
         self.objects, self.fields, self.world = w["objects"], w["fields"], w
         for f in self.fields:
@@ -433,7 +433,7 @@ class Village(Spirits, Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
 
     # ---- the record -------------------------------------------------------
     def event(self, t, text, weight, at=None, who=()):
-        text = capital(text)
+        text = capital(self.local_words(text) if self.level else text)
         self.events.append({"t": round(t, 2), "text": text, "w": weight, "at": [round(c, 1) for c in at] if at else None, "who": list(who)})
         self.event_n += 1
         self.witness(self.events[-1], self.event_n)
@@ -541,6 +541,7 @@ class Village(Spirits, Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
         if self.drive and self.model:
             self.goblin_day(t0)
             self.beast_day(t0)
+            self.floor_day(t0)
             yield from self.swarm(t0, sky)
             yield from self.dusk(t0)
             return

@@ -17,7 +17,7 @@ Built or half built, and not proven yet.
 - **A castle under siege** (Combat, #134): A test case: archers and warriors inside a castle, and an organised group that attacks it. It passes with Qwen: arrows, a gate that gets hacked down, wounded and dead on both sides.
 - **Build a castle, with one overseer** (Tests, #136): A long test case with one overseer who draws up the castle and hands out the work. With Qwen it reached 99% before time ran out. People lost many hours arguing over a block that was already in place, so now they can see for themselves.
 - **Get every test case green with Qwen** (Tests, #140): Each failed case is looked into, the simulation is improved, and the case is played again. Checks are not made easier.
-- **A second kind of world: climb the floors and beat the bosses** (World, #161): Inspired by Sword Art Online. Being built from the draft in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Death is final, but newcomers arrive now and then. People only know there is a gate in the north that nobody came back from. No levels or numbers on screen. Done so far: watching a world without being in it, the first monster, and the boss in its hall. Next: the first floor as a world of its own.
+- **A second kind of world: climb the floors and beat the bosses** (World, #161): Inspired by Sword Art Online. Being built from the draft in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Death is final, but newcomers arrive now and then. People only know there is a gate in the north that nobody came back from. No levels or numbers on screen. Done so far: watching a world without being in it, the first monster, the boss in its hall, and the first floor as a world of its own. Next: let it run with Qwen and see whether people push north. After that, a second floor.
 
 ## Known problems (13)
 
@@ -37,7 +37,7 @@ Good places to help.
 - **People think a building is finished too early** (Minds, #120): Better: whoever leads a job is told what is still missing when they call it done too early, and the test page shows both what they said and what really stands. People still say it to each other.
 - **"Call everyone together" proves little** (Tests, #126): It passes easily, so it says little about whether villagers can be won over. It needs a harder version.
 
-## Next (8)
+## Next (9)
 
 Agreed, not started.
 
@@ -49,6 +49,7 @@ Agreed, not started.
 - **Compare thinking levels for decisions** (Qwen, #61): Off, low and medium on the same moments: quality and waiting time. Runs when nobody is playing.
 - **Should the world live on while you're away?** (Player, #65): Today it stands still. It could run at full speed until you come back.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
+- **A second floor behind the gate** (World, #176): The gate opens when the giant dies, but nothing lies behind it yet.
 
 ## Later (9)
 
@@ -74,7 +75,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (125)
+## Built (126)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -201,3 +202,4 @@ These work, and wait for the owner to try them or decide something.
 - **Watch the world without being in it** (Player, #172)
 - **The first boss: a horned giant in its hall** (Combat, #173)
 - **Joining somebody on guard means standing guard too** (Combat, #174)
+- **The first floor, beside Alderford on the start page** (World, #175)

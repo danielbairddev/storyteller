@@ -344,8 +344,14 @@ class Model:
     # season always comes out the same however fast the answers arrive.
     outbox, spare = None, None
 
+    words = None  # a world that isn't a village says some things differently. See local_words in floors.py
+
+    def worded(self, job):
+        return (self.words(job[0]), self.words(job[1]), *job[2:]) if self.words else job
+
     def start(self, job):
         """Send a request. collect() gives the answer."""
+        job = self.worded(job)
         s, p, _, _ = job
         m, q = hashlib.md5((s + p).encode()).hexdigest()[:12], {"job": job, "res": None, "done": threading.Event()}
         q["mark"] = m
@@ -406,6 +412,7 @@ class Model:
 
     def ask(self, jobs):
         """jobs: (system, prompt, effort, check). Answers come back in order, and None means every try was unusable."""
+        jobs = [self.worded(j) for j in jobs]
         marks = [hashlib.md5((s + p).encode()).hexdigest()[:12] for s, p, _, _ in jobs]
         out, base = [None] * len(jobs), self.n
         todo = []

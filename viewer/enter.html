@@ -1,19 +1,38 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><title>Alderford</title><meta name="viewport" content="width=device-width">
-<style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;background:#1c211b;color:#ece7d8;font:16px/1.5 "Avenir Next",system-ui,sans-serif;text-align:center}h1{margin:0;font-size:30px}p{margin:0;color:#b9b6a6;max-width:44ch}a{color:#d9b25a}button{font:inherit;padding:8px 16px;border-radius:7px;border:1px solid #4a5347;background:#2c332a;color:inherit;cursor:pointer}</style>
-<h1>Alderford</h1><p id="say" role="status">Opening the village</p><button id="go" hidden>Start a fresh village</button><p><a href="/?run=">Look back at recordings</a></p>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:18px;background:#1c211b;color:#ece7d8;font:16px/1.5 "Avenir Next",system-ui,sans-serif;text-align:center}h1{margin:0;font-size:30px}h2{margin:0;font-size:21px}p{margin:0;color:#b9b6a6;max-width:44ch}a{color:#d9b25a}
+button{font:inherit;padding:8px 16px;border-radius:7px;border:1px solid #4a5347;background:#2c332a;color:inherit;cursor:pointer}button:hover{background:#38412f}button.main{background:#d9b25a;border-color:#d9b25a;color:#1c211b;font-weight:600}
+#places{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;padding:0 16px}section{width:320px;box-sizing:border-box;padding:18px;border:1px solid #3a4237;border-radius:12px;background:#242a22;text-align:left;display:grid;gap:10px;align-content:space-between}section p{font-size:15px}section .now{color:#d9b25a;font-size:14px}.row{display:flex;gap:8px;flex-wrap:wrap}[hidden]{display:none!important}</style>
+<h1>Where to?</h1><div id="places"></div><p id="say" role="status">Looking for your worlds</p><button id="go" hidden>Start again</button><p><a href="/?run=">Look back at recordings</a> · <a href="/viewer/tests.html">Test cases</a> · <a href="/viewer/tracker.html">What is being built</a></p>
 <script type="module">
-const say = document.getElementById("say"), go = document.getElementById("go"), fresh = location.hash === "#fresh";
+const $ = id => document.getElementById(id), say = $("say"), go = $("go"), want = /^#fresh(-floor)?$/.exec(location.hash);
+const PLACES = { village: ["Alderford", "A village by a river, with houses, fields and a history. People farm, build, quarrel and make friends."],
+  floor: ["The first floor", "Twelve people arrive on a meadow with little in their hands. Monsters live in the wilds, and a boss waits in the far north."] };
+const when = at => new Date(at * 1000).toLocaleString("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 // The server may be restarting, so keep trying instead of leaving an empty page behind.
-async function open() {
-  go.hidden = true; say.textContent = fresh ? "Starting a fresh village. The old one stays among the recordings." : "Opening the village";
+async function ask(path, body) {
   for (let n = 0; ; n++) {
-    try { const r = await fetch("/api/world", { method: "POST", body: JSON.stringify({ fresh }) }), d = await r.json(); if (!r.ok) { say.textContent = d.error; break; } location.replace("http://localhost:8421/play"); break; }
+    try { const r = await fetch(path, body && { method: "POST", body: JSON.stringify(body) }), d = await r.json(); return r.ok ? d : { error: d.error }; }
     catch { say.textContent = n < 20 ? "The server isn't answering yet. Trying again." : "The server still isn't answering. It is started with: python3 serve.py"; await new Promise(r => setTimeout(r, 1500)); }
   }
 }
-// Only a click in the village itself starts over at once. Anybody who gets here by a link or a reload is asked first.
-if (fresh) history.replaceState(null, "", "/");
-if (fresh && !/^http:\/\/localhost:8421\//.test(document.referrer)) { say.textContent = "Start again on day 1 with the same people, all healthy? The old village stays among the recordings."; go.hidden = false; go.onclick = open; } else open();
+async function open(place, fresh, watch) {
+  go.hidden = $("places").hidden = true; say.textContent = fresh ? "Starting on day 1. The old world stays among the recordings." : `Opening ${PLACES[place][0]}`;
+  const d = await ask("/api/world", { place, fresh }); if (d.error) { say.textContent = d.error; $("places").hidden = false; return; } location.replace(`http://localhost:8421/play${watch ? "?watch" : ""}`);
+}
+async function show() {
+  const w = await ask("/api/worlds"); if (w.error) return say.textContent = w.error; say.textContent = "";
+  for (const [k, [name, about]] of Object.entries(PLACES)) {
+    const q = w[k], box = document.createElement("section"), other = w.open && !(q && q.open), add = (label, main, f) => { const b = document.createElement("button"); b.textContent = label; if (main) b.className = "main"; b.onclick = f; box.lastChild.append(b); return b; };
+    box.innerHTML = `<h2>${name}</h2><p>${about}</p><p class="now"></p><div class="row"></div>`;
+    box.querySelector(".now").textContent = (!q ? "Not started yet." : `${q.open ? "Running now" : `Last saved ${when(q.at)}`}, ${q.people} people.${q.cleared ? " The boss is dead." : ""}`) + (other ? " Opening this closes the other world, which goes back to its last save." : "");
+    add(q ? "Walk in" : "Start", true, () => open(k, false)); add("Just watch", false, () => open(k, false, true));
+    if (q) add("Start over", false, e => { const b = e.currentTarget; if (b.dataset.sure) return open(k, true); b.dataset.sure = 1; b.textContent = "Really start over?"; setTimeout(() => { delete b.dataset.sure; b.textContent = "Start over"; }, 4000); });
+    $("places").append(box);
+  }
+}
+// Only a click in the world itself starts over at once. Anybody who gets here by a link or a reload chooses first.
+if (want) history.replaceState(null, "", "/");
+if (want && /^http:\/\/localhost:8421\//.test(document.referrer)) open(want[1] ? "floor" : "village", true); else show();
 </script>
 </html>

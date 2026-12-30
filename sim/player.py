@@ -777,13 +777,13 @@ class LiveVillage(Village):
             q.bonds[p.id] = [0, f"a traveller who came to the village on day {self.day % 24 + 1} of this season, and is still a stranger"]
             if standing == "god":
                 q.bonds[p.id] = [5, f"{name} is a god, standing here in a body like yours. You have seen the proof yourself, and so has everyone else"]
-                self.remember(q, t, f"Today {name}, the god that everyone in Alderford has prayed to all their lives, walked into the village in person. There is no doubt about it: the sky went bright, the fire rose without wood, and {name} knew every one of them by name.", 5, about=[p.id])
+                self.remember(q, t, f"Today {name}, the god that everyone in {self.town} has prayed to all their lives, walked into the village in person. There is no doubt about it: the sky went bright, the fire rose without wood, and {name} knew every one of them by name.", 5, about=[p.id])
                 self.remember(q, t, f"On the pass, when all seemed lost, everyone prayed to {name}, and the snow stopped at once and the way opened.", 5, about=[p.id], old=True)
             elif standing:
                 q.bonds[p.id] = [2 if q.child else 3, f"{name} got people through the worst of it on the pass"]
                 self.remember(q, t, f"On the pass, {name} went back twice for people who had fallen behind, and told everyone the truth when it was bad. {name} is somebody worth listening to.", 5, about=[p.id], old=True)
         host = [q.name for q in folk[home] if not q.child][:2]
-        self.event(t, f"{name}, {'a god in human form' if standing == 'god' else 'who everyone knows from the pass' if standing else 'a traveller'}, walks into Alderford. {' and '.join(host)} {'offer' if len(host) > 1 else 'offers'} them a bed.", 3, (p.x, p.y), (p.id,))
+        self.event(t, f"{name}, {'a god in human form' if standing == 'god' else 'who everyone knows from the pass' if standing else 'a traveller'}, walks into {self.town}. {' and '.join(host)} {'offer' if len(host) > 1 else 'offers'} them a bed.", 3, (p.x, p.y), (p.id,))
         self.look(p, p.x, p.y, t)
         return p
 
@@ -796,14 +796,14 @@ class LiveVillage(Village):
         p.alive, p.left, p.t, p.x, p.y, p.moving = True, None, t, x + .5, y + .6, False
         self.legs[p.id], self.me = (self.legs.get(p.id) or []) + [[round(t, 3), round(t, 3), "stand", [round(p.x, 2), round(p.y, 2)], "Standing"]], p.id
         self.give_bed(p, t)
-        self.event(t, f"{p.name} walks back into Alderford.", 3, (p.x, p.y), (p.id,))
+        self.event(t, f"{p.name} walks back into {self.town}.", 3, (p.x, p.y), (p.id,))
         self.look(p, p.x, p.y, t)
 
     def leave(self, t):
         self.let_go(t)
         p = self.guest
         if p:
-            self.event(t, f"{p.name} says goodbye and leaves Alderford.", 3, (p.x, p.y), (p.id,))
+            self.event(t, f"{p.name} says goodbye and leaves {self.town}.", 3, (p.x, p.y), (p.id,))
             self.break_off(p, t)
             self.loosen_grip(p, t)
             self.lay_down(p, t)

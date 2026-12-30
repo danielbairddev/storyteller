@@ -93,6 +93,8 @@ class Lay:
         rest = []
         shown = {w.rsplit(" ", 3)[0] for _, w in marks}
         for name, x, y in [("the village fire", *self.fire), ("your home", *self.door_of(self.buildings[p.home])), ("the granary", *self.door_of(self.buildings[6]))]:
+            if self.level and name == "your home" and p.home == 6:
+                continue
             if far(x, y) > 12 and name not in shown and self.known(p, x, y):
                 rest.append(f"{name} {spot(x, y)}")
         for i, k in list(enumerate(WAYS))[::2]:

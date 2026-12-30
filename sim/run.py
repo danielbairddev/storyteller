@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from model import KINDS, Enough, Model
 import record
 from record import write
+from floors import first_floor
 from village import Village, YEAR, DAY
 
 
@@ -25,6 +26,7 @@ def main():
     a.add_argument("--slots", type=int, help="requests to send Qwen side by side (default: as many as it has slots)")
     a.add_argument("--rules", action="store_true", help="simple rules pick everyday work, and the model only talks and thinks (how it was before drive.py)")
     a.add_argument("--alone", action="store_true", help="no strangers arrive")
+    a.add_argument("--floor", action="store_true", help="the first floor instead of Alderford. See floors.py")
     a.add_argument("--retry", type=float, default=8, help="seconds between tries while the model is offline")
     a.add_argument("--resume", action="store_true")
     a = a.parse_args()
@@ -43,7 +45,7 @@ def main():
             if f.endswith((".json", ".jsonl", ".pickle")):
                 os.remove(os.path.join(out, f))
         n, used, chunk = 0, 0, 8 if a.minds == "none" else 2
-        v = Village(a.seed, talks=a.talks, choices=a.choices, strangers=not a.alone)
+        v = Village(a.seed, talks=a.talks, choices=a.choices, strangers=not a.alone and not a.floor, floor=a.floor)
         write(os.path.join(out, "map.json"), record.map_of(v))
     model, state = None, {}
 
@@ -70,6 +72,8 @@ def main():
         v.drive = not a.rules
         if v.drive:
             v.drop_plots()
+        if a.floor:
+            first_floor(v)
     end = a.days if a.days else int(a.years * YEAR)
     end = -(-end // chunk) * chunk  # whole pieces only, so a later --resume lines up
     began, first = time.time(), v.day

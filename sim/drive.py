@@ -24,6 +24,7 @@ from design import Design
 from digest import MANY, Digest
 from eyes import Eyes
 from arms import Arms, listed
+from floors import Floors
 from beasts import BEASTS, Beasts, capital
 from force import FORCE, GRIPS, Force, RULES as FORCE_RULES
 from labels import NEEDS, Labels
@@ -161,7 +162,7 @@ ATTACKED = DANGER.replace("right now there are enemies close by who are out to r
 ANIMAL = ATTACKED.replace("right now somebody is attacking you", "right now there is a dangerous animal close by")
 
 
-class Drive(Goals, Eyes, Goblins, Beasts, Remains, Ruins, Arms, Force, Lay, Digest, Repute, Design, Labels):
+class Drive(Goals, Eyes, Goblins, Beasts, Floors, Remains, Ruins, Arms, Force, Lay, Digest, Repute, Design, Labels):
     drive, lives, line, convs = False, None, None, None
     drawing = {}  # who is working out a design now: what, and since when
     window = .5  # village hours the others may run ahead of someone who is still making up their mind
@@ -174,7 +175,7 @@ class Drive(Goals, Eyes, Goblins, Beasts, Remains, Ruins, Arms, Force, Lay, Dige
         self.lives, self.sunrise = {}, t0
         for p in self.alive():
             p.t = max(p.t, t0)
-            new = p.came is not None and p.came // 24 == self.day
+            new = not self.level and p.came is not None and p.came // 24 == self.day
             auto, old = p.age < 5 or bool(p.ill) or p.health < 25 or new, before.get(p.id)
             if old and not old.gone and not auto and not old.auto:
                 self.lives[p.id] = old
@@ -282,7 +283,10 @@ class Drive(Goals, Eyes, Goblins, Beasts, Remains, Ruins, Arms, Force, Lay, Dige
         L.diary, L.news, L.past, going, p.going = list(p.diary), list(p.news), list(p.past), p.going, None
         if p.fed is None:
             p.fed = t0 - n * 5 % 12
-            yield from self.pause(p, n * 11 % 16 / 10, "sleep", "Asleep at home")
+            if self.level:
+                yield from self.pause(p, .02 + n * 11 % 16 / 40, "stand", "Looking around")
+                return "You are standing in the grass near the fire, with the others around you."
+            yield from self.pause(p, max(.02, n * 11 % 16 / 10), "sleep", "Asleep at home")
             return "You woke up at home."
         if going and not L.news:
             c, left = going
@@ -707,7 +711,7 @@ class Drive(Goals, Eyes, Goblins, Beasts, Remains, Ruins, Arms, Force, Lay, Dige
         out = [f"YOU ARE {p.name}, {p.age}, {'girl' if p.child and p.sex == 'f' else 'boy' if p.child else 'woman' if p.sex == 'f' else 'man'}, {job}.{'' if p.race == 'human' else f' You are an {p.race}.' if p.race[0] in 'eo' else f' You are a {p.race}.'}{f' You are {p.nature}.' if p.nature else ''}"]
         fam = ([f"{names[p.partner]} ({'husband' if self.by_id(p.partner).sex == 'm' else 'wife'})"] if p.partner else []) + [f"{names[i]} (parent)" for i in p.parents if self.by_id(i).alive] + [f"{q.name} (your child, {q.age})" for q in self.alive() if p.id in q.parents]
         house = [q.name for q in self.alive() if q.home == p.home and q is not p]
-        out.append(f"Family: {', '.join(fam) or 'none living'}. " + (f"You live with {', '.join(house) or 'nobody'}.{self.cramped(p)}" if not p.side else ""))
+        out.append(f"Family: {', '.join(fam) or 'none living'}. " + ("You have no house yet." if self.level and p.home == 6 else f"You live with {', '.join(house) or 'nobody'}.{self.cramped(p)}" if not p.side else ""))
         if p.story:
             out.append(f"Your life: {p.story}")
         if p.want:
@@ -1340,7 +1344,7 @@ class Drive(Goals, Eyes, Goblins, Beasts, Remains, Ruins, Arms, Force, Lay, Dige
 
     def find_place(self, p, name):
         """A place somebody names, as somewhere to walk to."""
-        n = name.lower()
+        n = self.plain_place(name.lower())
         if (spot := self.wall_spot(p, n)):
             return spot
         if (post := self.post(p, n)):

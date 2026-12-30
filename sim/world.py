@@ -21,20 +21,30 @@ def fractal(rng, w, h, scale):
     return sum(noise(rng, w, h, scale / 2 ** i) / 2 ** i for i in range(3)) / 1.75
 
 
-def make_world(seed):
+def make_floor(seed):
+    """The land of a floor: a meadow in the south where everybody arrives, woods and an old broken road, and stony ground in the north where the hall of the boss stands."""
+    return make_world(seed, True)
+
+
+def make_world(seed, floor=False):
     rng = np.random.default_rng(seed)
     height, wet = fractal(rng, W, H, 36), fractal(rng, W, H, 26)
     ys, xs = np.mgrid[0:H, 0:W]
     height = height + 0.38 * np.clip((44 - ys) / 44, 0, 1) - 0.10 * np.clip((ys - 96) / 36, 0, 1)
 
-    village = (78, 68)
+    village = (78, 106) if floor else (78, 68)
+    if floor:
+        wet = wet + .07 * np.clip((96 - ys) / 40, 0, 1)
     dist = np.hypot(xs - village[0], (ys - village[1]) * 1.15)
 
     t = np.full((H, W), GRASS)
     t[wet > 0.53] = FOREST
     t[height > 0.80] = ROCK
     t[(wet > 0.70) & (height < 0.42)] = MARSH
-    t[dist < 27] = GRASS
+    t[dist < (20 if floor else 27)] = GRASS
+    if floor:  # room for the hall, and hills all around that nobody gets over
+        t[2:34, 60:97] = GRASS
+        t[np.minimum(np.minimum(xs, W - 1 - xs), np.minimum(ys, H - 1 - ys)) < 2 + 3 * wet] = ROCK
 
     # A river runs from the northern hills into a southern lake.
     course, x = [], 112.0
@@ -54,14 +64,16 @@ def make_world(seed):
     t[lake < 13] = DEEP
 
     # The old imperial road crosses the river and climbs to the ruins, with gaps.
-    ruins = (134, 40)
+    ruins = (38, 48) if floor else (134, 40)
     by = village[1] - 2
     pts = [(village[0] + 6, by), (int(course[by]) + 8, by), (128, 54), ruins]
+    if floor:  # it runs from the landing to the hall, and little of it is left
+        pts = [(78, 98), (71, 80), (82, 58), (78, 33)]
     for (ax, ay), (bx, bye) in zip(pts, pts[1:]):
         n = max(abs(bx - ax), abs(bye - ay)) * 2
         for i in range(n + 1):
             px, py = round(ax + (bx - ax) * i / n), round(ay + (bye - ay) * i / n)
-            gap = px > course[py] + 9 and rng.random() < 0.25
+            gap = rng.random() < .55 if floor else px > course[py] + 9 and rng.random() < 0.25
             for qy in (py, py + 1):
                 if t[qy, px] in (DEEP, SHALLOW):
                     t[qy, px] = BRIDGE
@@ -70,11 +82,11 @@ def make_world(seed):
     for y in range(H):
         for x in range(W):
             d = np.hypot(x - village[0], (y - village[1]) * 1.2)
-            if d < 8 + wet[y, x] * 6 and t[y, x] in (GRASS, FOREST):
+            if not floor and d < 8 + wet[y, x] * 6 and t[y, x] in (GRASS, FOREST):
                 t[y, x] = EARTH
 
     # Three field plots south and west of the houses.
-    plots = [("wheat", 58, 91, 12, 7), ("cabbages", 75, 92, 8, 6), ("roots", 46, 72, 8, 6)]
+    plots = [] if floor else [("wheat", 58, 91, 12, 7), ("cabbages", 75, 92, 8, 6), ("roots", 46, 72, 8, 6)]
     fields = []
     for crop, fx, fy, fw, fh in plots:
         for y in range(fy, fy + fh):
@@ -99,7 +111,7 @@ def make_world(seed):
         t[y, x] = GRASS if t[y, x] in (DEEP, SHALLOW) else t[y, x]
         put(k, x, y)
         ruin_sites.append((x, y, k))
-    for k, x, y in [("fallen arch", 96, 50), ("standing stones", 40, 44), ("ruined wall", 96, 88)]:
+    for k, x, y in [("fallen arch", 70, 77), ("standing stones", 96, 62), ("ruined wall", 87, 44)] if floor else [("fallen arch", 96, 50), ("standing stones", 40, 44), ("ruined wall", 96, 88)]:
         put(k, x, y)
 
     # Trees and stones keep a true-to-life distance from each other.

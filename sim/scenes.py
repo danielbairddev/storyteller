@@ -826,21 +826,8 @@ def check_kitchen(s):
 
 def bare(v, pile=(5, -3), story=True):
     """No village at all: grass, a fire, and a pile of supplies that has to do for a granary."""
-    from village import COST
-    from world import EARTH, FIELD, GRASS, ROAD
-    v.terrain[:] = [[GRASS if c in (EARTH, ROAD, FIELD) else c for c in row] for row in v.terrain]
-    v.cost[:] = [[COST[c] for c in row] for row in v.terrain]
-    v.floor, v.wall, v.roof, v.items, v.fields, v.reach, v.flat = {}, {}, {}, [], [], None, None
-    v.paths.clear()
-    v.tiles_of.clear()
-    v.cost[0][0] = 0
-    for b in v.buildings:
-        b.update(x=0, y=0, w=0, d=0, p=1, todo=[], seen=True, pantry=0.0, front=(.5, .5), door=(0, 0), kind="nothing")
-    x, y = int(v.fire[0]) + pile[0], int(v.fire[1]) + pile[1]
-    v.buildings[6].update(kind="granary", x=x, y=y, w=7, d=3, front=(x + 3.5, y + 3.6))
-    v.place("campfire", int(v.fire[0]), int(v.fire[1]))
-    for k, i in (("grain sacks", 1), ("grain sacks", 2), ("barrel", 3), ("barrel", 4), ("wooden chest", 5)):
-        v.place(k, x + i, y + 1)
+    from floors import clear_land
+    clear_land(v, pile)
     v.animals = [a for a in v.animals if a["k"] in ("deer", "wolf", "bear", "boar")]
     v.wood = 400.0
     v.setup_sight()
@@ -2209,6 +2196,88 @@ def dead_rules():
     return bad
 
 
+def floor_rules():
+    """The first floor: what there is on the first morning, what fires do to monsters, who arrives later, and what happens when the boss dies."""
+    from drive import Life
+    from floors import FULL, SAFE, first_floor
+    from village import Village
+    bad = []
+    must = lambda ok, what: None if ok else bad.append(what)
+    for seed in (27, 5):
+        v = Village(seed, talks=0, choices=0, strangers=False, floor=True)
+        v.drive, v.run, v.nightless, v.sunrise = True, "test", 0, 0
+        first_floor(v)
+        far = lambda q: math.dist((q.x, q.y), v.fire)
+        must(len(v.alive()) == 12 and all(far(p) < 9 for p in v.alive()), f"{len(v.alive())} people at the landing")
+        must(9 < v.total_food() / v.need() < 11.5, f"food for {v.total_food() / v.need():.1f} days")
+        must(not v.fields and [b["kind"] for b in v.buildings if b["w"]] == ["granary", "great hall"], "something is built already")
+        must(len(v.beasts()) == 12 and all(far(b) > SAFE + 6 for b in v.beasts()) and len(v.goblins()) == 3, f"{len(v.beasts())} animals, the closest {min(map(far, v.beasts())):.0f} steps from the landing")
+        g = v.by_id(v.boss)
+        must((int(g.x), int(g.y)) in v.reachable() and far(g) > 75, "nobody can walk to the boss, or it is too close")
+        must(all(not p.mem and "gate in the far north" in p.story and "giant" not in p.story for p in v.alive()), "people know too much or too little")
+    ways = []
+    for q in v.alive():
+        L = Life(False)
+        gen = v.go_on(q, L, 0)
+        next(gen)
+        ways.append(v.legs[q.id][-1])
+    must(all(k[2] == "stand" and k[1] > k[0] for k in ways), "somebody is asleep or nowhere to be seen on the first morning")
+    say = 'You are in the village, 9 steps from the granary. Cob says to you: "The granary in the village burns!"'
+    must(v.local_words(say) == 'You are at the landing, 9 steps from the supply pile. Cob says to you: "The granary in the village burns!"', "the words of a floor are wrong, or they change what somebody said")
+    q = v.alive()[0]
+    must(math.dist(v.find_place(q, "the supply pile"), v.door_of(v.buildings[6])) < 2 and math.dist(v.find_place(q, "the fire at the landing"), v.fire) < 4, "people can't walk to the places they are told about")
+    # what a fire does
+    p, w = v.alive()[0], next(b for b in v.beasts() if b.beast == "wolf")
+    v.lives = {q.id: Life(q.wild) for q in v.people}
+    for q in v.alive():
+        q.x, q.y = v.fire
+        v.legs[q.id] = [[0, 99, "stand", [q.x, q.y], ""]]
+    def put(q, x, y):
+        q.x, q.y, q.t = x, y, 5.0
+        v.legs[q.id] = [[0, 99, "stand", [x, y], ""]]
+    put(p, v.fire[0], v.fire[1] - SAFE + 2)
+    put(w, v.fire[0], v.fire[1] - SAFE - 3)
+    must(v.quarry(w, 5.0) is None and any("edge of the firelight" in n for n in v.lives[p.id].news), "a wolf goes for somebody beside a fire, or they don't see it stop")
+    put(p, v.fire[0], v.fire[1] - SAFE - 1)
+    must(v.quarry(w, 5.0) is p, "a wolf leaves people alone away from the fire")
+    x, y = w.lair
+    must(any(math.dist(q, (x, y)) < 30 for n in range(9) for q in v.wild_spots(y, n)), "nothing could live where the wolf lives")
+    v.place("campfire", int(x), int(y))
+    must(v.haven(x, y) and not any(math.dist(q, (x, y)) < SAFE + 10 for n in range(9) for q in v.wild_spots(y, n)), "monsters still turn up beside a new fire")
+    gen = v.stalk(w, v.lives[w.id])
+    put(w, x, y + 2)
+    for _ in range(40):
+        next(gen)
+    gen.close()
+    must(not v.haven(w.x, w.y), "a wolf stays beside a fire that was lit in its den")
+    must(not any(v.haven(b.x, b.y) for b in v.goblins()), "the goblins' own fire counts as people's")
+    # people who arrive
+    v.day = 3
+    v.floor_day(72.0)
+    must(len(v.alive()) == 12, "somebody arrives too early")
+    v.day = 4
+    v.floor_day(96.0)
+    new = [q for q in v.alive() if q.came == 96.0]
+    must(len(new) == 2 and all(math.dist((q.x, q.y), v.fire) < 9 and "arrived in this land today" in q.story and q.skills for q in new), f"{len(new)} newcomers on the fourth day")
+    v.day = 8
+    v.floor_day(192.0)
+    v.day = 9
+    v.floor_day(216.0)
+    must(len(v.alive()) == 16 <= FULL, "newcomers don't keep their distance in time")
+    # the end of the floor
+    hall = next(b for b in v.buildings if b["kind"] == "great hall")
+    gate = (hall["x"] + hall["w"] // 2, hall["y"])
+    must(v.wall.get(gate) == "stone", "there is no wall where the gate should be")
+    g.t = 217.0
+    v.dies(g, 217.0, "falls")
+    must(v.wall[gate] == "stone:door" and v.cost[gate[1]][gate[0]] and v.cleared == 217.0, "the gate doesn't open when the boss dies")
+    must(all(any("horn sounds from the far north" in n for n in v.lives[q.id].news) for q in v.alive() if q.id in v.lives), "not everybody hears the horn")
+    v = Village(5, talks=0, choices=0, strangers=False)
+    v.floor_day(0)
+    must(not v.beasts() and v.town == "Alderford", "Alderford has turned into a floor")
+    return bad
+
+
 def eye_rules():
     """People find each other where they expect them, watch what they mean to watch, see where a finger points, and can check a block by looking."""
     bad = []
@@ -3103,7 +3172,7 @@ def giant_rules():
     return bad
 
 
-PLAIN = {"boss": ("The giant can be read and dodged, and it takes a group to kill it", giant_rules), "beasts": ("What a monster does can be seen coming and dodged", beast_rules), "done": ("A goal that plainly isn't done yet is questioned once, for everybody", done_rules), "holding": ("Words alone hand nothing over, and both sides know who has it", holding_rules), "skill": ("People get better at fighting by fighting", skill_rules), "talk": ("Finished plans are forgotten, and repeating yourself is noticed", talk_rules), "spirits": ("Good and bad surroundings and deeds lift people or wear them down a little", spirit_rules), "missed": ("The dead are missed, a rotting body makes people ill, and trips keep to their hours", loss_rules), "hands": ("Your own hands can do the work that is within reach", hand_rules), "goods": ("Tools help, metal takes iron, anything small can be made, and swaps are fair", goods_rules), "robbing": ("Things can be taken by force, arrows run out, and a heavy load is slow to carry", rob_rules), "bodies": ("The dead stay where they fell, and can be searched, carried and buried", dead_rules), "eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
+PLAIN = {"floor": ("The first floor: monsters keep away from fires, newcomers arrive, and the gate opens when the boss dies", floor_rules), "boss": ("The giant can be read and dodged, and it takes a group to kill it", giant_rules), "beasts": ("What a monster does can be seen coming and dodged", beast_rules), "done": ("A goal that plainly isn't done yet is questioned once, for everybody", done_rules), "holding": ("Words alone hand nothing over, and both sides know who has it", holding_rules), "skill": ("People get better at fighting by fighting", skill_rules), "talk": ("Finished plans are forgotten, and repeating yourself is noticed", talk_rules), "spirits": ("Good and bad surroundings and deeds lift people or wear them down a little", spirit_rules), "missed": ("The dead are missed, a rotting body makes people ill, and trips keep to their hours", loss_rules), "hands": ("Your own hands can do the work that is within reach", hand_rules), "goods": ("Tools help, metal takes iron, anything small can be made, and swaps are fair", goods_rules), "robbing": ("Things can be taken by force, arrows run out, and a heavy load is slow to carry", rob_rules), "bodies": ("The dead stay where they fell, and can be searched, carried and buried", dead_rules), "eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
 
 
 def run_one(id, real=False):

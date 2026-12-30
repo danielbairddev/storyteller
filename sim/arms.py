@@ -212,6 +212,7 @@ class Arms:
             q.move, q.pack = None, dict(BEASTS[q.beast]["leaves"])
         self.event(t, f"{q.name} {how}." if not by else f"{by.name} kills {q.name}.", 5, (q.x, q.y), (q.id,) if not by else (by.id, q.id))
         self.after_death(q, t)
+        self.boss_dead(q, t)
         self.fell_dead(q, t)
         self.let_dead_go()
         if by:

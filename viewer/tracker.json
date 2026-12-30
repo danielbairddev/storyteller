@@ -1445,7 +1445,7 @@
    "status": "now",
    "area": "World",
    "title": "A second kind of world: climb the floors and beat the bosses",
-   "note": "Inspired by Sword Art Online. Being built from the draft in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Death is final, but newcomers arrive now and then. People only know there is a gate in the north that nobody came back from. No levels or numbers on screen. Done so far: watching a world without being in it, the first monster, and the boss in its hall. Next: the first floor as a world of its own.",
+   "note": "Inspired by Sword Art Online. Being built from the draft in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Death is final, but newcomers arrive now and then. People only know there is a gate in the north that nobody came back from. No levels or numbers on screen. Done so far: watching a world without being in it, the first monster, the boss in its hall, and the first floor as a world of its own. Next: let it run with Qwen and see whether people push north. After that, a second floor.",
    "stage": 4,
    "updated": "2026-12-30"
   },
@@ -1564,6 +1564,24 @@
    "title": "Joining somebody on guard means standing guard too",
    "note": "In the test with the alarm somebody ran to help and then only stood beside the archer who was fighting. Whoever joins a person on guard now guards with them and fights whoever comes. Not replayed with Qwen yet.",
    "stage": 3,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 175,
+   "status": "built",
+   "area": "World",
+   "title": "The first floor, beside Alderford on the start page",
+   "note": "Twelve people arrive on a meadow with a fire, food for ten days and a few weapons. Boars, wolves and a goblin camp live between them and the giant's hall. Monsters stay away from fires and finished buildings, newcomers arrive every four days, and a gate opens when the giant dies. It ran for days with canned replies without a crash. Not run with Qwen yet, because its computer is off.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 176,
+   "status": "next",
+   "area": "World",
+   "title": "A second floor behind the gate",
+   "note": "The gate opens when the giant dies, but nothing lies behind it yet.",
+   "stage": 4,
    "updated": "2026-12-30"
   }
  ]

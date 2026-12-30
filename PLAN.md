@@ -361,7 +361,7 @@ Design goal for every stage:
 - Composable people and equipment: a plain body for each race, with clothes, armour and tools drawn on top as layers, matching what each person actually owns and wears. Hold off on the elf, dwarf and orc people sheets until then, since they would be redone as layers.
 
 ## The world of floors and bosses: draft of the first floor
-Inspired by Sword Art Online. Being built. Finished so far: steps 1 and 2 below, and watching a world without being in it.
+Inspired by Sword Art Online. Being built. Finished so far: steps 1 to 3 below, and watching a world without being in it.
 
 **The idea.** A second kind of world on the same engine, beside Alderford. Everybody arrives on the same day at the southern edge with little in their hands. In the far north stands a gate, and behind it waits the boss. When it dies, the way to the next floor opens. The map between the two only becomes safe and useful because people make it so.
 
@@ -390,7 +390,12 @@ Inspired by Sword Art Online. Being built. Finished so far: steps 1 and 2 below,
 **The order of building**, with something to look at after each step:
 1. Done. A test case: one boar, two people, moves that can be seen coming and dodged (`sim/beasts.py`). With Qwen it gets dodged in about half of the fights.
 2. Done with scripted people, not with Qwen yet. A test case: the boss in its hall against six armed people. Two always lose, four win only if they step out of the way, six win with few losses. `sim/floors.py` builds the hall, the rule check "boss" holds the balance.
-3. The first floor as a world of its own, with fires that keep monsters away, opened from the start page next to Alderford.
+3. Done with canned minds, not with Qwen yet. The first floor as a world of its own, opened from the start page next to Alderford (`live.py --floor 27`, or `run.py --floor` without the clock). The rule check "floor" holds the rules below.
+   - Monsters keep 13 steps away from a fire and 8 from a finished building. Nobody is told. Whoever stands there sees the animal stop at the edge of the firelight.
+   - The wilds fill up again by one animal of a kind a day, but only far from fires and out of sight. Where people settle, the wilds draw back.
+   - Two newcomers every four days, or every day while fewer than six are left, up to 24 people.
+   - When the boss dies, a gate opens in the north wall of its hall and everybody hears a horn. There is no second floor behind it yet.
+   - The engine's sentences about the village and the granary are put into other words on a floor (`local_words`). What somebody said is never changed. Labels on the screen can still say "granary".
 4. Let it run for a few days and see whether they push north by themselves.
 
 **Decided** (as suggested to the user, who wanted it built)

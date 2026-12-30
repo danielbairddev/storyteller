@@ -63,6 +63,26 @@ def my_world():
     return max((d for d in os.listdir(base) if good(d) and "-visit" in d and not d.startswith("test-")), key=lambda d: os.path.getmtime(os.path.join(base, d, "save.pickle")), default=None)
 
 
+def worlds():
+    """The two places to go, Alderford and the first floor: the newest world of each, and which one is open now."""
+    base, live, got = os.path.join(ROOT, "recordings"), live_world(), {"village": None, "floor": None}
+    last = my_world()
+    for d in os.listdir(base):
+        if not re.fullmatch(r"[\w-]+", d) or d.startswith("test-") or not all(os.path.exists(os.path.join(base, d, f)) for f in ("save.pickle", "lore.json", "manifest.json")):
+            continue
+        if d != last and not re.match(r"(fresh|floor)\d+$", d) and "-visit" not in d:  # a season without the player
+            continue
+        try:
+            m = json.load(open(os.path.join(base, d, "manifest.json")))
+        except (OSError, ValueError):
+            continue
+        k, at = "floor" if m.get("floor") else "village", os.path.getmtime(os.path.join(base, d, "save.pickle"))
+        if d == last or not got[k] or got[k]["run"] != last and at > got[k]["at"]:
+            folk = [p for p in m.get("people", []) if p["race"] not in ("beast", "goblin") and p["died"] is None and p["left"] is None and not p["player"]]
+            got[k] = {"run": d, "at": at, "people": len(folk), "cleared": m.get("cleared"), "open": bool(live) and live.get("name") == d}
+    return {**got, "open": live and live.get("name")}
+
+
 TELLERS = {}  # the storytellers started from the page, by recording
 
 
@@ -126,6 +146,8 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/recordings":
             base = os.path.join(ROOT, "recordings")
             return self.reply([d for d in sorted(os.listdir(base)) if os.path.exists(os.path.join(base, d, "manifest.json"))])
+        if path == "/api/worlds":
+            return self.reply(worlds())
         if path == "/api/story":
             return self.reply(teller(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("run", [""])[0]))
         if path == "/api/models":
@@ -185,8 +207,14 @@ class Handler(SimpleHTTPRequestHandler):
                     TELLERS[run] = subprocess.Popen([sys.executable, os.path.join(ROOT, "sim", "story.py"), "--name", run, "--once"], stdout=log, stderr=log)
             return self.reply(teller(run))
         live = live_world()
-        if self.path == "/api/world" and d.get("fresh"):  # the old world stays among the recordings
-            run = my_world()
+        place = d.get("place") if d.get("place") in ("village", "floor") else None
+        there = worlds()[place] if place and self.path == "/api/world" else None
+        if there and not d.get("fresh") and live and live.get("name") != there["run"]:
+            live = close_world()
+            if live:
+                return self.reply({"error": "The other world doesn't want to close."}, 500)
+        if self.path == "/api/world" and (d.get("fresh") or place and not there):  # the old world stays among the recordings
+            run = there["run"] if there else "" if place else my_world()
             try:
                 seed = json.load(open(os.path.join(base, run, "manifest.json")))["seed"]
             except (OSError, ValueError, KeyError, TypeError):
@@ -194,9 +222,9 @@ class Handler(SimpleHTTPRequestHandler):
             live = close_world()
             if live:
                 return self.reply({"error": "The old world doesn't want to close."}, 500)
-            args = ["--fresh", str(seed)]
+            args = ["--floor" if place == "floor" else "--fresh", str(seed)]
         elif self.path == "/api/world":
-            run = my_world()
+            run = there["run"] if there else my_world()
             if not run and not live:
                 return self.reply({"error": "There is no world yet. Start one with: python3 sim/run.py --days 2 --minds qwen --name first"}, 400)
             args = ["--name", run]

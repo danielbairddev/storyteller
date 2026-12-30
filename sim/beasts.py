@@ -101,7 +101,11 @@ class Beasts:
                 continue
             self.show_beast(p, t)
             q = self.quarry(p, t)
-            if q and p.health < k["flees"]:
+            if self.level and "stays" not in k and self.haven(p.x, p.y):  # too close to people's fires
+                a = next((s for s in self.wild_spots(p.lair[1]) if math.dist(s, (p.x, p.y)) < 60), None)
+                p.lair = a or p.lair
+                yield from self.steps(p, p.lair, k["haste"] * .8, "Keeping away from the fire")
+            elif q and p.health < k["flees"]:
                 p.mood = "away"
                 x, y, _ = self.at(q, t)
                 a = math.atan2(p.y - y, p.x - x) + r.uniform(-.6, .6)
@@ -125,8 +129,10 @@ class Beasts:
         """Whom it goes for: whoever hurt it last and is still around, or else whoever has come too close. It leaves children and those who lie on the ground alone."""
         k = BEASTS[p.beast]
         close = [(math.hypot(x - p.x, y - p.y), q.id, q) for q, x, y, act in self.near(p.x, p.y, t, 24, (p.id,)) if not q.wild and q.age >= 13 and not self.captive(q, t) and ("stays" not in k or math.dist((x, y), p.lair) < k["stays"])]
+        if self.level and "stays" not in k:
+            close = self.outside(p, close, t)
         hurt = [c for c in close if t - p.foes.get(c[1], -9) < 1.5]
-        after = [(t - s, i, q) for i, s in p.foes.items() if t - s < .8 and (q := self.by_id(i)).alive and not q.wild and not self.captive(q, t) and math.dist(self.at(q, t)[:2], (p.x, p.y)) < 32 and "stays" not in k]  # it goes to where the arrow came from, seen or not
+        after = [(t - s, i, q) for i, s in p.foes.items() if t - s < .8 and (q := self.by_id(i)).alive and not q.wild and not self.captive(q, t) and math.dist(self.at(q, t)[:2], (p.x, p.y)) < 32 and "stays" not in k and not (self.level and self.haven(*self.at(q, t)[:2]))]  # it goes to where the arrow came from, seen or not
         if k.get("picks") and (some := [c for c in hurt or close if c[0] < k["far"]]):  # nobody can count on it going for somebody else
             return random.Random(f"{p.id} {t:.3f} who").choice(sorted(some, key=lambda c: c[1]))[2]
         return min(hurt or after or [c for c in close if c[0] < (k["far"] if p.mood == "angry" else k["near"])], default=(0, 0, None))[2]

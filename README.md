@@ -56,7 +56,7 @@ Recording again without --resume or a new --name replaces the "village" recordin
 
 ## Your world
 
-Open http://localhost:8420. It opens the same world every time, right where you left it, and you walk in as a new traveller, come back as yourself, or take over a villager.
+Open http://localhost:8420 and choose a world: Alderford, a village, or the first floor, a land with monsters and a boss. Each opens right where you left it, and you walk in as a new traveller, come back as yourself, or take over a villager.
 
 - Villagers choose everything they do themselves. Each one is told only what they see, hear, feel and remember, picks an action, and the engine carries it out.
 - Walk with WASD, the arrow keys or by clicking. Hold Shift to run.
