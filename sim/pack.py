@@ -221,7 +221,7 @@ class Pack(Goods):
         """What came of a trip, in words."""
         h, p.haul = p.haul or {}, {}
         far = h.pop("dragged", 0)
-        return (f" You have {self.in_words(h)} from it with you." if h else "" if far else " You came back with nothing.") + (f" You dragged the rest of a deer to the granary, food for {days(far)}." if far else "")
+        return (f" You have {self.in_words(h)} from it with you." if h else "" if far else " You got nothing from it.") + (f" You dragged the rest of a deer to the granary, food for {days(far)}." if far else "")
 
     def load_up(self, p, t, what, home):
         """Fill the pack from the granary, the woodpile beside it, or the shelves at home. Returns what happened, in words."""

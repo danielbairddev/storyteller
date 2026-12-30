@@ -709,7 +709,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             if len(mem) < (6 if p.digest else 8) and not any(alike(m["text"], q["text"]) for q in mem):
                 mem.append(m)
         mem.sort(key=lambda m: (not m["old"], m["t"]))
-        out += self.lasting(p)
+        out += self.lasting(p) + self.loss_line(p, t)
         if mem:
             out.append("You remember:\n" + "\n".join(f"- ({self.ago(m)}) {m['text']}" for m in mem))
         bonds = sorted(((q, *p.bonds[q.id]) for q in kin if q.id in p.bonds and (q.id in ids or abs(p.bonds[q.id][0]) >= 3)), key=lambda b: (b[0].id not in ids, -abs(b[1])))[:7]
@@ -1039,6 +1039,8 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             yield from self.pause(p, .05, "stand", "Checking their load")
             return "You can't carry any more, so there is no point in gathering food. Put some of it in the granary, eat it or give it away first."
         words, laid, p.did_what, p.part, p.only = (why or "").lower(), "", [], None, None
+        if job == "explore":  # somewhere they have only heard of
+            p.aimed = {"place": next((k for k, q in p.places.items() if q["by"] and k.lower() in words), None)}
         no = self.aim_at(p, job, words) if job in ("farm", "forage", "fish", "wood", "hunt", "mine") and not words.startswith("helping ") else self.no_metal(p, words) if job == "craft" else ""
         if job == "build" and not words.startswith("helping "):
             no, new = self.plan_site(p, words)
@@ -1087,11 +1089,11 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             before = p.t
             if kind == "try" and p.plan is None:
                 p.plan = {"do": "try", "who": None, "about": why or "", "until": self.day, "tries": 0}
-            if not (yield from getattr(self, "do_" + kind)(p, max(end, p.t + (6.2 if job in ("explore", "hunt") else .6 if words.startswith("helping ") else .25 if job in ("craft", "mine", "fish") else 1.5)) if not n else end, low)):
+            if not (yield from getattr(self, "do_" + kind)(p, max(end, p.t + (6.2 if job == "hunt" else 1 if job == "explore" else .6 if words.startswith("helping ") else .25 if job in ("craft", "mine", "fish") else 1.5)) if not n else end, low)):
                 break
             self.practise(p, kind, p.t)
             n += 1
-            if p.t <= before or job in ("explore", "fish", "hunt", "try", "mine"):
+            if p.t <= before or job in ("fish", "try", "mine") or "dragged" in (p.haul or {}):
                 break
         if job == "try":
             p.plan = None

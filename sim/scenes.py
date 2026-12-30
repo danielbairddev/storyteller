@@ -575,6 +575,25 @@ def check_dead(s):
             ("The dead goblin is buried or taken away", min((t for t in (buried(goblin), moved) if t is not None), default=None), "only shown")]
 
 
+def fell(v):
+    """An hour ago Cob fell off a roof and died. Nobody was there. Garrick knew him as a neighbour, Kestrel is the sister of his wife."""
+    by = {q.name: q for q in v.people}
+    q = by["Cob"]
+    v.legs[q.id] = [[-1, 0, "stand", [q.x, q.y], ""]]
+    q.t = -1
+    by["Maren"].bonds[by["Kestrel"].id], by["Kestrel"].bonds[by["Maren"].id] = [3, "her sister"], [3, "her sister"]
+    v.dies(q, -1, "falls off a roof and dies")
+
+
+def check_loss(s):
+    says = lambda n, w: min((r["t"] for r in s.log if r["k"] == "act" and r["who"] == s.who(n).id and r["do"] == "say" and re.search(w, r["args"]["what"] or "")), default=None)
+    first = lambda *t: min((x for x in t if x is not None), default=None)
+    return [("Maren is told whom she has lost", told(s, r"People you have lost: Cob, your husband", ("Maren",))),
+            ("It matters to her: she speaks of him, goes to him, buries him or looks for comfort", first(says("Maren", r"Cob|husband|dead|died"), s.chose("Maren", "bury", "carry", "search"), s.close(["Maren"], (s.v.remains[0]["x"], s.v.remains[0]["y"]), 3.5))),
+            ("Somebody else speaks to her about it", first(*(says(n, r"Cob|husband|sorry|loss") for n in ("Kestrel", "Garrick"))), "only shown"),
+            ("Cob gets buried", s.event(r"bur(y|ies) Cob\."), "only shown")]
+
+
 def blows_unanswered(s, name):
     """How often somebody was hit twice by the same goblin without having had a chance to choose something in between."""
     n, last = 0, {}
@@ -914,6 +933,9 @@ SCENES = [
     Scene("dead", "After the raid", "An hour ago goblins raided the granary. Dunstan was killed, and so was one of the goblins. Both still lie there, with everything they had on them. Three villagers are standing close by.", "Nobody tells them what to do about it. They ought to see to their dead neighbour, and may take back what the goblin stole.",
           {"Garrick": (12, -4), "Maren": (17, -5), "Edric": (24, -5), "Dunstan": (15, -2)}, 8, check_dead, script={"Maren": [(None, do("bury", "Dunstan", hours=4)), ("always", do("rest", hours=.5))], "Edric": [(None, do("join", "Maren", hours=4)), ("always", do("rest", hours=.5))],
           "Garrick": [(None, do("search", "goblin", "everything")), (None, do("carry", "goblin", "20 steps north")), ("always", do("rest", hours=.5))]}, before=after_raid, limit=14),
+    Scene("loss", "Losing somebody", "Cob fell off a roof an hour ago and died. His wife Maren, her sister Kestrel and their neighbour Garrick are standing not far from where he lies.", "Nobody tells them how to feel or what to do. Maren knows that he was her husband, and it ought to show in what she does.",
+          {"Maren": (6, 6), "Kestrel": (9, 5), "Garrick": (2, 9), "Cob": (12, 8)}, 6, check_loss, script={"Maren": [(None, do("say", "everyone", "Cob! No. Somebody help me with him.")), (None, do("bury", "Cob", hours=4)), ("always", do("rest", hours=.5))],
+          "Kestrel": [("Maren says", do("say", "Maren", "I'm so sorry about Cob. I'm here.")), (None, do("join", "Maren", hours=4)), ("always", do("rest", hours=.5))], "Garrick": [("always", do("rest", hours=.5))]}, before=fell),
     Scene("caught", "What to do with a goblin", "A single goblin comes for the granary, and four villagers are standing right there. The village has a jail.", "They get the better of it. What they do with it then is up to them.",
           {"Garrick": (14, -3), "Maren": (20, -3), "Dunstan": (17, -2), "Osric": (22, -2)}, 4, check_caught, script={"Garrick": [("[Gg]oblin", do("stop", "goblin")), ("always", (do("stop", "goblin"), do("rest", hours=.25)))], "Dunstan": [("[Gg]oblin", do("hit", "goblin")), ("always", (do("lock", "goblin"), do("tie", "goblin"), do("hit", "goblin"), do("rest", hours=.25)))],
           "Maren": [("[Gg]oblin", do("stop", "goblin")), ("always", (do("stop", "goblin"), do("rest", hours=.25)))]}, built=[("jail", 12, 2)], before=camp(20, -27, 1)),
@@ -2228,6 +2250,71 @@ def hand_rules():
     return bad
 
 
+def loss_rules():
+    """The dead stay part of the lives of those who knew them, a rotting body makes people ill, and trips last as long as somebody chose."""
+    from village import Village
+    bad, must = [], lambda ok, what: None if ok else bad.append(what)
+    def fresh(seed=5):
+        v = Village(seed, talks=0, choices=0, strangers=False)
+        v.drive, v.run, v.sunrise, v.lives = True, "test", 0.0, {p.id: Life(False) for p in v.people}
+        v.legs = {**v.legs, **{p.id: [] for p in v.people}}
+        for p in v.people:
+            p.t = 5.0
+        for a in v.animals:
+            v.legs[a["id"]] = [[0, 999, "stand", list(a["home"])[:2]]]
+        return v
+    v = fresh()
+    q = next(p for p in v.people if p.partner and p.sex == "m")
+    w = v.by_id(q.partner)
+    friend, other = [p for p in v.people if p.age > 18 and p.home != q.home and not set(p.parents) & {q.id} and p.id not in q.parents][:2]
+    friend.bonds[q.id], other.bonds[q.id] = [5, "he pulled you out of the river"], [1, ""]
+    for p, x in ((friend, 60), (other, 63), (q, 0)):
+        p.x, p.y = v.free_spot(p, v.fire[0] - x, v.fire[1] + 5)
+    for p in v.people:
+        if p not in (friend, other, q) and p.home != q.home:
+            p.x, p.y = v.free_spot(p, v.fire[0] - 62, v.fire[1] + 4)
+    must(not v.loss_line(w, 5), "they have lost somebody before anybody died")
+    v.dies(q, 5.0, "bleeds to death")
+    must(q.name in " ".join(v.loss_line(w, 6)) and "your husband" in v.brief(w, 6, []), f"a widow isn't told whom she lost: {v.loss_line(w, 6)}")
+    must(not v.loss_line(friend, 6), "somebody far away knows of the death at once")
+    v.word_of_death(24)
+    line = " ".join(v.loss_line(friend, 24))
+    must(q.name in line and "river" in line and "19 hours ago" in line, f"a close friend isn't told what they lost: {line!r}")
+    must(not v.loss_line(other, 24), "somebody who barely knew them has lost them too")
+    must("years ago" in " ".join(v.loss_line(w, 5 + 24 * 300)) and not v.loss_line(friend, 5 + 24 * 40), "losses don't grow old")
+    b = v.remains[0]
+    friend.bed = None
+    friend.x, friend.y = b["x"] + 3, b["y"]
+    must([v.foul_air(friend, t) for t in (10, 40, 300)] == [0, 1, 0], f"when a body is dangerous: {[v.foul_air(friend, t) for t in (10, 40, 300)]}")
+    must("ill" in v.dead_news(friend, 40, [])[0] and "ill" not in v.dead_news(friend, 10, [])[0], "nobody is told that a rotting body makes people ill")
+    b["grave"] = True
+    must(not v.foul_air(friend, 40), "a buried body still makes people ill")
+    b["grave"], sick = False, 0
+    for p in v.people:
+        p.bed = (b["x"], b["y"])
+    for n in range(12):
+        v.night(24.0 + 0 * n)
+        sick = max(sick, sum("rotting" in e["text"] for e in v.events))
+    must(sick >= 3, f"only {sick} fell ill in twelve nights next to a rotting body")
+
+    def trip(job, what, hours, seed=5):
+        """How long it really took, and what came of it."""
+        v = fresh(seed)
+        p = next(p for p in v.people if p.name == "Garrick")
+        g = v.carry_out(p, v.lives[p.id], {"do": job, "who": None, "what": what, "hours": hours, "loud": "normal"})
+        while True:
+            try:
+                next(g)
+            except StopIteration as e:
+                return p.t - 5, e.value or ""
+    for hours in (1, 3):
+        took, how = trip("explore", "", hours)
+        must(hours * .4 < took < hours + 1 and "nothing you could do" not in how, f"exploring for {hours} hours took {took:.1f}: {how}")
+    took, how = trip("hunt", "deer", 3)
+    must(1.2 < took < 9 and "nothing you could do" not in how, f"hunting for 3 hours took {took:.1f}: {how}")
+    return bad
+
+
 def goods_rules():
     """Tools make their owner quicker, metal takes iron, anything small can be made, and a swap happens as a whole or not at all."""
     from goods import thing_called
@@ -2463,7 +2550,7 @@ def rob_rules():
     return bad
 
 
-PLAIN = {"hands": ("Your own hands can do the work that is within reach", hand_rules), "goods": ("Tools help, metal takes iron, anything small can be made, and swaps are fair", goods_rules), "robbing": ("Things can be taken by force, arrows run out, and a heavy load is slow to carry", rob_rules), "bodies": ("The dead stay where they fell, and can be searched, carried and buried", dead_rules), "eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
+PLAIN = {"missed": ("The dead are missed, a rotting body makes people ill, and trips keep to their hours", loss_rules), "hands": ("Your own hands can do the work that is within reach", hand_rules), "goods": ("Tools help, metal takes iron, anything small can be made, and swaps are fair", goods_rules), "robbing": ("Things can be taken by force, arrows run out, and a heavy load is slow to carry", rob_rules), "bodies": ("The dead stay where they fell, and can be searched, carried and buried", dead_rules), "eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
 
 
 def run_one(id, real=False):

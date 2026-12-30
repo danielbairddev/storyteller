@@ -46,6 +46,7 @@ class Person:
     diary, news = (), ()  # what they did and noticed lately
     shown, shown_at, struck_at = None, 0, -9.0  # their state as last written down for whoever is watching, and when they were last struck
     hurt_by = {}  # who has gone for them: since when, when last, and how often
+    lost, widow_of = {}, None  # the dead they know of and when they heard, and the husband or wife who died
     wild, mood, felt, blows, goal_spot, foes, last_seen = False, None, None, 0, None, {}, {}  # a goblin, what it is up to, how it was when it last looked, how many it has hit in this raid, where the food is, and who hit or grabbed it when
     loot = {}  # what they took from somebody by force and still have: {that person: (what, when)}
     arrows = None  # how many they have. None: nobody has counted yet
@@ -1100,7 +1101,7 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
                 p.haul["dragged"] = rest
                 return True
             yield from self.go(p, self.fire[0] + 2, self.fire[1] + 1, "Carrying meat home")
-        else:
+        elif not self.drive:
             yield from self.go(p, self.fire[0] + 2, self.fire[1] + 1, "Coming home with nothing")
         return True
 
@@ -1115,8 +1116,10 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
 
     def do_explore(self, p, end, low):
         heard = [k for k, q in p.places.items() if q["by"]]
-        far = lambda q: math.hypot(q[0] - p.x, q[1] - p.y) / SPEED * 2.4 < end - p.t
-        for k in heard:
+        back = 1.2 if self.drive else 2.4  # nobody has to be home by dark any more
+        far = lambda q: k is not None and k == named or math.hypot(q[0] - p.x, q[1] - p.y) / SPEED * back < end - p.t
+        k, named = None, (p.aimed or {}).get("place") if self.drive else None
+        for k in sorted(heard, key=lambda k: k != named) if named else heard:
             q = p.places[k]
             spot = next(((x + .5, y + .6) for r in range(6) for x in range(int(q["x"]) - r, int(q["x"]) + r + 1) for y in range(int(q["y"]) - r, int(q["y"]) + r + 1) if 0 < x < W and 0 < y < H and self.cost[y][x]), None)
             if spot and far(spot):
@@ -1128,10 +1131,11 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
                     del p.places[k]
                     self.remember(p, p.t, f"{p.name} went to look for the {k} but could not find it.", 3)
                 return True
+        k = None
         q = self.edge_of_map(p, end)
         if not q or not far(q) or not (yield from self.go(p, *q, "Walking out past the places they know")):
             return False
-        yield from self.stay(p, p.t + .8, "explore", "Looking over country they've never seen")
+        yield from self.stay(p, p.t + (.3 if self.drive else .8), "explore", "Looking over country they've never seen")
         return True
 
     # ---- hunger, illness, birth and death -------------------------------------
@@ -1184,6 +1188,8 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
 
     def night(self, t0):
         r = self.r
+        if self.drive:
+            self.word_of_death(t0 + 24)
         for p in self.alive():
             if p.ill:
                 p.ill -= 1
@@ -1194,6 +1200,9 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
                 p.ill = r.randint(4, 11)
                 p.grave = r.random() < (.2 if p.frail or p.age < 5 else .11)  # a few fevers are the dangerous kind
                 self.event(t0 + 21, f"{p.name} falls {'badly ' if p.grave else ''}ill.", 2, p.bed, (p.id,))
+            elif self.drive and (foul := self.foul_air(p, t0 + 21)) and r.random() < min(.3, .12 * foul):
+                p.ill, p.grave = r.randint(4, 9), r.random() < .08
+                self.event(t0 + 21, f"{p.name} falls {'badly ' if p.grave else ''}ill from a dead body that is rotting close by.", 3, p.bed, (p.id,))
             if p.health <= 0:
                 self.die(p, t0 + 23.5, "starves" if p.hunger > 70 else "dies of a fever")
             elif r.random() < self.old_age(p):

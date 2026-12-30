@@ -747,6 +747,7 @@ class LiveVillage(Village):
                 "goals": [g["what"] + (f" (for {g['for']})" if g["for"] else "") for g in p.goals],
                 "body": "ill" if p.ill else "very hungry" if p.hunger > 45 else "hungry" if p.hunger > 15 else "weak" if p.health < 50 else "well", "think": self.thinking,
                 "bonds": [[q.id, q.name, FEEL[f], why] for q, f, why in sorted(((q, *p.bonds[q.id]) for q in self.alive() if q.id in p.bonds), key=lambda b: -abs(b[1]))[:12] if f],
+                "lost": [f"{q.name}{', ' + kin + ',' if kin else ''} died {when}." for q, kin, when, *_ in self.losses(p, p.t)] if self.drive else [],
                 "mem": [[self.ago(m), m["text"], names.get(m["src"]) if m["src"] else None, m["w"]] for m in sorted(p.mem, key=lambda m: (m["old"], -m["t"]))]}
 
     # ---- coming and going --------------------------------------------------------------------------

@@ -36,7 +36,7 @@ Good places to help.
 - **People think a building is finished too early** (Minds, #120): Better: whoever leads a job is told what is still missing when they call it done too early, and the test page shows both what they said and what really stands. People still say it to each other.
 - **"Call everyone together" proves little** (Tests, #126): It passes easily, so it says little about whether villagers can be won over. It needs a harder version.
 
-## Next (10)
+## Next (8)
 
 Agreed, not started.
 
@@ -48,8 +48,6 @@ Agreed, not started.
 - **Compare thinking levels for decisions** (Qwen, #61): Off, low and medium on the same moments: quality and waiting time. Runs when nobody is playing.
 - **Should the world live on while you're away?** (Player, #65): Today it stands still. It could run at full speed until you come back.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
-- **Seeing a dead friend changes how people feel** (Combat, #149): They notice and remember a body, and it is up to Qwen what they make of it. It does not yet change their mood or their health, and nobody gets ill from a body that is left lying.
-- **Hunting and exploring ignore the hours somebody chose** (Minds, #165): The trip takes as long as it takes, sometimes hours longer than chosen. The chosen hours should count, like they do for fishing now.
 
 ## Later (9)
 
@@ -75,7 +73,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (115)
+## Built (117)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -178,6 +176,7 @@ These work, and wait for the owner to try them or decide something.
 - **Name rooms, places and building sites in your own words** (Minds, #146)
 - **The humming ruins can be solved** (World, #147)
 - **Arrows run out** (Combat, #148)
+- **The dead are missed, and a rotting body makes people ill** (Combat, #149)
 - **A diary without repetition** (Minds, #150)
 - **Going along with somebody works both ways** (Minds, #151)
 - **People know how a large building is coming along** (Minds, #152)
@@ -192,3 +191,4 @@ These work, and wait for the owner to try them or decide something.
 - **Binding wounds and breaking free work in a crowd** (Combat, #162)
 - **Speech bubbles you can see through** (Player, #163)
 - **Fishing lasts as long as somebody chose** (Minds, #164)
+- **Hunting and exploring last as long as somebody chose** (Minds, #165)

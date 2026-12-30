@@ -154,7 +154,7 @@ class Sight:
     def edge_of_map(self, p, end):
         """A reachable tile on the edge of what someone knows, near enough to be home by dark."""
         from village import SPEED
-        reach = (end - p.t) / 2.3 * SPEED
+        reach = (end - p.t) / (1.3 if self.drive else 2.3) * SPEED
         for _ in range(260):
             a, d = self.r.uniform(0, math.tau), self.r.uniform(14, max(16, min(85, reach)))
             x, y = int(p.x + math.cos(a) * d), int(p.y + math.sin(a) * d)

@@ -208,7 +208,10 @@ class Arms:
         self.after_death(q, t)
         self.fell_dead(q, t)
         self.let_dead_go()
+        if by:
+            self.learn_death(by, q, t)
         for w, *_ in self.near(q.x, q.y, t, 26, (q.id, by.id if by else "")):
+            self.learn_death(w, q, t)
             self.remember(w, t, f"{by.name} killed {q.name} in a fight." if by else f"{q.name} {how.replace('bleeds', 'bled')}.", 5)
             if not by:
                 self.strike(w, t, f"You see {q.name} die of the wounds.")

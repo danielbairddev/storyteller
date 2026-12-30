@@ -165,6 +165,7 @@ function inside(p, f, house, who) {
     (q.goals?.length ? `<h3>Goals</h3>${q.goals.map(g => `<p>${A.esc(g)}</p>`).join("")}` : "") + (q.digest ? `<h3>What has happened to them</h3>${q.digest.story.map(w => `<p>${A.esc(w)}</p>`).join("")}<h3>What they have learned</h3>${q.digest.learned.map(w => `<p>${A.esc(w)}</p>`).join("")}` : "") + row("Next step", q.plan) + row("Wants", q.want) + row("Fears", q.fear) + row("Hides", q.secret) + row("Is", q.nature) +
     `<h3>Close by</h3>${f.map(c => `<button class="who" data-walk="${c.p.id}"><span>${A.esc(c.p.name)}</span><span>${c.a.act === "gone" ? "out of sight" : c.a.act === "sleep" ? "asleep" : c.d < 3.4 ? "talk" : `${Math.round(c.d)} m, walk over`}</span></button>`).join("") || `<p class="soft">Nobody in sight.</p>`}` +
     (q.bonds.length ? `<h3>How they feel about people</h3>` + q.bonds.map(([, n, feel, why]) => `<div class="mem">${A.esc(cap(feel))} <b>${A.esc(n)}</b>${why ? `<small>${A.esc(why)}</small>` : ""}</div>`).join("") : "") +
+    (q.lost?.length ? `<h3>People they have lost</h3>${q.lost.map(w => `<p>${A.esc(w)}</p>`).join("")}` : "") +
     (q.mem.length ? `<h3>What they remember</h3>` + mem.map(([when, text, src, w]) => `<div class="mem w${w}"><small>${A.esc(cap(when))}${src ? `, from ${A.esc(src)}` : ""}</small>${A.esc(text)}</div>`).join("") + (q.mem.length > 10 ? `<button data-mem>${allMem ? "Show fewer" : `Show all ${q.mem.length}`}</button>` : "") : "") +
     (q.story ? `<h3>Their life so far</h3><p>${A.esc(q.story)}</p>` : "");
 }

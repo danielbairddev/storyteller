@@ -1334,10 +1334,10 @@
   },
   {
    "id": 149,
-   "status": "next",
+   "status": "built",
    "area": "Combat",
-   "title": "Seeing a dead friend changes how people feel",
-   "note": "They notice and remember a body, and it is up to Qwen what they make of it. It does not yet change their mood or their health, and nobody gets ill from a body that is left lying.",
+   "title": "The dead are missed, and a rotting body makes people ill",
+   "note": "People close to somebody who died are told whom they lost and how they felt about them. A body left lying for a day can make those near it ill. New test case: Losing somebody.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -1478,10 +1478,10 @@
   },
   {
    "id": 165,
-   "status": "next",
+   "status": "built",
    "area": "Minds",
-   "title": "Hunting and exploring ignore the hours somebody chose",
-   "note": "The trip takes as long as it takes, sometimes hours longer than chosen. The chosen hours should count, like they do for fishing now.",
+   "title": "Hunting and exploring last as long as somebody chose",
+   "note": "They used to stop after one try or take as long as they took. A hunt that has begun is still finished.",
    "stage": 3,
    "updated": "2026-12-29"
   }

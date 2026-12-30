@@ -85,9 +85,15 @@ Every person always keeps their own mind and is never simulated in less detail. 
 - What people forage, fish or hunt goes into their pack. The others only get to eat it once it is in the granary or handed over. A deer is too big for a pack, so the rest is dragged to the granary.
 - The player has buttons for eating, giving, loading up and unloading, under "What you carry".
 - **Work by hand** (`jobs` in `sim/player.py`): under "What you can do here", the player gets a button for each piece of work within reach. Fields, trees, wild food, iron ore, fishing, building sites, ruins, the workshop, and things like wells and benches. The rules are the same as for villagers, and nothing outdoors works in a storm. Walking off stops it.
-- Fishing lasts as long as somebody chose, for villagers too. It used to take over six hours whatever they chose. The catch goes into the pack bit by bit, so stopping early keeps it. Hunting and exploring still take as long as the trip takes, whatever hours were chosen.
+- Fishing lasts as long as somebody chose, for villagers too. It used to take over six hours whatever they chose. The catch goes into the pack bit by bit, so stopping early keeps it. Exploring and hunting go on for the hours somebody chose too, but a hunt that has begun is finished.
 - A heavy load slows people down: from about half a full load on, down to two thirds of their pace with everything they can carry. They are told so.
 - **Taking things by force** (`rob`): whoever stands next to somebody can try to take what they name. From somebody who is held, tied or down they get all of it. From somebody on their feet they get one thing at most, and it can fail: strength decides. Armour can't be pulled off anybody who stands. Everyone who sees it remembers, and it counts against the thief's name. They can tell as long as the thief still has it. Taking it back the same way doesn't count as robbing.
+
+## Losing somebody
+- Whoever knows that somebody close has died keeps being told who it was to them, when it happened and how they felt about them. Before, the dead vanished from everything a villager was told. A widow only read "Family: none living".
+- People at home hear of a death at once, others when they see the body, and everybody else about half a day later.
+- After a day a body starts to rot. People who live or stay within 12 steps can fall ill from it until it is buried or only bones are left. Whoever sees such a body is told so.
+- What the prompt tells them: only these facts. It doesn't say they should grieve or bury anybody.
 
 ## Tools, iron and swaps
 The rules are in `sim/goods.py`.

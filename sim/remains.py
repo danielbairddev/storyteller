@@ -5,11 +5,14 @@ import math
 import re
 
 from lay import way
+from mind import FEEL
 from pack import FOOD, days
 
 NEAR = 16            # steps from which a body is noticed
 DIG = 2.0            # hours it takes one person to dig a grave
 SMELLS, BONES = 24, 240
+ROT = 12             # steps within which a rotting body can make people ill
+CLOSE = 4            # a bond this strong counts as somebody close
 ABOUT = {
     "search": 'search: go through the things of the dead body in "who". You take what you name in "what", such as "the axe", "food" or "everything". With null you only look',
     "carry": 'carry: pick up the dead body in "who" and lay it down at the place in "what"',
@@ -18,7 +21,7 @@ ABOUT = {
 
 
 def state(hours):
-    return "only bones are left" if hours > BONES else "it smells of rot" if hours > SMELLS else ""
+    return "only bones are left" if hours > BONES else "it smells of rot, which can make people who live or stay close to it ill" if hours > SMELLS else ""
 
 
 class Remains:
@@ -35,6 +38,9 @@ class Remains:
         if not self.drive:
             return
         x, y, _ = self.at(q, t) if self.legs.get(q.id) else (q.x, q.y, "")
+        for w in self.alive():  # those at home with them hear of it straight away, the others when they see the body or word gets round
+            if w.home == q.home:
+                self.learn_death(w, q, t)
         self.remains = (*self.remains, {"id": q.id, "name": q.name, "wild": bool(q.wild), "x": x, "y": y, "t": t, "by": None, "dug": 0.0, "at": None, "grave": False})
         self.shift_dead(t)
 
@@ -59,6 +65,7 @@ class Remains:
         here, out = self.dead_here(p), []
         for d, b in here:
             q = self.by_id(b["id"])
+            self.learn_death(p, q, t)
             self.remember(p, t, f"{p.name} saw the dead body of {b['name']}.", 1 if b["wild"] else 4, key="body " + b["id"])
             had = f"you have looked through what is on it: {self.belongings(q)}" if p.id in b.get("looked", ()) else ""
             bits = [f"died {self.back(t - b['t'])}", state(t - b["t"]), f"with {self.on_show(q)}" if self.on_show(q) and not had else "", had, f"a grave for it is {round(b['dug'] / DIG * 100)}% dug" if b["dug"] else ""]
@@ -71,6 +78,46 @@ class Remains:
             where = "a spot beside the other graves" if self.graves() else "open ground close to where it lies"
             lines.append("You can also choose:\n" + "\n".join("- " + ABOUT[k].replace("{where}", where) for k in also))
         return lines
+
+    # ---- losing somebody ------------------------------------------------------------------------------------------
+    def learn_death(self, p, q, t):
+        """From now on they know that somebody they knew is dead."""
+        if not q.wild and q is not p and q.id not in p.lost:
+            p.lost = {**p.lost, q.id: round(t, 2)}
+
+    def word_of_death(self, t):
+        """After half a day everybody in the village has heard who died."""
+        for b in self.remains:
+            if not b["wild"] and 12 < t - b["t"] < 60:
+                for p in self.alive():
+                    if not p.wild and not p.player:
+                        self.learn_death(p, self.by_id(b["id"]), t)
+
+    def losses(self, p, t):
+        """Those close to them who have died, as (who, what they were to them, when, how they felt)."""
+        out = []
+        for i in p.lost:
+            q = self.by_id(i)
+            if q is None or q.alive or q.died is None:
+                continue
+            f, why = (*p.bonds.get(i, [0, ""]), "")[:2]
+            him, days = "him" if q.sex == "m" else "her", (t - q.died) / 24
+            kin = ("your husband" if q.sex == "m" else "your wife") if i == p.widow_of else ("your father" if q.sex == "m" else "your mother") if i in p.parents else ("your son" if q.sex == "m" else "your daughter") if p.id in q.parents else ""
+            if not kin and (abs(f) < CLOSE - 1 or days > 24):
+                continue
+            when = self.back(t - q.died) if days < 24 else "more than a season ago" if days < 96 else "years ago" if days >= 192 else "a year ago"
+            felt = f"you {self.you(FEEL[f]).replace('would do', 'would have done')} {him}" if f else ""
+            out.append((q, kin, when, felt, why, days))
+        return sorted(out, key=lambda l: (not l[1], l[5]))[:4]
+
+    def loss_line(self, p, t):
+        some = [f"{q.name}{', ' + kin + ',' if kin else ''} died {when}{' (' + felt + (': ' + why if why and why not in ('married', 'a parent', 'their child') else '') + ')' if felt else ''}" for q, kin, when, felt, why, _ in self.losses(p, t)]
+        return ["People you have lost: " + "; ".join(some) + "."] if some else []
+
+    def foul_air(self, p, t):
+        """How many rotting bodies lie close to where they live or are."""
+        spots = [(p.x, p.y)] + ([p.bed] if p.bed else [])
+        return sum(b["by"] is None and not b["grave"] and SMELLS < t - b["t"] < BONES and any(math.hypot(b["x"] - x, b["y"] - y) < ROT for x, y in spots) for b in self.remains)
 
     def on_show(self, q):
         """What can be seen on somebody without going through their things."""

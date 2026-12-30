@@ -170,7 +170,7 @@ class Kin:
     def after_death(self, p, t):
         q = self.by_id(p.partner) if p.partner else None
         if q and q.alive:
-            q.partner, q.widowed = None, self.day
+            q.partner, q.widowed, q.widow_of = None, self.day, p.id
         if p.due is not None:
             p.due = None
         self.forget_dead(p, t)
