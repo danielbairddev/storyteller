@@ -88,6 +88,23 @@ class Desk:
             self.tell()
 
 
+class Pulse:
+    """Whether a model that has work to do gets anywhere. It can hang while the desktop still answers, and then every slot looks busy."""
+    LONG = 30  # seconds without a single new word in any slot
+
+    def __init__(self):
+        self.last, self.at = None, 0.0
+
+    def see(self, slots, now):
+        """slots: as the desktop describes them. Gives how many seconds nothing has moved, or 0 if that is too short to mean anything."""
+        words = lambda s: (n[0] if isinstance(n := s.get("next_token"), list) and n else n or {}).get("n_decoded")
+        busy = [s for s in slots if s.get("is_processing")]
+        look = [(s.get("id"), s.get("id_task"), words(s)) for s in busy]
+        if look != self.last or not busy or any(w is None for *_, w in look):
+            self.last, self.at = look, now
+        return round(now - self.at) if now - self.at >= self.LONG else 0
+
+
 def key_of(kind, name):
     """What is paused or put first as one thing. All test cases go together."""
     return kind if kind in ("tests", "world") else name

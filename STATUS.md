@@ -38,7 +38,7 @@ Good places to help.
 - **"Call everyone together" proves little** (Tests, #126): It passes easily, so it says little about whether villagers can be won over. It needs a harder version.
 - **People join others who aren't doing anything** (Decisions, #210): Two thirds of all "join" choices pick somebody who is only standing about, resting or tagging along with somebody else. Then both do nothing, although the thought behind it is often about building. Showing what everybody is doing in the list of choices was measured and hardly helped.
 
-## Next (10)
+## Next (11)
 
 Agreed, not started.
 
@@ -52,6 +52,7 @@ Agreed, not started.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
 - **A second floor behind the gate** (World, #176): The gate opens when the giant dies, but nothing lies behind it yet.
 - **Keep more of Qwen's slots busy** (Recording, #188): A recording uses about a third of what Qwen could do. The next question could go out before somebody finishes what they are doing, and be asked again if something happens in between.
+- **The settlers and the bench** (Tests, #217): Both failed last time. To be played again with the memory change, once Qwen writes again.
 
 ## Later (10)
 
@@ -78,7 +79,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (160)
+## Built (163)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -240,3 +241,6 @@ These work, and wait for the owner to try them or decide something.
 - **A test goes on while somebody is still helping** (Tests, #211)
 - **See and control what Qwen is working on** (Qwen, #212)
 - **Speak and act at the same time** (Decisions, #213)
+- **A panel shows what a recording is waiting for** (Viewer, #214)
+- **The pages say when Qwen is stuck** (Qwen, #215)
+- **Chatter no longer crowds out memories** (Minds, #216)

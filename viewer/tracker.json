@@ -1916,6 +1916,42 @@
    "note": "Talking and working are separate decisions, so somebody who agrees and gets to work looks just like somebody who ignores you. In the smith test Edda gave up on the hoe while Dunstan was already breaking iron for it. Tried on 12 moments: with a place for words, 10 of 14 people who got to work also said something. Now any choice can come with a few words. Only somebody waiting for an answer stops for them, unless it is a shout. Being tried in the test cases.",
    "stage": 4,
    "updated": "2026-12-30"
+  },
+  {
+   "id": 214,
+   "status": "built",
+   "area": "Viewer",
+   "title": "A panel shows what a recording is waiting for",
+   "note": "When playback catches up with a recording that is still being made, a panel names who is still deciding, for how long, and why: thinking, in line for a slot, paused, or the desktop is out of reach. Recordings started before this only show how many decisions are open.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 215,
+   "status": "built",
+   "area": "Qwen",
+   "title": "The pages say when Qwen is stuck",
+   "note": "The desktop can answer while the model writes nothing. After 30 seconds without a new word the start page and the panel say so.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 216,
+   "status": "built",
+   "area": "Minds",
+   "title": "Chatter no longer crowds out memories",
+   "note": "People keep the last few remarks others made to each other, and those about them. They also see that something was finished not long ago.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 217,
+   "status": "next",
+   "area": "Tests",
+   "title": "The settlers and the bench",
+   "note": "Both failed last time. To be played again with the memory change, once Qwen writes again.",
+   "stage": 4,
+   "updated": "2026-12-30"
   }
  ]
 }

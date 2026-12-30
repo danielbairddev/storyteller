@@ -517,6 +517,33 @@ function artView() {
 }
 $("artopen").onclick = () => { $("art").hidden = false; setPlay(false); artView(); }; $("artclose").onclick = () => { $("art").hidden = true; }; $("sheets").onclick = e => { const b = e.target.closest("button"); if (b) { sheet = +b.dataset.n; artView(); } };
 
+// ---- waiting for the recording ------------------------------------------------------------------------
+// Playback has caught up with a recording that is still being made: say whom its clock is waiting for, and why that takes so long.
+const waits = { on: false, since: 0, busy: false };
+const STAGE = { line: "waiting for a free slot", thinking: "Qwen is deciding", paused: "paused on the start page", offline: "the desktop can't be reached. It keeps trying" };
+async function waiting() {
+  const end = scene ? M?.upto : M?.end, gap = end - t, going = M && !live && M.upto != null && !M.complete && !M.stopped;
+  if (!going || !(gap < (waits.on ? .15 : .03))) { waits.on = false; waits.since = 0; $("waits").hidden = true; return; }
+  waits.since ||= performance.now(); if (performance.now() - waits.since < 600 || waits.busy) return;
+  waits.busy = true;
+  try {
+    const r = await fetch(`/recordings/${rec}/waits.json`), d = r.ok ? await r.json() : null, now = Date.parse(r.headers.get("Date")) / 1000 || Date.now() / 1000;
+    const line = await json("/api/jobs").catch(() => null);
+    waits.on = true; paintWaits(d, now, line);
+  } catch { /* the page's own server is gone, and the rest of the page says so */ } finally { waits.busy = false; }
+}
+function paintWaits(d, now, board) {
+  const long = s => s < 90 ? `${Math.max(0, Math.round(s))} s` : `${Math.round(s / 60)} min`, el = $("waits"), at = d ? d.hour : M.upto, when = `The recording has got to ${dateOf(at)}, ${hourOf(at)}, and you have seen all of it.`;
+  const row = q => `<li class="${q.at === "offline" ? "bad" : ""}"><span>${esc(q.who || "The village")}<small>${STAGE[q.at]}${q.at === "thinking" && q.what ? ` ${esc(q.what)}` : ""}${q.go > 1 ? `. Asked again, because ${q.go > 2 ? "two answers" : "one answer"} couldn't be used` : ""}</small></span><time>${long(now - q.asked)}</time></li>`;
+  const stale = d && now - d.at > 8, holds = d?.open.filter(q => q.holds) || [], rest = d?.open.filter(q => !q.holds) || [], names = holds.map(q => q.who).filter(Boolean);
+  const title = !d ? "Waiting for the recording" : stale ? "The recorder has gone quiet" : holds.some(q => q.at === "paused") ? "The recording is paused" : names.length === 1 ? `Waiting for ${names[0]}` : names.length ? `Waiting for ${names.length} people` : "Working out what happens next";
+  const others = board?.jobs.filter(j => j.key !== (d?.key || rec) && j.quick > 0) || [], mine = !d && board?.jobs.find(j => j.key === rec), s = board?.slots?.quick, stuck = s?.[2], slots = stuck ? `<p><strong>Qwen seems to be stuck.</strong> It hasn't written a word for ${long(stuck)}, although ${s[1]} of its slots are busy. The model on the desktop may need a restart. Nothing is lost, and the recording carries on by itself.</p>` : s && s[0] && (!d || d.open.some(q => q.at === "line")) ? `<p>${s[1]} of ${s[0]} slots on the desktop are busy${others.length ? `. Also using them: ${others.map(j => j.key === "tests" ? `the test cases (${j.quick})` : j.key === "world" ? `the world you walk in (${j.quick})` : `${esc(j.key)} (${j.quick})`).join(", ")}` : ""}.</p>` : "";
+  const few = at => { const l = rest.filter(q => q.at === at).map(q => q.who || "the village"); return l.length ? l.slice(0, 5).map(esc).join(", ") + (l.length > 5 ? ` and ${l.length - 5} more` : "") : ""; }, also = [["thinking", "Also deciding, without holding it up yet"], ["line", "Next, once a slot is free"]].map(([k, w]) => few(k) && `<p>${w}: ${few(k)}.</p>`).join("");
+  const older = d ? "" : `<p>${mine?.paused ? "It is paused on the start page." : M.waiting ? `${esc(M.waiting.for)} can't be reached. It carries on by itself.` : mine?.quick || mine?.waiting ? `Qwen is working on ${mine.quick} of its decisions, and ${mine.waiting} are waiting for a free slot.` : "It is working out what happens next."}</p><p>It was started before recordings could say whom they are waiting for. It will from the next time it is started.</p>`;
+  el.innerHTML = `<h2>${esc(title)}</h2><p>${when}</p>${stale ? `<p>It last reported ${long(now - d.at)} ago.</p>` : `${older}${holds.length ? `<ul>${holds.slice(0, 6).map(row).join("")}</ul>` : ""}${slots}${also}`}`;
+  el.style.bottom = `${$("bar").offsetHeight + 12}px`; el.hidden = false;
+}
+
 // ---- start -------------------------------------------------------------------------------------------------
 (async () => {
   if (live) { document.body.classList.add("live"); resize(); setSpeed(1); const h = await live.start({ $, esc, json, at, isAlive, isFolk, ageOf, jobOf, clock, dateOf, mind, view: s => { const a = live.where(); return mind.view(a.x, a.y, mind.rangeAt(nightless(t) ? 12 : t, s.day.sky, season(t) === 3), map, s.wall, S.v); }, screen: (x, y) => [sx(x), sy(y)], size: () => [W, H], state: () => S, now: () => t, set: m => { m.byId = Object.fromEntries(m.people.map(p => [p.id, p])); M = m; }, events: l => { events = l; }, eyes: v => { if (v !== undefined) eyes = v; return eyes; }, all: v => { showThoughts = v; }, panel, select: id => { tab = "people"; sel = { p: id }; panel(true); }, cam, tall: () => map?.h ?? 0, follow: id => { sel = { p: id }; follow = true; panel(true); }, free: all => { follow = false; if (all) sel = null; if (all) panel(true); } }); map = h.map; t = h.now; cam.x = map.village[0]; cam.y = map.village[1]; cam.z = 40; resize(); requestAnimationFrame(frame); return; }
@@ -525,7 +552,7 @@ $("artopen").onclick = () => { $("art").hidden = false; setPlay(false); artView(
   if (!live && !scene) for (let n = 0; n < 40 && !chunks.get(Math.floor(t / M.chunkHours)); n++) { chunkAt(t); await new Promise(r => setTimeout(r, 100)); } if (!live && !scene && M.floor) toFolk();
   if (!live && !scene) { linger = localStorage.getItem("slowtalk") === "on"; paintSlow(); }
   askTeller(); setInterval(() => readStory().catch(() => { }), 8000);
-  setInterval(() => { if (!M.complete) refresh().catch(() => { }); }, scene ? 800 : 3000);
+  setInterval(() => { if (!M.complete) refresh().catch(() => { }); }, scene ? 800 : 3000); setInterval(waiting, 500);
   Object.assign(window, { dbg: { cam, set: v => t = v, get t() { return t; }, get M() { return M; }, setPlay, setSpeed, linger: v => linger = v, select: id => { sel = { p: id }; follow = true; panel(true); },
     inner: on => { if (on === inner) return; inner = on; if (on && !sel) tab = "acts"; if (sel?.p) part = "told"; document.body.classList.toggle("inner", on); resize(); fitScene(); panel(true); }, stats: () => { const s = world(t), a = performance.now(); for (let i = 0; i < 20; i++) render(s, .016); return +((performance.now() - a) / 20).toFixed(1); } } });
 })().catch(e => { $("date").textContent = "Could not load the recording"; console.error(e); });

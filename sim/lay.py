@@ -70,7 +70,8 @@ class Lay:
                 continue
             if any(seen(i, j) for i, j in ((b["x"], b["y"]), (b["x"] + b["w"] - 1, b["y"]), (b["x"], b["y"] + b["d"] - 1), (b["x"] + b["w"] - 1, b["y"] + b["d"] - 1), (x, b["y"] + b["d"] - 1))):
                 empty = " (nobody is in it)" if b["kind"] == "jail" and b["p"] >= 1 and not any(q.cell == b["id"] for q in self.bodies()) else ""
-                marks.append((far(x, y), f"{self.building_id(b)}{' (unfinished)' if b['p'] < 1 else empty} {spot(x, y)}"))
+                state = " (unfinished)" if b["p"] < 1 else empty or (f" (finished {self.back(t - b['ready'])})" if t - b.get("ready", -99) < 12 else "")
+                marks.append((far(x, y), f"{self.building_id(b)}{state} {spot(x, y)}"))
         marks = sorted(marks)[:7]
         things, had, trees = [], set(), []
         for d, i, o in self.things_near(p, bits, 40):

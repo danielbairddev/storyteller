@@ -268,8 +268,10 @@ def qwen(system, prompt, effort, spare=0):
 def post(host, body, place, timeout):
     req = urllib.request.Request(host + "/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
     try:
+        stage("line")
         with jobs.HERE.asking("large" if host == PLAN else "quick") as seated, place:
             seated()
+            stage("thinking")
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 d = json.load(r)
     except urllib.error.HTTPError as e:
@@ -369,6 +371,16 @@ class No(str):
     """Why an answer can't be used. Whoever gave it is told, and answers again."""
 
 
+HERE = threading.local()  # the request this thread is busy with
+WHAT = {"act": "what to do next", "design": "how to build it", "digest": "what stays in their memory", "year": "what they make of their life", "why": "why something went wrong"}
+
+
+def stage(at):
+    """Write down how far this thread's request has got: line, thinking, paused or offline."""
+    if row := getattr(HERE, "row", None):
+        row.update(at=at, since=time.time())
+
+
 PAUSED = "it was paused on the start page"  # the reason a recording gives for standing still
 
 
@@ -379,6 +391,7 @@ class Model:
         self.kind, self.path, self.n, self.limit, self.on_wait, self.retry = kind, os.path.join(folder, "asks.jsonl"), used, limit, on_wait, retry
         self.fresh, self.reused, self.bad, self.seconds, self.tokens = 0, 0, 0, 0.0, 0
         self.saved, self.stuck, self.lock = [], 0, threading.Lock()
+        self.open, self.blocks = {}, None  # the requests that aren't answered yet, and the one the recording's clock is standing still for
         self.boiling = set()  # whose memories are being boiled down right now
         if os.path.exists(self.path):
             for line in open(self.path):
@@ -394,13 +407,62 @@ class Model:
             if self.on_wait and (before == 0 or self.stuck == 0):
                 self.on_wait(why)
 
-    def one(self, system, prompt, effort, check):
+    def noted(self, job):
+        """Keep a request on the list of what is still open, for the page that shows what a recording is waiting for."""
+        who, kind = re.match(r"YOU ARE ([^,\n]+)", job[1]), job[1].rsplit("KIND:", 1)
+        row = {"who": who and who[1].strip(), "what": WHAT.get(kind[1].split()[0] if len(kind) > 1 and kind[1].split() else ""), "large": deep(job[2]), "asked": time.time(), "at": "line", "since": time.time(), "go": 1}
+        with self.lock:
+            self.open[id(row)] = row
+        return row
+
+    def forget(self, row):
+        with self.lock:
+            self.open.pop(id(row), None)
+
+    def waits(self):
+        """What is still open right now, those the clock waits for first and the longest wait first."""
+        with self.lock:
+            rows = [{**r, "holds": self.blocks == "all" or self.blocks == k} for k, r in self.open.items()]
+        return sorted(rows, key=lambda r: (not r["holds"], r["asked"]))
+
+    hour = None  # how far the recording is, once somebody follows it
+
+    def follow(self, hour):
+        """Write down every second how far the recording is and what it is waiting for, for whoever is watching it."""
+        first, self.hour = self.hour is None, hour
+        if first:
+            threading.Thread(target=self.report, daemon=True).start()
+
+    def report(self):
+        path = os.path.join(os.path.dirname(self.path), "waits.json")
+        while self.hour is not None:
+            jobs.write(path, {"at": round(time.time(), 1), "hour": round(self.hour, 3), "key": jobs.HERE.key, "open": self.waits()})
+            time.sleep(1)
+        with contextlib.suppress(OSError):
+            os.remove(path)
+
+    def unfollow(self):
+        """The recording is over, so there is nothing to wait for."""
+        self.hour = None
+        with contextlib.suppress(OSError):
+            os.remove(os.path.join(os.path.dirname(self.path), "waits.json"))
+
+    def one(self, system, prompt, effort, check, row=None):
+        HERE.row = row or self.noted((system, prompt, effort))
+        try:
+            return self.until(system, prompt, effort, check)
+        finally:
+            self.forget(HERE.row)
+            HERE.row = None
+
+    def until(self, system, prompt, effort, check):
         """Ask until the answer is usable, at most three times. Being offline doesn't count as a try."""
         t0, tokens, bad, again, no, held = time.time(), 0, 0, "", [], jobs.HERE.held()
         took = lambda: max(0.0, time.time() - t0 - (jobs.HERE.held() - held))
         for go in range(3):
             waited = False
             if self.kind == "qwen" and jobs.HERE.paused():
+                stage("paused")
                 self.wait(1, PAUSED)
                 jobs.HERE.hold()
                 self.wait(-1)
@@ -409,6 +471,7 @@ class Model:
                     text, k = self.call(system, prompt + again, effort)
                     break
                 except Offline as e:
+                    stage("offline")
                     if not waited:
                         self.wait(1, str(e))
                     waited = True
@@ -422,6 +485,7 @@ class Model:
             if got and not isinstance(got, No):
                 return got, took(), tokens, bad, no
             bad += 1
+            HERE.row["go"] = go + 2
             again = "\n\n" + (f"Your last answer did nothing. {got} Choose again. Reply with one JSON object only." if got else "Your last answer could not be read. Reply with one JSON object only, with exactly the keys asked for.")
             no.append(str(got) if got else f"It could not be read: {text[:700]}")
         return None, took(), tokens, bad, no
@@ -455,6 +519,7 @@ class Model:
         if self.kind != "qwen":
             q["res"] = self.one(*job)
             return q
+        q["row"] = self.noted(job)
         if self.outbox is None:
             self.outbox = queue.Queue(), queue.Queue()
             for box, n in zip(self.outbox, (8, 2)):
@@ -467,7 +532,7 @@ class Model:
         while True:
             q = box.get()
             try:
-                q["res"] = self.one(*q["job"])
+                q["res"] = self.one(*q["job"], q["row"])
             except Exception as e:
                 q["res"] = e
             q["done"].set()
@@ -478,8 +543,10 @@ class Model:
             self.reused += 1
         else:
             if self.kind == "qwen":
+                self.blocks = id(q["row"])
                 while not q["done"].wait(.5):  # wake up now and then, so a stop signal is noticed
                     pass
+                self.blocks = None
             if isinstance(q["res"], Exception):
                 raise q["res"]
             got, sec, tok, bad, no = q["res"]
@@ -512,6 +579,7 @@ class Model:
                 self.workers = qwen_slots()
             if self.limit is not None and self.fresh + len(todo) > self.limit:
                 raise Enough()
+            self.blocks = "all"
             if self.workers > 1 and len(todo) > 1:
                 ex = cf.ThreadPoolExecutor(self.workers)
                 try:
@@ -520,6 +588,7 @@ class Model:
                     ex.shutdown(wait=False, cancel_futures=True)
             else:
                 res = [self.one(*jobs[i]) for i in todo]
+            self.blocks = None
             rows = {i: self.saved[base + i] for i in range(len(jobs)) if i not in todo}
             for i, (got, sec, tok, bad, no) in zip(todo, res):
                 out[i] = got

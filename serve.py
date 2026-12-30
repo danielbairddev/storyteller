@@ -177,22 +177,23 @@ def cases():
             + [{"id": k, "title": t, **done.get(k, {})} for k, (t, _) in scenes.PLAIN.items()]}
 
 
+PULSE = {"/slots": jobs.Pulse(), "/plan/slots": jobs.Pulse()}
 SLOTS = {"at": 0.0, "got": None, "lock": threading.Lock()}
 
 
 def slots():
-    """How many slots the two models have on the desktop and how many are busy, whoever is using them. None if it can't be reached."""
-    def count(url):
-        with urllib.request.urlopen(url, timeout=3) as r:
+    """How many slots the two models have on the desktop, how many are busy, whoever is using them, and for how long they have been stuck. None if it can't be reached."""
+    def count(path):
+        with urllib.request.urlopen(base + path, timeout=3) as r:
             d = json.load(r)
-        return [len(d), sum(bool(s.get("is_processing")) for s in d)]
+        return [len(d), sum(bool(s.get("is_processing")) for s in d), PULSE[path].see(d, time.time())]
     with SLOTS["lock"]:
         if time.time() - SLOTS["at"] > 1.5:  # several open pages ask only once
             base = compare.model.address().rstrip("/").removesuffix("/v1")
             try:
-                got = {"quick": count(base + "/slots"), "large": [0, 0]}
+                got = {"quick": count("/slots"), "large": [0, 0, 0]}
                 try:
-                    got["large"] = count(base + "/plan/slots")
+                    got["large"] = count("/plan/slots")
                 except (OSError, ValueError, TypeError, AttributeError):  # the larger model isn't loaded
                     pass
             except (OSError, ValueError, TypeError, AttributeError):

@@ -68,6 +68,9 @@ def alike(a, b):
 SAID = re.compile(r'(\w+)[^"]*? to ([^":]+): "(.+?)"')
 
 
+OVERHEARD = 4  # this many remarks between others stay in somebody's mind
+
+
 def said_before(lines):
     """The same lines, where whoever says much the same to somebody once more has that pointed out. Exact repeats are counted elsewhere."""
     out, told = [], {}
@@ -441,6 +444,13 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
         L.diary.append((t, what))
         L.past = [*L.past, *L.diary[:-14]][-3 * MANY:]  # if nobody answers for long, the oldest is lost
         L.diary = L.diary[-14:]
+
+    @staticmethod
+    def fade_talk(p, L):
+        """What others said to each other is the first thing people forget, or it pushes out what they did themselves. The last few remarks stay, and those about them."""
+        idle = [i for i, (_, w) in enumerate(L.diary) if (m := SAID.match(w)) and m[1] != "You" and m[2] not in ("you", "everyone") and not re.search(rf"\b{re.escape(p.name)}\b", m[3])]
+        gone = set(idle[:-OVERHEARD])
+        L.diary = [w for i, w in enumerate(L.diary) if i not in gone]
 
     def once_each(self, old, t):
         """What happened, oldest first. What happened several times in the same words is told once, where it happened last.
@@ -942,6 +952,7 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
         sees = sorted(self.near(p.x, p.y, t, 24, (p.id,)), key=lambda q: math.hypot(q[1] - p.x, q[2] - p.y))
         for n in L.news:
             self.jot(L, t, n)
+        self.fade_talk(p, L)
         just = L.just = [*L.again, *L.news]
         L.news, L.again, L.unread = [], (), False
         self.look(p, p.x, p.y, t)  # whatever they are told they can see, they know

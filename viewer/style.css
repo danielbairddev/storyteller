@@ -101,3 +101,5 @@ details summary{cursor:pointer;margin:14px 0 6px;color:var(--accent)}
 /* A recording: the timeline gets a row of its own, so that going back and forth is easy */
 body:not(.live):not(.scene) #bar{flex-wrap:wrap;height:104px;align-content:center;gap:8px}body:not(.live):not(.scene) #line{order:-1;flex:0 0 100%;margin:0;height:30px;box-sizing:border-box}body:not(.live):not(.scene) #status{margin-left:auto}
 body:not(.live):not(.scene) #map,body:not(.live):not(.scene) #side{height:calc(100vh - 104px)}
+#waits{position:fixed;left:14px;bottom:74px;width:330px;max-width:calc(100vw - 28px);max-height:46vh;overflow:auto;box-sizing:border-box;background:#1d211cf2;border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+#waits h2{font-size:15px;margin:0 0 2px}#waits p{margin:2px 0 6px;color:var(--soft);font-size:13px}#waits ul{list-style:none;margin:6px 0 0;padding:0}#waits li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid var(--line)}#waits li small{display:block;color:var(--soft)}#waits li.bad small{color:var(--bad)}#waits time{color:var(--soft);white-space:nowrap;font-variant-numeric:tabular-nums}

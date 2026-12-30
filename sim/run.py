@@ -103,6 +103,8 @@ def main():
                 record.open_piece(v)
             for _ in range(min(chunk - v.day % chunk, end - v.day)):
                 for now in v.hours():
+                    if model:
+                        model.follow(now)
                     if model and time.time() > look:
                         t = time.time()
                         record.glimpse(v, out, n, round(now, 3))
@@ -131,6 +133,8 @@ def main():
     except Exception:  # a mistake in the program. Say so on the page, instead of looking busy forever
         traceback.print_exc()
         stopped, state["broken"] = "Broke off because of a mistake in the program.", True
+    if model:
+        model.unfollow()
     if os.path.exists(os.path.join(out, "run.pid")):
         os.remove(os.path.join(out, "run.pid"))
     if stopped:

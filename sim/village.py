@@ -1023,6 +1023,8 @@ class Village(Spirits, Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
         self.leave_timber(b, max(0, load))
         if b["p"] < 1 and b.get("placed", 0) >= total:
             b["p"] = 1
+            if self.drive:
+                b["ready"] = round(p.t, 3)
             self.event(p.t, f"The {name} is finished.", 3, self.door_of(b), (p.id,))
             self.stays_with(p, p.t, "built", f"finished the {name}")
             self.settled(p, b)
