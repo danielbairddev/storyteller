@@ -39,7 +39,7 @@ Good places to help.
 - **"Call everyone together" proves little** (Tests, #126): It passes easily, so it says little about whether villagers can be won over. It needs a harder version.
 - **People join others who aren't doing anything** (Decisions, #210): Two thirds of all "join" choices pick somebody who is only standing about, resting or tagging along with somebody else. Then both do nothing, although the thought behind it is often about building. Showing what everybody is doing in the list of choices was measured and hardly helped.
 
-## Next (10)
+## Next (9)
 
 Agreed, not started.
 
@@ -52,7 +52,6 @@ Agreed, not started.
 - **Should the world live on while you're away?** (Player, #65): Today it stands still. It could run at full speed until you come back.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
 - **A second floor behind the gate** (World, #176): The gate opens when the giant dies, but nothing lies behind it yet.
-- **Keep more of Qwen's slots busy** (Recording, #188): A recording uses about a third of what Qwen could do. The next question could go out before somebody finishes what they are doing, and be asked again if something happens in between.
 
 ## Later (10)
 
@@ -77,9 +76,9 @@ These work, and wait for the owner to try them or decide something.
 - **Your world: step in and out whenever you like** (Player, #19): http://localhost:8420 opens the same world every time. Leave and come back as yourself. Time stands still while nobody is there. If the program stops, it goes back to the start of that day.
 - **Possession: take over a villager** (Player, #20): Works: control them, read their thoughts and memories, ask what they would say, hand them back. Waiting for your feedback.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
-- **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
+- **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision. It is also the most promising way to make recordings faster.
 
-## Built (164)
+## Built (165)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -218,6 +217,7 @@ These work, and wait for the owner to try them or decide something.
 - **Read Qwen's answers when only the punctuation is wrong** (Decisions, #185)
 - **A page with the speed of the models** (Minds, #186)
 - **No blow without a breather** (Combat, #187)
+- **Find out what slows a recording down** (Recording, #188)
 - **Looking back on their life starts from what is really there** (Minds, #189)
 - **A recording that was stopped carries on exactly the same** (Recording, #190)
 - **Recordings and tests go on while you are playing** (Recording, #191)

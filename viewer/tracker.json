@@ -842,9 +842,9 @@
    "status": "you",
    "area": "Qwen",
    "title": "Choose how Qwen answers",
-   "note": "Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.",
+   "note": "Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision. It is also the most promising way to make recordings faster.",
    "stage": 3,
-   "updated": "2026-12-29"
+   "updated": "2026-12-30"
   },
   {
    "id": 95,
@@ -1685,10 +1685,10 @@
   },
   {
    "id": 188,
-   "status": "next",
+   "status": "built",
    "area": "Recording",
-   "title": "Keep more of Qwen's slots busy",
-   "note": "A recording uses about a third of what Qwen could do. The next question could go out before somebody finishes what they are doing, and be asked again if something happens in between.",
+   "title": "Find out what slows a recording down",
+   "note": "It isn't the free slots, so asking ahead was dropped. One person often has several decisions in a row, and writing each answer takes 3 to 10 seconds. The quick model writes about three times slower while the larger one is working. Running nothing else beside a recording should help, and so should answers in a fixed form (see 'Choose how Qwen answers').",
    "stage": 4,
    "updated": "2026-12-30"
   },
