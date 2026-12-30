@@ -99,6 +99,11 @@ class Eyes:
                 return False
         return True
 
+    def owner_in(self, p, name):
+        """Whether the person whose house they walked to is there, as far as they can see."""
+        q = next((q for q in self.alive() if q is not p and re.search(rf"\b{re.escape(q.name)}'s ", name, re.I)), None)
+        return "" if not q else f" {q.name} is here." if self.in_view(p, q, 9) else f" You don't see {q.name} here."
+
     def not_found(self, p, q):
         """What they tell themselves after looking for somebody in vain."""
         w = getattr(p, "looked", None) or []

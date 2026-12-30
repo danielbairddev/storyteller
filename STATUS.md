@@ -2,7 +2,7 @@
 
 Made from `viewer/tracker.json` by `python3 status.py`, so change the tracker and not this file. "You" means whoever is playing.
 
-## Being worked on (12)
+## Being worked on (13)
 
 Built or half built, and not proven yet.
 
@@ -18,6 +18,7 @@ Built or half built, and not proven yet.
 - **Build a castle, with one overseer** (Tests, #136): A long test case with one overseer who draws up the castle and hands out the work. With Qwen it reached 99% before time ran out. People lost many hours arguing over a block that was already in place, so now they can see for themselves.
 - **Get every test case green with Qwen** (Tests, #140): Each failed case is looked into, the simulation is improved, and the case is played again. Checks are not made easier.
 - **A second kind of world: climb the floors and beat the bosses** (World, #161): Inspired by Sword Art Online. Being built from the draft in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Death is final, but newcomers arrive now and then. People only know there is a gate in the north that nobody came back from. No levels or numbers on screen. Done so far: watching a world without being in it, the first monster, the boss in its hall, and the first floor as a world of its own. Next: let it run with Qwen and see whether people push north. After that, a second floor.
+- **The settlers and the promise** (Tests, #217): The bench passes now. The settlers are being played and are building a cottage. In the promise case the messenger found an empty house and wasn't told so. That is fixed, and it is being played again.
 
 ## Known problems (14)
 
@@ -38,7 +39,7 @@ Good places to help.
 - **"Call everyone together" proves little** (Tests, #126): It passes easily, so it says little about whether villagers can be won over. It needs a harder version.
 - **People join others who aren't doing anything** (Decisions, #210): Two thirds of all "join" choices pick somebody who is only standing about, resting or tagging along with somebody else. Then both do nothing, although the thought behind it is often about building. Showing what everybody is doing in the list of choices was measured and hardly helped.
 
-## Next (11)
+## Next (10)
 
 Agreed, not started.
 
@@ -52,7 +53,6 @@ Agreed, not started.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
 - **A second floor behind the gate** (World, #176): The gate opens when the giant dies, but nothing lies behind it yet.
 - **Keep more of Qwen's slots busy** (Recording, #188): A recording uses about a third of what Qwen could do. The next question could go out before somebody finishes what they are doing, and be asked again if something happens in between.
-- **The settlers and the bench** (Tests, #217): Both failed last time. To be played again with the memory change, once Qwen writes again.
 
 ## Later (10)
 
@@ -79,7 +79,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (163)
+## Built (164)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -244,3 +244,4 @@ These work, and wait for the owner to try them or decide something.
 - **A panel shows what a recording is waiting for** (Viewer, #214)
 - **The pages say when Qwen is stuck** (Qwen, #215)
 - **Chatter no longer crowds out memories** (Minds, #216)
+- **People are told why nothing came of it** (Minds, #218)

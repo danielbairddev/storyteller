@@ -246,6 +246,20 @@ class Labels:
         """The blocks somebody is putting in place at this moment, and who."""
         return {q.laying[1]: q for q in self.people if getattr(q, "laying", None) and q.laying[0] == b["id"]}
 
+    def why_no_block(self, p):
+        """Why somebody who came to build found nothing to put up."""
+        b = self.buildings[p.site] if p.site is not None and p.site < len(self.buildings) else None
+        if not b:
+            return ""
+        it, laid = f"The {b['kind']}", [q for q in self.being_laid(b).values() if q is not p]
+        if b["p"] >= 1:
+            return f"{it} is finished, so there was nothing left to build."
+        if laid and not b["todo"]:
+            return f"{it} isn't finished yet, but {' and '.join(q.name for q in laid)} {'is' if len(laid) == 1 else 'are'} putting up the last of it, so there was nothing left for you to put up."
+        if self.wood < 6:
+            return f"There isn't enough timber left to go on with the {b['kind']}."
+        return ""
+
     def next_picked(self, p, b):
         """Where the next block they chose is in the list of what is missing, None if they are all in place, or False if they didn't choose any."""
         if not getattr(p, "only", None):

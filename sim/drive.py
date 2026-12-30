@@ -1286,7 +1286,7 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
             yield from self.pause(p, .1, "stand", "Looking for something to do")
         if job == "build" and self.wood < 8:
             return "There is no timber left to build with. Somebody has to cut wood first."
-        return laid + (job == "wood" and self.why_not(only) or job == "farm" and self.why_no_plot(only) or f"You tried {doing}, but there was nothing you could do.")
+        return laid + (job == "wood" and self.why_not(only) or job == "farm" and self.why_no_plot(only) or job == "build" and self.why_no_block(p) or f"You tried {doing}, but there was nothing you could do.")
 
     def arrived(self, p, name):
         """Where they are after a walk. A thing on the land or a building site isn't named by the place around it, so it is said that they reached it."""
@@ -1454,6 +1454,8 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
             L.job = "build"
             got = yield from self.labour(p, L, "build", p.t + max(long, 1), f"helping {who.name}")
             L.job = ""
+            if not got.startswith("You spent"):  # there was nothing to lend a hand with
+                return got
             return f"You helped {who.name} build the {b['kind']}. " + got.replace("You spent", "It took you", 1).replace(" building.", ".", 1)
         if not (yield from self.walk_up(p, who, 5, f"Going over to join {who.name}")):
             return f"You couldn't find {who.name}.{self.not_found(p, who)}"
@@ -1650,7 +1652,7 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
         if (at := self.wall_meant(p, name.lower())) and at[0]["p"] < 1:  # what there is to do here
             b, side, no = at
             return f"You are at {f'the {side} wall' if side else f'block {no}'} of the {b['kind']} now. The {b['kind']} is {round(b['p'] * 100)}% done, {self.how_far(b)}.{behind}"
-        return f"You walked {'' if name[0].isdigit() or name.split()[0].lower() in WAYS else 'to '}{name}. {self.arrived(p, name)}{behind}"
+        return f"You walked {'' if name[0].isdigit() or name.split()[0].lower() in WAYS else 'to '}{name}. {self.arrived(p, name)}{behind or self.owner_in(p, name)}"
 
     def act_rest(self, p, L, c, who, end):
         yield from self.stay(p, end if not self.captive(p, p.t) else min(end, p.t + 1), "rest", "Sitting down for a rest" if not self.captive(p, p.t) else "Waiting, " + self.plight(p, p.t))

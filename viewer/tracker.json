@@ -1946,10 +1946,19 @@
   },
   {
    "id": 217,
-   "status": "next",
+   "status": "now",
    "area": "Tests",
-   "title": "The settlers and the bench",
-   "note": "Both failed last time. To be played again with the memory change, once Qwen writes again.",
+   "title": "The settlers and the promise",
+   "note": "The bench passes now. The settlers are being played and are building a cottage. In the promise case the messenger found an empty house and wasn't told so. That is fixed, and it is being played again.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 218,
+   "status": "built",
+   "area": "Minds",
+   "title": "People are told why nothing came of it",
+   "note": "They hear whether somebody is at home when they walk to their house, and why there was nothing left to build.",
    "stage": 4,
    "updated": "2026-12-30"
   }
