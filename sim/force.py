@@ -166,7 +166,8 @@ class Force:
             q.foes = {**q.foes, p.id: t}
         if not had and q.down <= t and sum(self.brawn(self.by_id(i)) for i in q.lunge) * self.r.uniform(.6, 1.5) <= self.brawn(q) * .85:
             self.strike(q, t, f"{p.name} tries to hold you, but you shake them off.")
-            return f"You tried to hold {q.name}, but {q.name} shook you off.", False
+            alone = len(q.lunge) < 2
+            return f"You tried to hold {q.name}{' on your own' if alone else ''}, but {q.name} shook you off.{' Two people who grab somebody at about the same time are much harder to shake off.' if alone else ''}", False
         q.grip = {**{w.id: q.grip[w.id] for w in had}, p.id: t + GRIP}
         self.loosen_grip(q, t)
         self.break_off(q, t)

@@ -141,7 +141,8 @@ The rules are in `sim/force.py`, and are the same for the player and for village
 - **Locked up:** a jail has to be built first (it is in `structures.py`). Anybody can open its door from outside, so letting somebody out is a decision too.
 - **Killing:** fists alone only knock somebody down. Killing somebody who is helpless is a decision of its own, and everybody who sees it remembers.
 - **Never stuck:** whoever is held can always struggle, talk or leave the character. Ropes and the jail door give way after a number of tries.
-- Joining somebody who is holding a person means helping to hold. Joining somebody who is beating a person does nothing by itself: they are told what it would mean, and choose. Enemies in a war and goblins are the exception.
+- Joining somebody who is holding a person means helping to hold. Joining somebody who is beating a person does nothing by itself: they are told what it would mean, and choose. Enemies in a war and goblins are the exception. The description of joining says that it never holds anybody back.
+- Whoever is shaken off when they tried alone is told that two people at about the same time are much harder to shake off.
 - Whoever is tied up is described as not in the jail yet, and an empty jail as empty, so that a false rumour doesn't settle it.
 - People are told the facts that decide it: that a hold does not last, how many more hands it takes, and that there is a jail. They are not told to use it.
 
