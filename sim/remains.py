@@ -207,6 +207,8 @@ class Remains:
         b = self.corpse(p, c["who"])
         if not b:
             return "There is no dead body here to bury."
+        if b["by"] == p.id:  # they have it on their shoulder already
+            self.lay_down(p, p.t)
         if not b["at"]:
             words = c["what"] or ""
             spot = self.find_place(p, words) if words and not re.search(r"\bhere\b|where (he|she|it|they)", words.lower()) else None

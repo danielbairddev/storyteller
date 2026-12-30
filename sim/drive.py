@@ -35,6 +35,7 @@ from peoples import RACES, TONGUES, hears
 
 PATIENCE = .9  # village hours somebody waits for the player to answer
 REACH = {"quiet": 2.2, "normal": 8, "shout": 32}
+HOW_FAR = re.compile(r" The [^.]{1,40} is \d+% done, [^.]*\.")
 WORK = {"farm": "working the fields", "forage": "gathering wild food", "fish": "fishing", "hunt": "hunting", "wood": "cutting wood", "build": "building", "craft": "mending tools", "watch": "keeping watch", "explore": "exploring", "try": "trying something out"}
 LASTING = {*WORK, "rest", "join", "play"}  # what people go on with when a new day begins
 LOW = 5  # days of food in the granary below which people start to worry
@@ -363,7 +364,9 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         L.diary = L.diary[-14:]
 
     def once_each(self, old, t):
-        """What happened, oldest first. What happened several times in the same words is told once, where it happened last."""
+        """What happened, oldest first. What happened several times in the same words is told once, where it happened last.
+        How far a building was hours ago is left out: they are told how far it is now, and two lists of what is missing contradict each other."""
+        old = [(a, HOW_FAR.sub("", w) if t - a > .5 and '"' not in w else w) for a, w in old]
         times, last = {}, {}
         for i, (a, w) in enumerate(old):
             times[w], last[w] = times.get(w, 0) + 1, i
@@ -1228,6 +1231,9 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             mark = self.named(does["who"]) if does.get("who") else None
             if does["do"] == "break" and "break" in self.war_choices(p, p.t, []):
                 return (yield from self.act_break(p, L, c, None, end))
+            if does["do"] in ("hit", "shoot") and mark and mark is not p and mark.alive and mark not in self.enemies(p, p.t):  # taking part in a beating is nothing to decide for them
+                yield from self.pause(p, .05, "stand", f"Standing by {who.name}")
+                return f"{who.name} is attacking {mark.name}, so going along with {who.name} would mean attacking {mark.name} too. You haven't done anything yet. To attack {mark.name}, choose hit. To get hold of {who.name}, choose stop."
             if does["do"] in ("hit", "shoot") and mark and mark is not p and mark.alive:
                 return (yield from (self.act_shoot if does["do"] == "shoot" and "bow" in p.arms else self.act_hit)(p, L, c, mark, end))
             if does["do"] == "bury" and self.corpse(p, does["who"]):

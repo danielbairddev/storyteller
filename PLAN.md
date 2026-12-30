@@ -141,7 +141,8 @@ The rules are in `sim/force.py`, and are the same for the player and for village
 - **Locked up:** a jail has to be built first (it is in `structures.py`). Anybody can open its door from outside, so letting somebody out is a decision too.
 - **Killing:** fists alone only knock somebody down. Killing somebody who is helpless is a decision of its own, and everybody who sees it remembers.
 - **Never stuck:** whoever is held can always struggle, talk or leave the character. Ropes and the jail door give way after a number of tries.
-- Joining somebody who is holding a person means helping to hold.
+- Joining somebody who is holding a person means helping to hold. Joining somebody who is beating a person does nothing by itself: they are told what it would mean, and choose. Enemies in a war and goblins are the exception.
+- Whoever is tied up is described as not in the jail yet, and an empty jail as empty, so that a false rumour doesn't settle it.
 - People are told the facts that decide it: that a hold does not last, how many more hands it takes, and that there is a jail. They are not told to use it.
 
 ## Goblins
@@ -160,7 +161,7 @@ The rules are in `sim/eyes.py`. They only add facts that anybody standing there 
 - **Watching** somebody, a goblin or a place lasts as long as they chose. It ends early if a goblin comes close or gets out of sight. Without a target it is a walk round the village.
 - **Blocks:** when people talk about a numbered block and stand beside the building, they are told whether it is in place. Before, a village argued for days about a block that was there.
 - Whoever loses sight of a goblin notices when it comes back into view.
-- **No repetition:** what happened several times in the same words is told once, with how often. Twenty copies of "that block is in place" once hid everything else.
+- **No repetition:** what happened several times in the same words is told once, with how often. How far a building was hours ago is left out, since the current state is told anyway. Twenty copies of "that block is in place" once hid everything else.
 - **Going along with somebody** lasts as long as they chose. Two people who follow each other are told so at once, and "You see" says who is going along with whom.
 
 ## Weapons, wounds and castles

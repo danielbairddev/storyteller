@@ -60,7 +60,7 @@ class Force:
     def plight_seen(self, q, t):
         """The same for whoever is watching, with what could be done about it."""
         how, said = self.captive(q, t), self.plight(q, t)
-        return said + (f" after hitting people, {self.tying(q, t)}" if how == "held" and t - q.struck < 3 else ", can be locked in the jail" if how == "tied" and self.jail() else "")
+        return said + (f" after hitting people, {self.tying(q, t)}" if how == "held" and t - q.struck < 3 else ", but not in the jail yet, and can be locked in there" if how == "tied" and self.jail() else "")
 
     def jail(self):
         return next((b for b in self.buildings if b["kind"] == "jail" and b["p"] >= 1), None)

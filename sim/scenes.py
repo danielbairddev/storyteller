@@ -1516,7 +1516,11 @@ def force_rules():
         v.build_piece(d, job, 0)
     d["p"] = 1
     v.bind(a, q, 1.1)
+    b.x, b.y = d["x"] + d["w"] / 2, d["y"] + d["d"] + 3
+    v.look(b, b.x, b.y, 1.1)
+    must("not in the jail yet" in v.plight_seen(q, 1.1) and "jail (nobody is in it)" in " ".join(v.around(b, 1.1)), "nobody can tell that the jail is empty and that somebody tied up isn't in it")
     v.shut_in(a, q, 1.2)
+    must("jail (nobody" not in " ".join(v.around(b, 1.3)), "the jail is called empty with somebody in it")
     must(v.captive(q, 1.3) == "jail" and d["x"] < q.x < d["x"] + d["w"] and d["y"] < q.y < d["y"] + d["d"], "the jail doesn't hold anybody")
     q.down = -1
     v.release(b, q, 1.4)
@@ -1892,8 +1896,24 @@ def dead_rules():
     must(can() == ["lay", "bury"], f"the player's buttons with a body on the shoulder: {can()}")
     w.by_force("lay", x.id, 5.0)
     must(abs(w.remains[0]["x"] - me.x) < .1 and not w.remains[0]["by"], "the body isn't where the player laid it down")
+    w.by_force("lift", x.id, 5.0)
+    L, me.t, w.sunrise = w.lives[me.id], 5.0, 0
+    said = run(w.act_bury(me, L, {"who": x.name, "what": "", "hours": 4}, None, 9.0))
+    must(w.remains[0]["grave"] and not w.remains[0]["by"], f"a body that is on the shoulder already is never buried: {said}")
+    r = next(k for k in w.people if k.alive and k.age >= 20 and k not in (me, x))
+    h = next(k for k in w.people if k.alive and k.age >= 20 and k not in (me, x, r))
+    for k, dx in ((r, 1), (h, 2)):
+        k.x, k.y, k.t = *w.free_spot(k, me.x + dx, me.y), me.t
+        w.legs[k.id] = []
+    M = w.lives[h.id] = Life(False)
+    M.doing, M.choice, was = "hit", {"do": "hit", "who": r.name}, r.health
+    said = run(w.act_join(me, L, {"who": h.name, "what": "", "hours": 1}, h, me.t + 1))
+    must(r.health == was and "choose stop" in said, f"whoever joins somebody in the middle of a beating starts to hit as well: {said}")
     old = {"what": "get a second bridge built"}
     must(not goals.reason({"what": "get a second bridge built", "for": "no one"}, old) and goals.reason({"what": "Edric won't do it", "for": None}, old), "what counts as a reason to give up")
+    far = "You put up a wall block. The hall is 40% done, still missing: north wall 3 to 9, about 5 hours of work for one person."
+    lines = v.once_each([(1, far), (3.9, far)], 4)
+    must(lines[0].endswith("You put up a wall block.") and lines[1].endswith("one person."), f"how far a building was hours ago is still told: {lines}")
     lines = v.once_each([(1, "It is done."), (2, "It rains."), (3, "It is done.")], 4)
     must(len(lines) == 2 and "2 times" in lines[1] and "done" in lines[1], f"the same thing is told twice: {lines}")
     return bad

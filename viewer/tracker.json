@@ -851,7 +851,7 @@
    "status": "now",
    "area": "Minds",
    "title": "Villagers forget what they were just asked",
-   "note": "Better, not solved. Whoever is stopped on an errand is now told why they had set out, and that they haven't passed it on yet. Passing on a message worked in 3 of 3 tries. Bringing somebody back to the square is still hard: 1 of the last 3.",
+   "note": "Better, not solved. Whoever is stopped on an errand is told why they had set out, and that they haven't passed it on yet. In the last try somebody was found and brought back to the square, but that is one try: before, it worked in 1 of 3.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -1229,7 +1229,7 @@
    "status": "built",
    "area": "Combat",
    "title": "Bodies stay, can be searched and buried",
-   "note": "The dead stay where they fell, with their pack and armour. Villagers and you can search a body, carry it and bury it in a grave, and helpers make the digging quicker. After a day it smells, after ten days only bones are left. In the first try with Qwen, two villagers buried their neighbour together and then the goblin, without being told to.",
+   "note": "The dead stay where they fell, with their pack and armour. Villagers can search a body, carry it and bury it in a grave, and helpers make the digging quicker. When you stand beside one, you have buttons for the same. After a day it smells, after ten days only bones are left. In the first try with Qwen, two villagers buried their neighbour together and then the goblin, without being told to.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -1374,6 +1374,24 @@
    "area": "Minds",
    "title": "Nobody is ordered to make up a goal",
    "note": "Whoever had no goal was told to decide on one now, so people who had just been called to the fire invented a building job and left. Now they are only told that they can set one.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 154,
+   "status": "built",
+   "area": "Combat",
+   "title": "Joining somebody who beats a person is a choice of its own",
+   "note": "Going along with an attacker used to make people hit the victim too, even when they had meant to stop it. Now they hear what it would mean, and choose to hit, to hold the attacker back, or neither.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 155,
+   "status": "built",
+   "area": "Combat",
+   "title": "Everybody can see whether the jail is empty",
+   "note": "Somebody shouted that the attacker was locked up when he was only tied, and everyone believed it. Now people see that he is not in the jail yet and that nobody is in it.",
    "stage": 3,
    "updated": "2026-12-29"
   }
