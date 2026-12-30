@@ -372,6 +372,10 @@ class Village(Spirits, Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
                     return i, j
         return x, y
 
+    def speed_of(self, p):
+        """How many steps somebody makes in an hour right now."""
+        return SPEED * (.85 if p.child or p.frail else 1) * p.haste * self.hurry(p) * (self.slowed(p) if self.drive else 1)
+
     def go(self, p, x, y, why):
         """Walk to a point, going through doors rather than walls."""
         if self.drive and self.captive(p, p.t):
@@ -389,7 +393,7 @@ class Village(Spirits, Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
             return False
         pts = [(p.x, p.y)] + [(q[0] + .5, q[1] + .6) for q in mid[1:-1]] + [(x, y)]
         length = sum(math.hypot(q[0] - w[0], q[1] - w[1]) for w, q in zip(pts, pts[1:]))
-        dt = length / (SPEED * (.85 if p.child or p.frail else 1) * p.haste * self.hurry(p) * (self.slowed(p) if self.drive else 1))
+        dt = length / self.speed_of(p)
         t0 = p.t
         self.legs[p.id].append([round(p.t, 3), round(p.t + dt, 3), "walk", [round(c, 2) for q in pts for c in q], why])
         p.t, p.x, p.y = p.t + dt, x, y

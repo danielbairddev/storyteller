@@ -24,6 +24,14 @@ def bare(w):
     return re.sub(r"^(the|a|an) (?=\w)", "", w)
 
 
+class Choices(dict):
+    """The targets of every choice, together with what was already known not to work when they were asked."""
+    at = frozenset()       # places they are standing at
+    along = frozenset()    # people who are going along with them
+    picked = frozenset()   # bushes, trees and ore somebody is at, or has seen to today
+    sites = {}             # for each building site its blocks: {number: None if it is missing, or why nothing can be put there}
+
+
 class Targets:
     tags = None  # the number of every weapon that lies around
     taken = frozenset()  # what somebody is working on already
@@ -57,7 +65,12 @@ class Targets:
         fits = {"say": lambda q: not q.wild, "join": lambda q: not q.wild, "give": lambda q: not q.wild, "teach": lambda q: not q.wild, "court": lambda q: not q.wild and self.suits(p, q), "trade": lambda q: not q.wild and q.age >= 8 and not self.captive(q, t),
                 "tie": lambda q: self.can_tie(q, t) or self.captive(q, t) == "held", "lock": lambda q: q.tied and q.cell is None, "free": lambda q: self.captive(q, t) in ("held", "tied"), "kill": lambda q: self.helpless(q, t),
                 "rob": lambda q: not q.wild and self.belongings(q) != "nothing", "tend": lambda q: q.bleed}
-        can = {k: names([q for q in near if fits.get(k, lambda q: True)(q)]) for k in do if k in FOLK}
+        can = Choices({k: names([q for q in near if fits.get(k, lambda q: True)(q)]) for k in do if k in FOLK})
+        if "join" in can:
+            can.along = frozenset(w for w in can["join"] if self.goes_with(self.named(w), p))
+            can["join"] = {w: r for w, r in can["join"].items() if w not in can.along}
+        can.picked = frozenset(self.taken)
+        can.sites = {b["id"]: self.block_state(b) for b in self.buildings if b["p"] < 1} if "build" in do else {}
         if "say" in can:
             can["say"] = {ALL: ("all",), **can["say"]}
         if "tend" in can and p.bleed:
@@ -71,7 +84,8 @@ class Targets:
                 if k == "search":
                     can[k].update({r: ("w", r) for _, r in self.ruins_here(p) if not p.places[r].get("searched")})
             elif k == "go":
-                can[k] = places
+                can.at = frozenset(w for w, r in places.items() if self.right_at(p, r))
+                can[k] = {w: r for w, r in places.items() if w not in can.at}
             elif k == "watch":
                 can[k] = names(near)
             elif k == "explore":
@@ -161,11 +175,17 @@ class Targets:
         ref = next((r for w, r in have.items() if named in (bare(w), bare(say(w)))), None)
         if not ref and k == "tend" and named in ("me", "myself", "self", "you", p.name.lower()):
             ref = have.get(SELF)
+        if not ref and k == "go" and (at := next((w for w in can.at if named in (bare(w), bare(say(w)))), None)):
+            return No(f"You are there already: {'you are at home' if at == 'home' else 'you are standing at ' + say(at if at.startswith('the ') or at[0].isupper() else 'the ' + at)}. Going there changes nothing.{list_}")
+        if not ref and k == "join" and (at := next((w for w in can.along if named == bare(w)), None)):
+            return No(f"{at} is going along with you already and helps with whatever you do, so choose the work itself.{list_}")
+        if k == "build" and ref and ref[0] == "b" and (no := self.blocks_no(can.sites.get(ref[1]), self.buildings[ref[1]], what)):
+            return No(no)
         if ref and ref[0] != "o":
             return self.told_as(p, k, out, ref, next(w for w, r in have.items() if r == ref), what)
         nums = [(q[1].replace("bushe", "bush").replace("mushroom", "mushrooms"), q[2]) for q in NUMBERED.finditer(named)]
         if nums and k in ("wood", "forage", "mine", "farm", "go"):
-            return self.by_number(p, k, word, out, nums, what, list_)
+            return self.by_number(p, k, word, out, nums, what, list_, can.picked)
         if k == "go":
             way = re.fullmatch(rf"(?:(\d+) ?(?:steps?)?,? ?(?:to the )?)?({'|'.join(sorted(WAYS, key=len, reverse=True))})(?:,? (\d+)(?: ?steps?)?)?", named)
             if way:
@@ -218,7 +238,36 @@ class Targets:
             return {**out, "what": name if name[0].isupper() or name[-1].isdigit() else name if name.startswith("the ") else "the " + name, "ref": [*ref]}
         return {**out, "what": ref[1]}
 
-    def by_number(self, p, k, word, out, nums, what, list_):
+    def right_at(self, p, ref):
+        """Whether they are standing where "go" would take them."""
+        if ref == ("w", "home"):
+            return self.within(self.buildings[p.home], p.x, p.y)
+        if ref == ("w", "the village fire"):
+            return math.dist(self.fire, (p.x, p.y)) < 3.2
+        return ref[0] in ("b", "f") and math.dist(self.spot_of(p, ref), (p.x, p.y)) < 1.5
+
+    def goes_with(self, q, p):
+        """Whether q has chosen to go along with p and is doing so."""
+        M = self.lives.get(q.id) if q else None
+        return bool(M and M.doing == "join" and M.choice and self.named(M.choice["who"]) is p and M.gen and not M.held and not self.yours_now(q))
+
+    def block_state(self, b):
+        """Every block of a building site by its number: None if it is still missing, otherwise why nothing can be put there."""
+        left, laid = {tuple(j) for j in b["todo"]}, self.being_laid(b)
+        return {n: f"{laid[j].name} is putting it in place right now" if j in laid else None if j in left else "it is in place already" for j, n in self.block_numbers(b).items()}
+
+    def blocks_no(self, state, b, what):
+        """Why none of the blocks they named can be put in place, or None."""
+        mine = [n for n in self.blocks_meant(b, what or "") if n in (state or {})]
+        if not mine or any(state[n] is None for n in mine):
+            return None
+        why = {}
+        for n in mine:
+            why.setdefault(state[n], []).append(n)
+        left = [n for n, w in state.items() if w is None]
+        return f"Nothing can be put there. {' '.join(f'Block {ranges(l, 6)}: {w}.' for w, l in why.items())} " + (f"These blocks of the {b['kind']} are free to work on: {ranges(sorted(left), 8)}." if left else f"Somebody is at work on every block the {b['kind']} still needs.")
+
+    def by_number(self, p, k, word, out, nums, what, list_, busy=frozenset()):
         """Trees, bushes, ore and plots. Each number has to belong to what they call it, and to fit the job."""
         picked = []
         for kind, said in nums:
@@ -234,6 +283,8 @@ class Targets:
                     if o and self.changed.get(n - 1) in GONE:
                         return No(f"There is nothing left of {kind} {n}.{list_}")
                     picked.append((kind, n))
+        if k in ("forage", "wood") and picked and all(n - 1 in busy for _, n in picked):
+            return No(f"{' and '.join(f'{a} {n}' for a, n in picked[:3]).capitalize()} {'has' if len(picked) == 1 else 'have'} been seen to by somebody today, so there is nothing to get there now.{list_}")
         if not picked:
             return No(f"Name it by its number.{list_}")
         if k == "go":

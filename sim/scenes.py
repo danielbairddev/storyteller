@@ -1574,6 +1574,63 @@ def target_rules():
     return bad
 
 
+def known_beforehand():
+    """What the engine knows can't work is turned down at once, with the reason, and isn't offered. Nobody has to walk there first to find out."""
+    v, bad = Village(5, talks=0, choices=0, strangers=False), []
+    must = lambda ok, what: None if ok else bad.append(what)
+    v.drive, v.run, v.host, v.legs, v.taken, v.claimed, v.sunrise, v.weather, v.animals = True, "test", None, {q.id: [] for q in v.people}, set(), set(), 0, {"sky": "clear", "temp": 15, "wind": 0}, []
+    p, q, o = (next(x for x in v.people if x.name == n) for n in ("Osric", "Edda", "Cob"))
+    v.lives, v.convs = {x.id: Life(False) for x in v.people}, []
+    for w in v.people:
+        w.x, w.y, w.t = v.fire[0] - 60, v.fire[1] + 20, 0.0
+    p.x, p.y = v.door_of(v.buildings[6])
+    for w, x in ((q, 2), (o, 3)):
+        w.x, w.y = v.free_spot(w, p.x + x, p.y + 1)
+    site = {"id": len(v.buildings), "kind": "tower", "x": int(p.x) + 6, "y": int(p.y) + 6, "w": 3, "d": 3, "p": .3, "seen": True, "total": 9, "placed": 3, "stock": 20, "front": (p.x + 7, p.y + 9), "door": (p.x + 7, p.y + 8), "pantry": 0.0, "from": 0,
+            "todo": [("wall", int(p.x) + 6 + i, int(p.y) + 6, "stone") for i in range(9)]}
+    v.buildings.append(site)
+    v.block_numbers(site)
+    q.laying = (site["id"], site["todo"][5])
+    del site["todo"][:3]
+    L = v.lives[q.id]
+    L.doing, L.gen, L.choice = "join", iter(()), {"do": "join", "who": p.name}
+    v.legs = {w.id: [[0, 99, "stand", [w.x, w.y], "Standing about"]] for w in v.people}
+    v.look(p, p.x, p.y, p.t)
+    v.lives[p.id].diary = [(-.5, 'Cob shouts to everyone: "Goblins!"')]
+    v.set_up_camp(0)
+    _, prompt, _, check = v.act_job(p, v.lives[p.id])
+    ask = lambda do, target=None, what=None: check({"do": do, "target": target, "what": what, "hours": 1})
+    no = lambda got, *words: isinstance(got, model.No) and all(w in got for w in words)
+    lines = {k: l for l in prompt[prompt.find("TARGETS right now"):].split("\n") if ": " in l for k in l[2:].split(": ")[0].split(", ")}
+    must(" granary" not in lines["go"] and no(ask("go", "granary"), "there already") and not isinstance(ask("go", "the village fire"), model.No), f"somebody can walk to where they are standing: {ask('go', 'granary')}")
+    must("Edda" not in lines["join"] and "Cob" in lines["join"] and no(ask("join", "Edda"), "going along with you already"), "two people can go along with each other")
+    name = f"tower {site['id']}"
+    must(no(ask("build", name, "wall 2"), "in place already", "4 to 5, 7 to 9"), f"a block goes where one is already: {ask('build', name, 'wall 2')}")
+    must(no(ask("build", name, "block 6"), "Edda is putting it in place"), f"two people lay the same block: {ask('build', name, 'block 6')}")
+    must(all(not isinstance(ask("build", name, w), model.No) for w in ("wall 2 and 4", "", "the north wall")), "a missing block can't be put up")
+    must("no goblins in sight" in prompt, "with everybody talking about goblins, nobody is told that there are none here")
+    v.lives[p.id].diary = []
+    must("no goblins in sight" not in v.act_job(p, v.lives[p.id])[1], "goblins come up although nobody has mentioned them")
+    # a bush that was offered can be reached and picked, however few hours they chose, and one that was picked today isn't offered again
+    v.lives[q.id].gen = None
+    v.buildings.pop()
+    far = max((i for i, b in enumerate(v.objects) if b["k"] == "mushrooms" and v.known(p, b["x"], b["y"]) and v.still_picked(type("P", (), {"aimed": {"only": [i]}})(), (), 1)), key=lambda i: math.hypot(v.objects[i]["x"] - p.x, v.objects[i]["y"] - p.y))
+    got = v.act_job(p, v.lives[p.id])[3]({"do": "forage", "target": f"mushrooms {far + 1}", "what": None, "hours": .5})
+    must(not isinstance(got, model.No), f"mushrooms they know of are turned down: {got}")
+    walk = v.carry_out(p, v.lives[p.id], got)
+    v.lives[p.id].gen = walk
+    try:
+        while True:
+            next(walk)
+    except StopIteration as e:
+        pass
+    said = " ".join(w for _, w in v.lives[p.id].diary) + " ".join(v.lives[p.id].news)
+    must(far in v.taken and "nothing you could do" not in said, f"the way to the mushrooms was too long, and nobody said so: {said}")
+    _, prompt, _, check = v.act_job(p, v.lives[p.id])
+    must(no(check({"do": "forage", "target": f"mushrooms {far + 1}", "what": None, "hours": 2}), "seen to by somebody today"), "mushrooms can be picked twice on one day")
+    return bad
+
+
 def looking_back():
     """In a recording the larger model boils memories down and goes over the goals, while the village goes on. What happens meanwhile isn't lost."""
     v, bad = Village(5, talks=0, choices=0, strangers=False), []
@@ -2552,6 +2609,54 @@ def floor_rules():
     return bad
 
 
+def catching_up():
+    """Whoever goes after somebody on the move heads for where their paths meet, looks up every few steps, and never walks right past them."""
+    bad = []
+    must = lambda ok, what: None if ok else bad.append(what)
+    v = Village(5, talks=0, choices=0, strangers=False)
+    v.drive, v.run, v.lives, v.animals = True, "test", {}, []
+    p, q = v.people[0], v.people[1]
+    x, y = int(v.fire[0]), int(v.fire[1]) + 4
+    can = v.reachable()
+    row = next(j for j in range(y, y + 30) if all((i, j) in can and v.clear(x + .5, j + .5, i + .5, j + .5) for i in range(x - 14, x + 15))) + .5
+    def after(way, pace, haste=1.7, sees=None):
+        """How long p, in the middle, needs to reach q, who walks along the row."""
+        a, b = way
+        v.legs[q.id] = [[1.0, 1.0 + abs(b - a) / pace, "walk", [x + a, row, x + b, row], "Walking"], [1.0 + abs(b - a) / pace, 9.0, "stand", [x + b, row], "Standing"]]
+        q.x, q.y, q.t = x + b, row, 1.0 + abs(b - a) / pace
+        p.x, p.y, p.t, p.haste = x + .5, row, 1.0, haste
+        v.legs[p.id] = [[0, 1.0, "stand", [p.x, p.y], "Standing"]]
+        g = v.walk_up(p, q, 2.7, "Going there")
+        while True:
+            try:
+                next(g)
+            except StopIteration as e:
+                must(p.haste == haste, "somebody who is running drops back to a walk")
+                p.haste = 1
+                return p.t - 1 if e.value else None
+    took = after((13, -13), 30)
+    must(took and took < .22, f"two people walking straight at each other take {took} hours to meet")
+    took = after((3.5, 13), 30)
+    must(took and took < .4, f"a runner takes {took} hours to catch up with somebody walking away close by")
+    took = after((13, 9), 30, 1)
+    must(took and took < .5, f"somebody who has stopped is reached after {took} hours")
+    q.wild, q.x, q.y, q.t = True, x + .5, row, 1.0  # the last they know of it is far off, and it comes back along the same way
+    v.legs[q.id] = [[0, 9.0, "stand", [x + 1.5, row], "Standing"]]
+    p.x, p.y, p.t, p.last_seen = x - 12, row, 1.0, {q.id: (x + 13, row, .9)}
+    g = v.look_there(p, q, (x + 13, row), "Looking")
+    try:
+        while True:
+            next(g)
+    except StopIteration:
+        must(p.x < x + 3, "somebody walks right past the one they are looking for")
+    p.goals = []
+    must("drop" not in v.aims_of(p, 1.0, ["Maren"]), "somebody without goals is told to drop one")
+    p.goals = [{"id": 1, "what": "fetch water", "for": "Maren", "t": .5, "seen": .5}]
+    said = v.aims_of(p, 1.0, ["Maren"])
+    must("add it as a new goal" in said and "no longer needed" in said, "when somebody speaks to them, they are only told about taking goals on, not about dropping them")
+    return bad
+
+
 def eye_rules():
     """People find each other where they expect them, watch what they mean to watch, see where a finger points, and can check a block by looking."""
     bad = []
@@ -3455,7 +3560,7 @@ def late_dead():
     return [] if where == (70.0, 60.0) else [f"the dead are looked for at {where}"]
 
 
-PLAIN = {"goeson": ("Recordings and tests go on while somebody is playing", work_goes_on), "shown": ("The pages use the words of the place", words_of_the_place), "lines": ("A broken connection only makes people wait, and the reason is in plain words", lines_down), "life": ("Whoever looks back on their life is told what really stands around them", looking_at_life), "apart": ("A fight holds up nobody far away, and every blow is followed by a breather", far_from_the_fight), "targets": ("Every action needs a target that fits, and a refusal says why", target_rules), "late": ("The dead of an earlier day can still be looked for", late_dead), "program": ("Every name the program uses exists", names_known), "back": ("In a recording, looking back happens alongside, and goals are gone over", looking_back), "floor": ("The first floor: monsters keep away from fires, newcomers arrive, and the gate opens when the boss dies", floor_rules), "boss": ("The giant can be read and dodged, and it takes a group to kill it", giant_rules), "beasts": ("What a monster does can be seen coming, comes fast, and people get out of its way by themselves", beast_rules), "done": ("A goal that plainly isn't done yet is questioned once, for everybody", done_rules), "holding": ("Words alone hand nothing over, and both sides know who has it", holding_rules), "skill": ("People get better at fighting by fighting", skill_rules), "talk": ("Finished plans are forgotten, and repeating yourself is noticed", talk_rules), "spirits": ("Good and bad surroundings and deeds lift people or wear them down a little", spirit_rules), "missed": ("The dead are missed, a rotting body makes people ill, and trips keep to their hours", loss_rules), "hands": ("Your own hands can do the work that is within reach", hand_rules), "goods": ("Tools help, metal takes iron, anything small can be made, and swaps are fair", goods_rules), "robbing": ("Things can be taken by force, arrows run out, and a heavy load is slow to carry", rob_rules), "bodies": ("The dead stay where they fell, and can be searched, carried and buried", dead_rules), "eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
+PLAIN = {"before": ("What can't work is turned down at once", known_beforehand), "catchup": ("Catching up with somebody on the move", catching_up), "goeson": ("Recordings and tests go on while somebody is playing", work_goes_on), "shown": ("The pages use the words of the place", words_of_the_place), "lines": ("A broken connection only makes people wait, and the reason is in plain words", lines_down), "life": ("Whoever looks back on their life is told what really stands around them", looking_at_life), "apart": ("A fight holds up nobody far away, and every blow is followed by a breather", far_from_the_fight), "targets": ("Every action needs a target that fits, and a refusal says why", target_rules), "late": ("The dead of an earlier day can still be looked for", late_dead), "program": ("Every name the program uses exists", names_known), "back": ("In a recording, looking back happens alongside, and goals are gone over", looking_back), "floor": ("The first floor: monsters keep away from fires, newcomers arrive, and the gate opens when the boss dies", floor_rules), "boss": ("The giant can be read and dodged, and it takes a group to kill it", giant_rules), "beasts": ("What a monster does can be seen coming, comes fast, and people get out of its way by themselves", beast_rules), "done": ("A goal that plainly isn't done yet is questioned once, for everybody", done_rules), "holding": ("Words alone hand nothing over, and both sides know who has it", holding_rules), "skill": ("People get better at fighting by fighting", skill_rules), "talk": ("Finished plans are forgotten, and repeating yourself is noticed", talk_rules), "spirits": ("Good and bad surroundings and deeds lift people or wear them down a little", spirit_rules), "missed": ("The dead are missed, a rotting body makes people ill, and trips keep to their hours", loss_rules), "hands": ("Your own hands can do the work that is within reach", hand_rules), "goods": ("Tools help, metal takes iron, anything small can be made, and swaps are fair", goods_rules), "robbing": ("Things can be taken by force, arrows run out, and a heavy load is slow to carry", rob_rules), "bodies": ("The dead stay where they fell, and can be searched, carried and buried", dead_rules), "eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
 
 
 def run_one(id, real=False):

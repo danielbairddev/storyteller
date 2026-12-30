@@ -1739,10 +1739,37 @@
   },
   {
    "id": 194,
-   "status": "next",
+   "status": "later",
    "area": "Recording",
    "title": "Let the two models take turns",
-   "note": "When both models work at once, only half as many answers come out as from the small one alone. Recordings do that whenever somebody looks back. Try collecting the looking back and doing it in one go, and measure whether a recording gets faster.",
+   "note": "When both models work at once, only half as many answers come out as from the small one alone. Recordings do that whenever somebody looks back. Estimated from a real recording, doing the looking back in one go would save about 7% of the time, so other things come first.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 195,
+   "status": "built",
+   "area": "Tests",
+   "title": "People no longer run right past each other",
+   "note": "Somebody chasing a goblin could pass it in the same lane without noticing, and then heard that it got away. Everybody now heads for the point where the paths meet and looks up every few steps. This also helps when fetching somebody or walking up for a talk.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 196,
+   "status": "built",
+   "area": "Decisions",
+   "title": "Choices that can't work are turned down at once",
+   "note": "Laying a block where one already lies, picking mushrooms that were picked today, walking to where you already are, joining somebody who is following you. Villagers used to walk there first and find out then. In the supplies case, a quarter of everything they did came to nothing that way.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 197,
+   "status": "built",
+   "area": "Decisions",
+   "title": "Dropping a goal when somebody calls it off",
+   "note": "Villagers were reminded to take on goals when somebody spoke to them, but never that they can drop one. So Alder kept picking berries on his list after Rowan no longer needed them. Being tested with Qwen.",
    "stage": 4,
    "updated": "2026-12-30"
   }

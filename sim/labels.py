@@ -161,10 +161,15 @@ class Labels:
         """A building site somebody named by its number."""
         return next((b for b in self.buildings if b["p"] < 1 and re.search(rf"\b{re.escape(b['kind'].split()[-1])} {b['id']}\b", what.lower())), None)
 
+    @staticmethod
+    def blocks_meant(b, words):
+        """The numbers of the blocks somebody named. The number of the building itself isn't one of them."""
+        return numbers(re.sub(rf"\b{re.escape(b['kind'].split()[-1])} {b['id']}\b", " ", words.lower()))
+
     def pick_blocks(self, p, b, words):
         """The blocks they chose. Returns what is wrong with that, if anything."""
         p.only = None
-        nums = numbers(re.sub(rf"\b{re.escape(b['kind'].split()[-1])} {b['id']}\b", " ", words.lower()))
+        nums = self.blocks_meant(b, words)
         if not nums:
             part = self.part_of(words)
             if part and b.get("placed") and part[0] != "item" and b["kind"] != "bridge":  # a part they named that is finished

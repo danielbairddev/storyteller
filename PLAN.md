@@ -150,6 +150,9 @@ The rules are in `sim/goods.py`.
 
 ## Exact targets
 - Every action names its target in a field of its own, `target` (`sim/targets.py`). Right before their choices people see the list "TARGETS right now": what each choice can be done to. `what` is only for words, amounts and descriptions.
+- What the engine knows can't work is turned down before anybody walks there: a block that is in place or being laid, a bush that was picked today, the place they are standing at, joining somebody who already goes along with them. In a test with nine builders, 29 of 121 finished actions had come to nothing for such reasons. What counts is what was known when they were asked (`Choices`), so that recordings stay repeatable.
+- Whoever goes after somebody on the move heads for where their paths meet and looks up every few steps (`paths_meet`, `walk_up` in `sim/drive.py`).
+- When somebody has just spoken to them, people are reminded that they can take on a goal and also that they can drop one.
 - An answer without a target, or with one that doesn't fit, does nothing. They are told why at once ("You can't see Cob from here. To look for them, choose go.") and choose again, up to three times. The debug view shows these as "Turned down".
 - Weapons that lie around, unfinished buildings and fields have numbers too ("axe 2", "cottage 10", "field 1"). Starting something new is a target of its own. While that was called "new field", people meant the field they had just started and marked out 21 of them in a few hours, so now it is "start another field".
 - With Qwen, first day on a floor: 9 of 120 answers were turned down or unreadable at first and 1 person was left without a decision. In the recording before, with other people and more fighting, it was 107 of 660 and 20.

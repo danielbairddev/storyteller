@@ -43,7 +43,7 @@ class Goals:
 
     def aims_of(self, p, t, asked=()):
         """The list, as they are told it. asked: who has just spoken to them, since that is when most things are taken on, and forgotten."""
-        ask = f"\nIf {' or '.join(asked[:3])} just asked you for something and you will do it, add it as a new goal now." if asked else ""
+        ask = f"\nIf {' or '.join(asked[:3])} just asked you for something and you will do it, add it as a new goal now.{' If what they said means that one of your goals is no longer needed, drop that goal now.' if p.goals else ''}" if asked else ""
         if not p.goals:
             return "YOUR GOALS: none yet." + (ask or " You can set one at any time.")
         out = []

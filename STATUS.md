@@ -37,7 +37,7 @@ Good places to help.
 - **People think a building is finished too early** (Minds, #120): Better: whoever leads a job is told what is still missing when they call it done too early, and the test page shows both what they said and what really stands. People still say it to each other.
 - **"Call everyone together" proves little** (Tests, #126): It passes easily, so it says little about whether villagers can be won over. It needs a harder version.
 
-## Next (11)
+## Next (10)
 
 Agreed, not started.
 
@@ -51,9 +51,8 @@ Agreed, not started.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
 - **A second floor behind the gate** (World, #176): The gate opens when the giant dies, but nothing lies behind it yet.
 - **Keep more of Qwen's slots busy** (Recording, #188): A recording uses about a third of what Qwen could do. The next question could go out before somebody finishes what they are doing, and be asked again if something happens in between.
-- **Let the two models take turns** (Recording, #194): When both models work at once, only half as many answers come out as from the small one alone. Recordings do that whenever somebody looks back. Try collecting the looking back and doing it in one go, and measure whether a recording gets faster.
 
-## Later (9)
+## Later (10)
 
 - **Hundreds of people or more** (Engine, #16): Shared routes, cheaper eyesight for routine work, and higher daily limits on talks.
 - **Let unrelated people run ahead separately** (Qwen, #17): Fills more slots than finishing each day together.
@@ -64,6 +63,7 @@ Agreed, not started.
 - **Your character gets hungry** (Player, #55): A traveller you walk in as never needs to eat. Everything else you can do now has a button or works through "Do it".
 - **Villagers write their own small routines** (Minds, #133): While thinking things over, a villager could write down a rule for themselves, such as what to do when raiders come, and follow it at once without thinking first. To be designed together.
 - **Tidy rooms and good-looking towns lift people** (World, #167): The same system could reward homes and towns that look good, and not a heap of things in one room. First the game needs a way to measure that.
+- **Let the two models take turns** (Recording, #194): When both models work at once, only half as many answers come out as from the small one alone. Recordings do that whenever somebody looks back. Estimated from a real recording, doing the looking back in one go would save about 7% of the time, so other things come first.
 
 ## Waiting for the owner (7)
 
@@ -77,7 +77,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (142)
+## Built (145)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -221,3 +221,6 @@ These work, and wait for the owner to try them or decide something.
 - **Recordings and tests go on while you are playing** (Recording, #191)
 - **Plain words when the model can't be reached** (Live world, #192)
 - **On a floor, the pages say supply pile** (Viewer, #193)
+- **People no longer run right past each other** (Tests, #195)
+- **Choices that can't work are turned down at once** (Decisions, #196)
+- **Dropping a goal when somebody calls it off** (Decisions, #197)

@@ -1027,6 +1027,15 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
                 return x + dx, y + dy
         return x, y
 
+    def paths_meet(self, p, q, far):
+        """Where to head for so as to reach q soonest: the first point on q's way that p can be at in time, or else where q is going."""
+        pace, t = self.speed_of(p), p.t
+        while True:
+            x, y, act = self.at(q, t)
+            if act != "walk" or t >= q.t or math.hypot(x - p.x, y - p.y) - far <= pace * (t - p.t):
+                return x, y
+            t += .02
+
     def walk_up(self, p, q, far, why):
         """Walk until q is close enough. They are looked for by sight, then at home, then at the fire."""
         looked, p.looked, hint = [], [], p.__dict__.pop("hint", None)
@@ -1039,24 +1048,21 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
             if not (yield from self.trot(p, q, far, why)):
                 return None
         spots = None if q.wild else self.where_to_look(p, q, hint)
-        for _ in range(18):
+        for _ in range(40):
             x, y, act = self.at(q, p.t)
             d = math.hypot(x - p.x, y - p.y)
             if d <= far and self.clear(p.x, p.y, x, y):
                 return act
             if d < 40 and self.clear(p.x, p.y, x, y) or d < 3:
                 if q.wild:
-                    p.last_seen = {**p.last_seen, q.id: (x, y, p.t)}
-                if act == "walk" and not self.yours_now(q):  # meet them where they are going, if that is nearer than running after them
-                    x, y = q.x, q.y
-                before = p.t
-                if not (yield from self.go(p, *self.beside_person(x, y), why)):
+                    p.last_seen, looked = {**p.last_seen, q.id: (x, y, p.t)}, []
+                if act == "walk" and not self.yours_now(q):
+                    x, y = self.paths_meet(p, q, far)
+                if not (yield from self.steps(p, self.beside_person(x, y), p.haste, why)):  # a few steps, then look where they are now
                     return None
-                if p.t < before + .004:  # they are on their way here, so wait for them instead of giving up
-                    yield from self.pause(p, .02, "stand", why)
             elif q.wild:  # nobody knows where it would be, only where they saw it last
                 spot = p.last_seen.get(q.id)
-                if looked or not spot or p.t - spot[2] > 1 or not (yield from self.go(p, spot[0], spot[1], f"Looking for {q.name}")):
+                if looked or not spot or p.t - spot[2] > 1 or not (yield from self.look_there(p, q, spot[:2], f"Looking for {q.name}")):
                     return None
                 looked.append(1)
             elif spots:  # where they were told, where they saw or heard them last, at home, by the fire
@@ -1191,6 +1197,9 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
         mine = getattr(p, "only", None) if job == "build" else (p.aimed or {}).get("only")
         if mine:  # whatever they chose by number gets done, as long as it isn't more than half a day's work
             end = max(end, p.t + min(6, .8 + len(mine) * {"build": .4, "wood": 3}.get(job, 1.2)))
+            if job in ("wood", "forage", "mine"):  # the way there comes on top
+                o = self.objects[mine[0]]
+                end += min(6, 2.2 * math.hypot(o["x"] - p.x, o["y"] - p.y) / self.speed_of(p))
         low = "that's what they decided on"
         while p.t < end - .2:
             stages = [f["stage"] for f in self.fields]
@@ -1363,7 +1372,7 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
 
     def act_join(self, p, L, c, who, end):
         M, long = self.lives.get(who.id), end - p.t
-        if M and M.doing == "join" and M.choice and self.named(M.choice["who"]) is p and M.gen and not M.held and not self.yours_now(who):  # two people who follow each other get nowhere
+        if self.goes_with(who, p):  # two people who follow each other get nowhere
             yield from self.pause(p, .05, "stand", f"Standing with {who.name}")
             return f"{who.name} is going along with you already: they go where you go and help with what you do. Neither of you has begun anything yet."
         if M and M.job == "build" and who.site is not None and self.buildings[who.site]["p"] < 1 and p.age >= 8 and not any(q.grip for q in self.alive()):  # straight to the site, since builders walk to and fro

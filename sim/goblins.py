@@ -320,10 +320,11 @@ class Goblins:
                     x, y = here[0] + (i - here[0]) * k, here[1] + (j - here[1]) * k
                     break
                 gone, here, x, y = gone + d, (i, j), i, j
-        p.haste, t = haste, p.t
+        old, p.haste, t = p.haste, haste, p.t
         try:
             there = yield from self.go(p, x, y, why)
         finally:
-            p.haste = 1
+            p.haste = old
         if not there or p.t < t + .004:
             yield from self.pause(p, .05, "stand", "Looking around")
+        return there
