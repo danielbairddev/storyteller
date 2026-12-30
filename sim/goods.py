@@ -24,8 +24,8 @@ EVERY = re.compile(r"\b(everything|all|anything|whatever|things|belongings|stuff
 MEALS = re.compile(r"\b(food|bread|grain|flour|wheat|meat|fish|berr\w+|roots|cabbages?|meals?|days?)\b")
 VAGUE = re.compile(r"\b(tools?|things?|something|anything|stuff|goods|items?|mend\w*|repair\w*|workshop|work|weapons?)$")
 ABOUT = {
-    "mine": f'mine: break iron out of a piece of ore, about {DIG:.0f} hour for a lump. "what" is the ore with its number, or null for the closest you know of. The lumps go into what you carry',
-    "trade": 'trade: offer "who" a swap. "what" is what you give, then the word "for", then what you want. It can be anything the two of you have with you. They can agree or not, and nothing changes hands before they do',
+    "mine": f'mine: break iron out of a piece of ore, about {DIG:.0f} hour for a lump. The target is the ore with its number. The lumps go into what you carry',
+    "trade": 'trade: offer the target a swap. "what" is what you give, then the word "for", then what you want. It can be anything the two of you have with you. They can agree or not, and nothing changes hands before they do',
     "agree": "agree: accept the swap that somebody has offered you. Both sides get their things at that moment. Saying yes out loud doesn't move anything, and you can also say no"}
 
 

@@ -28,7 +28,7 @@ Rules:
 What the steps mean:
 """ + "\n".join(l for l in DRIVE.split('What the choices for "do" mean:\n')[1].split("\nReply with")[0].split("\n") if not l.startswith("- on:")) + """
 Reply with one JSON object and nothing else:
-{"finished": true if all they asked for stands under DONE SO FAR, otherwise false, "steps": [{"do": one of the steps they can use now, "who": a name, "everyone" or null, "what": see above, or null, "loud": "quiet", "normal" or "shout", "hours": how long, 0.25 to 4}], "missing": null, or what has to be found out before the rest can be done, @UNSAID@"note": null, or one short sentence on why it can't be done}"""
+{"finished": true if all they asked for stands under DONE SO FAR, otherwise false, "steps": [{"do": one of the steps they can use now, "target": who or what they do it to, or null, "what": see above, or null, "loud": "quiet", "normal" or "shout", "hours": how long, 0.25 to 4}], "missing": null, or what has to be found out before the rest can be done, @UNSAID@"note": null, or one short sentence on why it can't be done}"""
 SILENT = """- The character never speaks. Whenever they asked to tell, ask, greet, thank or answer somebody, leave that out of the steps and write it in "unsaid". It isn't written down or passed on in any other way either. There may be no steps left at all.
 """
 UNSAID = '"unsaid": null, or who still has to be told or asked what, '
@@ -613,7 +613,7 @@ class LiveVillage(Village):
             l = d.get("steps")
             if not isinstance(l, list) or not all(isinstance(q, dict) for q in l):
                 return None
-            got = [self.check_act(q, do) for q in l[:6]]
+            got = [self.check_act(self.step_words(q), do) for q in l[:6]]
             if None in got:
                 return None
             got = [c for c in got if not any(q["c"] and c["do"] == "say" == q["c"]["do"] and c["who"] == q["c"]["who"] and q["state"] == "done" for q in s["steps"][:s["at"]])]  # said once is enough
@@ -705,7 +705,7 @@ class LiveVillage(Village):
         system, prompt, effort, _ = self.act_job(me, L)
         prompt = prompt[:prompt.rindex("Your choices now: ")] + "Your choices now: say." + self.ref() + "\nKIND:idea"
         try:
-            got = self.model.ask([(system, prompt, effort, lambda d: self.check_act(d, ["say"]))], urgent=True)[0]
+            got = self.model.ask([(system, prompt, effort, lambda d: self.check_act({**d, "who": d.get("target")}, ["say"]))], urgent=True)[0]
         finally:
             idea["asking"] = False
         if got:

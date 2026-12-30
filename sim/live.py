@@ -58,11 +58,11 @@ class LiveModel(Model):
             for m in more:
                 m.join()
             with self.pen, open(self.path, "a") as f:
-                for (s, p, *_), (got, sec, tok, bad) in zip(jobs, out):
-                    self.kept[hashlib.md5((s + p).encode()).hexdigest()[:12]] = {"got": got, "sec": round(sec, 1), "tok": tok, "bad": bad, "prompt": p}
+                for (s, p, *_), (got, sec, tok, bad, no) in zip(jobs, out):
+                    self.kept[hashlib.md5((s + p).encode()).hexdigest()[:12]] = {"got": got, "sec": round(sec, 1), "tok": tok, "bad": bad, "no": no, "prompt": p}
                     while len(self.kept) > 3000:
                         self.kept.pop(next(iter(self.kept)))
-                    f.write(json.dumps({"mark": hashlib.md5((s + p).encode()).hexdigest()[:12], "got": got, "sec": round(sec, 2), "tok": tok, "bad": bad, "prompt": p}) + "\n")
+                    f.write(json.dumps({"mark": hashlib.md5((s + p).encode()).hexdigest()[:12], "got": got, "sec": round(sec, 2), "tok": tok, "bad": bad, **({"no": no} if no else {}), "prompt": p}) + "\n")
                     self.n, self.fresh, self.bad, self.seconds, self.tokens = self.n + 1, self.fresh + 1, self.bad + bad, self.seconds + sec, self.tokens + tok
         finally:
             self.host.lock.acquire()

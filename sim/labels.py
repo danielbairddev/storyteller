@@ -22,6 +22,17 @@ def ranges(nums, most=5):
     return ", ".join(str(a) if a == b else f"{a} to {b}" for a, b in out[:most]) + (f" and {more} more" if more else "")
 
 
+def in_order(nums):
+    """The same numbers in the same order, written short: 7, 3 to 5"""
+    out = []
+    for n in nums:
+        if out and out[-1][1] == n - 1:
+            out[-1][1] = n
+        else:
+            out.append([n, n])
+    return ", ".join(str(a) if a == b else f"{a} to {b}" for a, b in out)
+
+
 def numbers(words):
     """The numbers somebody chose, in their order. Distances, times and amounts don't count."""
     words = re.sub(r"\d+ ?(?:%|steps?\b|hours?\b|days?\b|metres?\b|meters?\b|of\b|by\b \d+|more\b|times\b|missing\b|(?:wall |floor |roof |timber )?(?:blocks?|pieces?|plots?|trees?)\b)", " ", words.lower())
@@ -53,8 +64,11 @@ class Labels:
         kinds = {}
         for i, f in enumerate(self.fields):
             if f["stage"] != 4:
-                kinds.setdefault((f["crop"], f["stage"]), []).append(i + 1)
-        return [f"{crop}: plot{'s' if len(n) > 1 else ''} {ranges(n, 4)} {STATE[stage]}" for (crop, stage), n in sorted(kinds.items(), key=lambda q: q[1][0])]
+                kinds.setdefault(f.get("of", 1), {}).setdefault((f["crop"], f["stage"]), []).append(i + 1)
+        return [f"field {k}: " + ", ".join(f"{crop} plot{'s' if len(n) > 1 else ''} {ranges(n, 4)} {STATE[stage]}" for (crop, stage), n in sorted(q.items(), key=lambda q: q[1][0])) for k, q in sorted(kinds.items())]
+
+    def next_field(self):
+        return max((f.get("of", 1) for f in self.fields), default=0) + 1
 
     def pick_things(self, p, job, words):
         """The trees, bushes or plots they named by number. Returns (what is wrong with it, whether they named any)."""

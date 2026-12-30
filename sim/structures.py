@@ -146,7 +146,7 @@ class Structures:
     def plan_site(self, p, what):
         """What is wrong with it, and what is needed to start something new. Neither means they go on with something that was already begun."""
         thing, by, where = (re.split(r"\b(beside|next to|near|by|at|in|inside|on|behind|close to|across|outside|between|opposite|for)\b", what, maxsplit=1) + ["", ""])[:3]
-        b = self.site_named(what)
+        b = None if getattr(p, "anew", False) else self.site_named(what)
         if b:
             p.site = b["id"]
             return "", None
@@ -156,7 +156,8 @@ class Structures:
         extra = re.search(STRUCTURES["room"]["words"], what)
         if kind and extra and form_of(kind) != "room" and any(b["p"] >= 1 and b["kind"] == kind for b in self.buildings):  # "hall east side kitchen": the hall stands already, so it is the kitchen they want
             thing, kind, where = f"{extra[0]} {what.replace(extra[0], '', 1)}", "room", ""
-        bit = not fresh and (self.part_of(thing) or re.search(r"\d+ of\b|\bblocks?\b|\bpieces?\b|missing|section|\brest\b|remaining|unfinished|frame|foundation", thing))
+        anew = getattr(p, "anew", False)
+        bit = not fresh and not anew and (self.part_of(thing) or re.search(r"\d+ of\b|\bblocks?\b|\bpieces?\b|missing|section|\brest\b|remaining|unfinished|frame|foundation", thing))
         if bit and kind and "thing" in STRUCTURES[kind] and not re.search(r"\d", thing):  # "bench by the well" is a bench of its own, unless one belongs in something that is being built
             has = lambda b: b["kind"] in STRUCTURES and re.search(STRUCTURES[b["kind"]]["words"], where) or b["kind"] not in STRUCTURES and b["kind"] in where
             if not any(has(b) for b in going) and (where.strip() or not any(j[0] == "item" and re.search(STRUCTURES[kind]["words"], str(j)) for b in going for j in b["todo"])):
@@ -174,10 +175,10 @@ class Structures:
                 p.site = min(mine, key=lambda b: (b["id"] != p.site, far(b)))["id"]
                 return "", None
         old = next((b for b in going if b["kind"] == kind or kind == "cottage" and b["kind"] in self.HOMES or b["kind"] not in STRUCTURES and b["kind"] in what), None)
-        if old and not (form_of(kind) in ("line", "field") and re.search(r"\b(another|second|new|more)\b", thing)):
+        if old and not anew and not (form_of(kind) in ("line", "field") and re.search(r"\b(another|second|new|more)\b", thing)):
             p.site = old["id"]
             return "", None
-        up = re.match(r"\s*(?:on |finish |work on )?the (.+?)\s*$", thing)
+        up = not anew and re.match(r"\s*(?:on |finish |work on )?the (.+?)\s*$", thing)
         if up and (kind in ("room", "fence", "wall") or not kind):  # one that stands already, not a new one
             stands = next((b for b in reversed(self.buildings) if b["p"] >= 1 and b.get("plan") and re.search(rf"\b{re.escape(b['kind'])}\b", thing)), None)
             if stands:
@@ -200,7 +201,7 @@ class Structures:
         at = self.find_place(p, where) if where.strip() and by != "for" else self.find_place(p, m[1]) if (m := re.search(r"\b(?:beside|next to|near|by|behind|at|around|across) (.+)", where)) else None
         at = (at.x, at.y) if hasattr(at, "x") else at or (p.x, p.y)
         form = form_of(kind)
-        again = re.search(r"\b(another|second|third|new|more|bigger)\b", what)
+        again = anew or re.search(r"\b(another|second|third|new|more|bigger)\b", what)
         done = next((b for b in self.buildings if b["p"] >= 1 and b["kind"] == kind and kind != "cottage" and form not in ("room", "line", "field") and (kind not in SMALL or kind == "bridge" or math.hypot(b["x"] - at[0], b["y"] - at[1]) < 14)), None)
         if done and not again:
             return f"There is already {one(kind)} {'there' if kind in SMALL and kind != 'bridge' else 'in the village'}. If you want one more, say so: another {kind}.", None

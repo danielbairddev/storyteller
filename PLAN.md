@@ -145,8 +145,13 @@ The rules are in `sim/goods.py`.
 - Not yet: roads, taking something down, storeys.
 
 ## Exact targets
+- Every action names its target in a field of its own, `target` (`sim/targets.py`). Right before their choices people see the list "TARGETS right now": what each choice can be done to. `what` is only for words, amounts and descriptions.
+- An answer without a target, or with one that doesn't fit, does nothing. They are told why at once ("You can't see Cob from here. To look for them, choose go.") and choose again, up to three times. The debug view shows these as "Turned down".
+- Weapons that lie around, unfinished buildings and fields have numbers too ("axe 2", "cottage 10", "field 1"). Starting something new is a target of its own. While that was called "new field", people meant the field they had just started and marked out 21 of them in a few hours, so now it is "start another field".
+- With Qwen, first day on a floor: 9 of 120 answers were turned down or unreadable at first and 1 person was left without a decision. In the recording before, with other people and more fighting, it was 107 of 660 and 20.
+- The scripts of the test cases and orders to villagers may still name things in words, because nobody can know yet what will be there.
 - Every tree, bush, plot, building site and block has a number of its own that never changes (`sim/labels.py`). People are told the numbers with what they see ("oak 900 (14 steps west)", "north wall 36 to 42") and pick by them, in their own order. They get exactly those, nothing else, and choose again when they are done.
-- Before, they chose in words and the code guessed which one was meant. Words still work ("the pine to the west" is the closest one that way), for people who don't use a number.
+- Before, they chose in words and the code guessed which one was meant.
 - A side of a building can be walked to: "the north wall" or "block 48" means that part of the building they work on. Before, "north wall" sent them a few steps north of wherever they stood, and castle builders walked back and forth for hours.
 - Whoever points at something by number while talking ("cut that one down") shows it to those who listen, so they can act on the same tree.
 - A number decides what a job is about: "farm pine 590" cuts the pine down, it doesn't sow a field.

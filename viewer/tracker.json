@@ -1595,7 +1595,7 @@
   },
   {
    "id": 178,
-   "status": "now",
+   "status": "built",
    "area": "Recording",
    "title": "Recordings where people decide every blow",
    "note": "The clock waits while people think, and you watch the result at real speed. Start one under Record a world on the start page, watch while it grows, go back and forth, stop it and carry on later. Fights are red on the timeline.",
@@ -1631,10 +1631,10 @@
   },
   {
    "id": 182,
-   "status": "now",
+   "status": "built",
    "area": "Decisions",
    "title": "Every action needs a real target",
-   "note": "People can still name a target loosely, or leave it out, and then the engine guesses or nothing happens. Everything they see gets an ID, an action only counts with an ID that fits it, and if it can't be done they are told why straight away and choose again.",
+   "note": "Everybody sees a list of what each action can be done to: people by name, things, buildings and fields by number. An action without a target that fits does nothing, and they are told why and choose again. The debug view shows what was turned down and why. In a first run with Qwen 9 of 120 answers needed a second try.",
    "stage": 4,
    "updated": "2026-12-30"
   },
@@ -1653,6 +1653,15 @@
    "area": "Recording",
    "title": "Record fights faster",
    "note": "While somebody decides in a fight, the whole world waits. Only the people near them would have to.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 185,
+   "status": "next",
+   "area": "Decisions",
+   "title": "Answers Qwen writes in the wrong form",
+   "note": "Now and then the small model leaves out a part of its answer, so it can't be read and has to be asked again. The fixed answer form would rule that out, but it isn't switched on yet.",
    "stage": 4,
    "updated": "2026-12-30"
   }

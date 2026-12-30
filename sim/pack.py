@@ -369,7 +369,9 @@ class Pack(Goods):
         return f"You found no {what[:40]} to take.{f' {near.name} has one.' if near else ''} {rule}"
 
     def act_take(self, p, L, c, who, end):
-        what = (c["what"] or "").lower()
+        what, ref = (c["what"] or "").lower(), c.get("ref")
+        if ref and ref[0] == "l":  # that very one
+            return (yield from self.pick_arm(p, ref[1], tuple(ref[1:])))
         if ARROWS.search(what):
             return (yield from self.pick_arrows(p))
         if (k := arm_in(what)) and not tool_in(what) and (self.lying or not re.search("food|bread|wood", what)):

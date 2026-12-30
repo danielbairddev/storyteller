@@ -343,9 +343,10 @@ class Kin:
             n = {c: sum(f["crop"] == c for f in self.fields) for c in ("wheat", "roots", "cabbages")}
             crop = min(n, key=lambda c: n[c] / {"wheat": .5, "roots": .25, "cabbages": .25}[c])
             self.sweep(*at, 8, 6, t)
+            of = self.next_field()
             for y in range(at[1], at[1] + 6):
                 for x in range(at[0], at[0] + 8):
-                    self.fields.append({"x": x, "y": y, "crop": crop, "stage": 5, "grow": 0.0, "from": round(t, 2)})
+                    self.fields.append({"x": x, "y": y, "crop": crop, "stage": 5, "grow": 0.0, "from": round(t, 2), "of": of})
                     self.change(t, "f", len(self.fields) - 1, 5)
             self.event(t, f"There are more people to feed, so a new field is marked out for {crop}.", 2, (at[0] + 4, at[1] + 3))
 

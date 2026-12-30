@@ -95,7 +95,7 @@ def look(prompt, reply):
     """What the game would make of an answer, and what a reader would mind."""
     do = re.search(r"Your choices now: (.*)\.", prompt)[1].split(", ")
     d = model.parse(reply)
-    got = Names(prompt).check_act(d, do) if d else None
+    got = Names(prompt).check_act({**d, "who": d.get("target", d.get("who"))}, do) if d else None
     if not got:
         return {"bad": "not readable" if not d else f"can't be done: {d.get('do')} {d.get('who') or ''}".strip()}
     out, words = {k: got[k] for k in ("do", "who", "what", "thought", "aim") if got[k]}, " ".join(w for w in (got["thought"], got["what"]) if w)

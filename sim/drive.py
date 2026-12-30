@@ -16,6 +16,7 @@ import re
 import time
 import goals
 from goals import Goals
+from model import No
 from goblins import ABOUT, Goblins
 from remains import Remains
 from ruins import HUM, Ruins
@@ -32,6 +33,7 @@ from labels import NEEDS, Labels
 from lay import DIRECTION, WAYS, Lay, way
 from mind import FEEL, OWN_SECRET, SEASONS, spoken, text
 from pack import ABOUT_FOOD
+from targets import Targets
 from structures import NAMES, STRUCTURES, form_of
 from repute import Repute
 from peoples import RACES, TONGUES, hears
@@ -84,7 +86,8 @@ Rules:
 - Plain, everyday modern English, short and direct, in thoughts too. Nothing old-fashioned or poetic. The words are modern but the world is not: nobody knows of anything invented later.
 - Never invent facts, people, places or past events that are not written below.
 - React to what has just happened before anything else. If somebody spoke to you, you may answer, ignore them, do what they ask or refuse. Don't agree to things this person wouldn't want.
-- Saying or thinking that you will do something does nothing. Only what you choose for "do" happens, so it has to match your thought. To go with someone, choose join. To do a job, choose the job.
+- Saying or thinking that you will do something does nothing. Only what you choose for "do" and "target" happens, so it has to match your thought. To go with someone, choose join. To do a job, choose the job.
+- Under TARGETS you see what each choice can be done to right now. Copy the target word for word. If it isn't on the list, nothing happens, and you are told why.
 - If somebody asks you a question, answer that question. If you didn't understand them, say so.
 @GOALS@
 - Never repeat what has already been said, by you or anyone else. When a talk has run its course, do something else.
@@ -92,19 +95,19 @@ Rules:
 - Life is more than work and meals: there is also love, grudges, grief, pride, fun, curiosity, and things you want to build, learn or find out.
 - Food is an everyday chore here, like fetching water. People eat from what they carry or from the stores without giving it a thought. It is not worth worrying or talking about, unless you are told below that it is running short. The granary belongs to everyone, so nobody who lives here can steal from it.
 What the choices for "do" mean:
-- say: speak aloud. "who" is one name, or "everyone" for all in earshot. "what" is only the exact words, 1-2 short sentences. "loud" is quiet (only right beside you), normal, or shout (heard across the village)
-- join: stay with "who" and do what they are doing at that moment, on their side. It never holds them back: that is grab. If they only stand about, so will you, and nothing gets done. To do a job that somebody asks for, choose the job itself. If you want them to come with you instead, say so to them
-- go: walk somewhere, or look for somebody. "what" is anything you can see or know the way to, or a direction and how far, such as "the forest to the north" or "30 steps east". "who" is the person you are looking for
-- farm, forage, fish, hunt (animals), wood, craft, watch, explore: do that work. "what" says exactly what you work on. Every tree, bush and plot has its own number: name the ones you want, in your order, with its kind and number, and for a plot what to do there. With null you take whatever is closest. The food you forage, fish or hunt goes into what you carry, and the others only get to eat it if you put it in the granary or give it to them. With craft, "what" is what you make: a basket or a backpack, which lets you carry more; a weapon (club, spear, bow, arrows, shield, axe, sword or armour); a tool, which makes its owner quicker at one job (hoe: field work, hammer: building, axe: felling trees, pickaxe: breaking ore, fishing net: a bigger catch); or any other small thing that can be carried, by the name you give it. Axe, sword, armour, hoe, hammer and pickaxe take iron, which you have with you or which lies in the granary. What you don't finish you can go on with later. watch: keep an eye on "who", or on the place in "what"; with neither, walk round the village. try: follow up something odd you noticed
-- build: work on something that is being built, or start something new. "what" says what it is and where it goes. It can be anything made of walls, floors and furniture, a room added to a building that stands, or one of these: @BUILD@. Whoever starts it decides its size, shape and materials, and is asked about that next. For something half done, "what" is its name and number. Every missing block has a number too: add the ones you want to put up, in your order, by part and number, or leave them out and take whatever comes next. Nobody says such numbers aloud. Anyone may start one, for any reason. Big ones need many hands, so get others to join
-- use: do something with a thing close to you, or one you name in "what". To write something down for others to read, write "notice board", a colon and then the words
+- say: speak aloud. The target is one name, or everyone for all in earshot. "what" is only the exact words, 1-2 short sentences. "loud" is quiet (only right beside you), normal, or shout (heard across the village)
+- join: stay with the target and do what they are doing at that moment, on their side. It never holds them back: that is grab. If they only stand about, so will you, and nothing gets done. To do a job that somebody asks for, choose the job itself. If you want them to come with you instead, say so to them
+- go: walk to the target: a place, a thing or a person, also one you have to look for, or a direction with the number of steps
+- farm, forage, fish, hunt (animals), wood, craft, watch, explore: do that work. Every tree, bush, plot and piece of ore has its own number. The target is the one you work on, by kind and number, or several in your order. For a plot, "what" says what to do there or what to grow. The food you forage, fish or hunt goes into what you carry, and the others only get to eat it if you put it in the granary or give it to them. With craft, "what" is what you make: a basket or a backpack, which lets you carry more; a weapon (club, spear, bow, arrows, shield, axe, sword or armour); a tool, which makes its owner quicker at one job (hoe: field work, hammer: building, axe: felling trees, pickaxe: breaking ore, fishing net: a bigger catch); or any other small thing that can be carried, by the name you give it. Axe, sword, armour, hoe, hammer and pickaxe take iron, which you have with you or which lies in the granary. What you don't finish you can go on with later. watch: keep an eye on "who", or on the place in "what"; with neither, walk round the village. try: follow up something odd you noticed
+- build: work on the target, something that is being built, or start something new. For something new, "what" says what it is and where it goes. It can be anything made of walls, floors and furniture, a room added to a building that stands, or one of these: @BUILD@. Whoever starts it decides its size, shape and materials, and is asked about that next. Every missing block of something half done has a number too: "what" names the ones you want to put up, in your order, by part and number, or is null for whatever comes next. Nobody says such numbers aloud. Anyone may start one, for any reason. Big ones need many hands, so get others to join
+- use: do something with the target, a thing close to you. To write something down for others to read, use a notice board, with the words in "what"
 - eat: sit down to a proper meal, for the company or because you are hungry. rest: sit or lie down where you are. play: have fun
-- give: hand "who" something you carry. take: load up from the granary to carry with you. put: leave what you carry in the granary. Tools, iron and other things can lie there too. For these "what" says what and how much, such as "two days of food" or "firewood", and "at home" if you mean your own shelves. count: see how full the granary is. teach: show "who" something you are good at, which you name in "what"
-- court: ask "who" to share a home and a life with you, in the words of "what". accept: say yes to somebody who asked you that
+- give: hand the target something you carry. take: pick up a thing that lies around, or load up from the granary to carry with you. put: leave what you carry in the granary. Tools, iron and other things can lie there too. For these "what" says what and how much, and the target where: the granary, or home for your own shelves. count: see how full the granary is. teach: show the target something you are good at, which you name in "what"
+- court: ask the target to share a home and a life with you, in the words of "what". accept: say yes to somebody who asked you that
 @FORCE@
 - on: carry on with what you were in the middle of
 Reply with one JSON object and nothing else:
-{"thought": what goes through your mind, 1 short sentence, @GOAL@, "do": one of your choices, "who": a name, "everyone" or null, "what": see above, or null, "loud": "quiet", "normal" or "shout", "hours": how long, 0.25 to 4, "aim": your next step after this, or null if there is none, "remember": null, or one plain sentence in the third person with names if something happened that you will still think about in days, "feel": null, or {"who": name, "by": -2 to 2, "why": a few words} if your feeling about somebody just changed}""".replace("@BUILD@", NAMES).replace("@GOALS@", goals.RULE).replace("@GOAL@", goals.FORM).replace("@FORCE@", FORCE_RULES)
+{"thought": what goes through your mind, 1 short sentence, @GOAL@, "do": one of your choices, "target": what you do it to: one from the list under TARGETS, word for word, or null if that choice has none, "what": see above, or null, "loud": "quiet", "normal" or "shout", "hours": how long, 0.25 to 4, "aim": your next step after this, or null if there is none, "remember": null, or one plain sentence in the third person with names if something happened that you will still think about in days, "feel": null, or {"who": name, "by": -2 to 2, "why": a few words} if your feeling about somebody just changed}""".replace("@BUILD@", NAMES).replace("@GOALS@", goals.RULE).replace("@GOAL@", goals.FORM).replace("@FORCE@", FORCE_RULES)
 
 
 class Life:
@@ -146,20 +149,21 @@ Rules:
 - Plain, everyday modern English, short and direct, in thoughts too.
 - Never invent facts, people, places or past events that are not written below.
 - This is happening right now, and every moment counts. React to what has just happened.
-- Saying or thinking that you will do something does nothing. Only what you choose for "do" happens, so it has to match your thought.
+- Saying or thinking that you will do something does nothing. Only what you choose for "do" and "target" happens, so it has to match your thought.
+- Under TARGETS you see who or what each choice can be done to right now. Copy the target word for word. If it isn't on the list, nothing happens, and you are told why.
 - What an enemy shouts is meant for the enemy's people, not for you.
 - Never repeat what has already been said, by you or anyone else.
 - Your goals are what you have decided to get done. You only keep what you write in "goal".
 What the choices for "do" mean:
-- say: speak aloud. "who" is one name, or "everyone" for all in earshot. "what" is only the exact words, 1-2 short sentences. "loud" is quiet, normal, or shout (heard far away). It takes a moment in which you do nothing else
-- hit: attack "who" with your weapon, or with your fists if you have none. You run up to them first. @HOW@
-- grab: get hold of "who" and hold on to them, so that they can't fight or leave. While you hold somebody you can also hit them or tie them up
-- tie: tie up "who". free: let go of "who", untie them or pull others off them. lock: take "who", who is tied up, to the jail. kill: end the life of "who", who can't defend themselves. struggle: try to get loose
-- rob: take something away from "who" by force. "what" is what you want, such as "the axe" or "food". Somebody who is held, tied up or beaten can't stop you. Anybody else holds on to it and may keep it
-- run: get away from "who"
-- join: go to "who" and do what they are doing at that moment, such as fighting the same enemy. It never holds them back: that is grab. If they only stand about, so will you
-- go: walk somewhere. "what" is a place, or a direction and how far. "who" is a person you want to go to
-- take: pick up "what", such as a weapon that lies on the ground. give: hand "who" something you have
+- say: speak aloud. The target is one name, or everyone for all in earshot. "what" is only the exact words, 1-2 short sentences. "loud" is quiet, normal, or shout (heard far away). It takes a moment in which you do nothing else
+- hit: attack the target with your weapon, or with your fists if you have none. You run up to them first. @HOW@
+- grab: get hold of the target and hold on to them, so that they can't fight or leave. While you hold somebody you can also hit them or tie them up
+- tie: tie up the target. free: let go of the target, untie them or pull others off them. lock: take the target, who is tied up, to the jail. kill: end the life of the target, who can't defend themselves. struggle: try to get loose
+- rob: take something away from the target by force. "what" is what you want, such as "the axe" or "food". Somebody who is held, tied up or beaten can't stop you. Anybody else holds on to it and may keep it
+- run: get away from the target
+- join: go to the target and do what they are doing at that moment, such as fighting the same enemy. It never holds them back: that is grab. If they only stand about, so will you
+- go: walk to the target: a person, a place, or a direction with the number of steps
+- take: pick up the target, something that lies on the ground. give: hand the target something you have, which you name in "what"
 - on: carry on with what you were in the middle of
 """.replace("@HOW@", HOW) + REPLY
 
@@ -168,7 +172,7 @@ ATTACKED = DANGER.replace("right now there are enemies close by who are out to r
 ANIMAL = ATTACKED.replace("right now somebody is attacking you", "right now there is a dangerous animal close by")
 
 
-class Drive(Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins, Arms, Force, Lay, Digest, Repute, Design, Labels):
+class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins, Arms, Force, Lay, Digest, Repute, Design, Labels):
     drive, lives, line, convs = False, None, None, None
     drawing = {}  # who is working out a design now: what, and since when
     window = .5  # village hours the others may run ahead of someone who is still making up their mind
@@ -875,8 +879,10 @@ class Drive(Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins, Arms, F
             out.append(self.aims_of(p, t, []))
         out += self.beast_news(p, t, sees) + self.force_news(p, t) + self.war_news(p, t, do) + self.dead_news(p, t, do)
         first = [k for k in ("say", "go", "join", "on", *FORCE, "take", "give") if k in do]
+        can = self.targets(p, t, sees, do)
+        out.append(self.target_lines(can, first, CALLED))
         out.append("Your choices now: " + ", ".join(CALLED.get(k, k) for k in first) + EVERYDAY + ", ".join(CALLED.get(k, k) for k in do if k not in first) + "." + self.ref() + "\nKIND:act")
-        return ANIMAL if all(q.beast for q in foes) else DANGER if p.side or any(q.wild for q in foes) else ATTACKED, "\n".join(out), "none", lambda d: self.check_act(self.goblin_meant(d, sees, p), do)
+        return ANIMAL if all(q.beast for q in foes) else DANGER if p.side or any(q.wild for q in foes) else ATTACKED, "\n".join(out), "none", self.checker(p, sees, can, do)
 
     def act_job(self, p, L):
         t = p.t
@@ -935,8 +941,19 @@ class Drive(Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins, Arms, F
         if L.offer:
             out.append(f"{self.by_id(L.offer).name} has asked you to share a home and a life, and is waiting for an answer.")
         out.append(self.aims_of(p, t, list(dict.fromkeys(m[1] for w in just if (m := re.match(r"(\w+) (?:quietly )?(?:says|shouts) to (?:you|everyone):", w))))))
+        can = self.targets(p, t, sees, do)
+        out.append(self.target_lines(can, do, CALLED))
         out.append("Your choices now: " + ", ".join(CALLED.get(k, k) for k in do) + "." + self.ref() + "\nKIND:act")
-        return DRIVE, "\n".join(out), "none", lambda d: self.check_act(self.goblin_meant(d, sees, p), do)
+        return DRIVE, "\n".join(out), "none", self.checker(p, sees, can, do)
+
+    def checker(self, p, sees, can, do):
+        """Looks at what they chose. Whatever can't be done is turned down with the reason. The scripts of the test cases name things the way people do."""
+        def check(d):
+            if d.get("script"):
+                return self.check_act(self.goblin_meant(d, sees, p), do)
+            got = self.read_target(p, d, can, do, CALLED)
+            return got if isinstance(got, No) else self.check_act(got, do)
+        return check
 
     def check_act(self, d, do):
         if d.get("do") in MEANT:
@@ -960,7 +977,7 @@ class Drive(Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins, Arms, F
         except (TypeError, ValueError, KeyError):
             feel = None
         return {"do": d["do"], "who": who, "what": what, "loud": d.get("loud") if d.get("loud") in REACH else "normal", "hours": hours, "thought": text(d.get("thought"), 300),
-                "aim": text(d.get("aim"), 120), "goal": goals.read(d.get("goal")), "remember": text(d.get("remember"), 240), "feel": feel}
+                "aim": text(d.get("aim"), 120), "goal": goals.read(d.get("goal")), "remember": text(d.get("remember"), 240), "feel": feel, **({"target": d["target"]} if d.get("target") else {}), **({"ref": d["ref"]} if d.get("ref") else {})}
 
     # ---- carrying it out ------------------------------------------------------------------------------------------
     def pause(self, p, hours, act, why):
@@ -1072,10 +1089,11 @@ class Drive(Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins, Arms, F
         if self.captive(p, p.t) and do not in ("say", "rest", "struggle", "eat"):
             yield from self.pause(p, .05, "stand", "Not able to move")
             return f"You couldn't do that: you are {self.plight(p, p.t)}."
-        if do == "farm" and p.age >= 13 and (not self.fields or re.search(r"\bmark(ing)?( \w+)?( out)?\b|\b(new|another) field\b", (c["what"] or "").lower())):  # a field begins with marking it out
+        if do == "farm" and p.age >= 13 and (c.get("ref") == ["new"] if c.get("target") else not self.fields or re.search(r"\bmark(ing)?( \w+)?( out)?\b|\b(new|another) field\b", (c["what"] or "").lower())):  # a field begins with marking it out
             spot = re.search(r"\b(beside|next to|near|by|at|in|on|around|behind|across)\b.+|\b\d+ steps.+", (c["what"] or "").lower())
             return (yield from self.labour(p, L, "build", end, "a new field" + (f" {'' if spot[1] else 'at '}{spot[0]}" if spot else "")))
         if do in WORK and do != "watch":
+            p.anew = do == "build" and c.get("ref") == ["new"]  # they said themselves that it is to be a new one
             return (yield from self.labour(p, L, self.right_job(do, c["what"]), end, c["what"]))
         t = p.t
         how = yield from getattr(self, "act_" + do)(p, L, c, who, end)
@@ -1480,6 +1498,7 @@ class Drive(Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins, Arms, F
 
     def act_go(self, p, L, c, who, end):
         name = re.sub(r"^(to|at|by|in) (?=\w)", "", c["what"] or c["who"] or "home")
+        exact = self.spot_of(p, c.get("ref"))
         errand = who and who is not p and who.alive  # "go to Torvald, bring him back to the fire": the person is what matters
         if errand:  # whoever names somebody wants that person, unless they are standing together already and are off to a place
             x, y, _ = self.at(who, p.t)
@@ -1487,7 +1506,7 @@ class Drive(Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins, Arms, F
         place = re.sub(r"^(to|at|by|in) (?=\w)", "", c["who"]) if c["who"] and c["what"] and not who else None  # "the castle, 6 steps north": the place counts, the rest only says where it is
         to = self.find_place(p, place) if place else None
         name = place if to else name
-        to = who if errand else to or self.find_place(p, name) or who
+        to = who if errand else exact or to or self.find_place(p, name) or who
         to = None if to is p or to is not None and hasattr(to, "alive") and not to.alive else to
         if to is None:
             yield from self.pause(p, .05, "stand", "Looking around")

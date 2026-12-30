@@ -21,9 +21,9 @@ FLOOR = 18    # fists don't take anybody below this
 FORCE = ("hit", "run", "stop", "tie", "lock", "free", "kill", "struggle", "shoot", "guard", "break", "bar", "open", "tend", "rob")  # these can't wait
 GRIPS = {"say", "stop", "tie", "lock", "kill", "hit", "rob", "on"}  # what people can do without letting go
 
-RULES = """- hit: attack "who" with your weapon, or with your fists if you have none. It hurts them. @HOW@. run: get away from "who". grab: get hold of "who" and hold on to them, so that they can't fight or leave. That is for stopping them, not for helping them. While you hold somebody you can also hit them or tie them up. The more people hold on, the better it works
-- tie: tie up "who". free: let go of "who", untie them, pull others off them or let them out of the jail. lock: take "who", who is tied up, to the jail and lock them in. kill: end the life of "who", who can't defend themselves. struggle: try to get loose
-- rob: take something away from "who" by force. "what" is what you want, such as "the axe" or "food". Somebody who is held, tied up or beaten can't stop you. Anybody else holds on to it and may keep it, and everybody who sees it knows it was you. The same way something stolen can be taken back""".replace("@HOW@", HOW)
+RULES = """- hit: attack the target with your weapon, or with your fists if you have none. It hurts them. @HOW@. run: get away from the target. grab: get hold of the target and hold on to them, so that they can't fight or leave. That is for stopping them, not for helping them. While you hold somebody you can also hit them or tie them up. The more people hold on, the better it works
+- tie: tie up the target. free: let go of the target, untie them, pull others off them or let them out of the jail. lock: take the target, who is tied up, to the jail and lock them in. kill: end the life of the target, who can't defend themselves. struggle: try to get loose
+- rob: take something away from the target by force. "what" is what you want, such as "the axe" or "food". Somebody who is held, tied up or beaten can't stop you. Anybody else holds on to it and may keep it, and everybody who sees it knows it was you. The same way something stolen can be taken back""".replace("@HOW@", HOW)
 
 
 class Force:

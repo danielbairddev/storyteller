@@ -32,12 +32,12 @@ CLOT = 1.5    # hours in which a wound bleeds half as fast
 WAR = ("shoot", "guard", "break", "bar", "open", "tend")
 
 ABOUT = {
-    "shoot": 'shoot: shoot an arrow at "who". You go on until they are down or gone, or for as long as "hours" says. The closer they are the better you hit. If you can\'t see them from where you are, you go to the closest place with a clear view, such as an arrow slit. Arrows wound and can kill',
-    "guard": 'guard: stand ready with your weapon at "what", such as the gate, an arrow slit or where you are now, for as long as "hours" says. You strike every enemy who comes within reach, and if you have a bow you shoot at those you can see',
+    "shoot": 'shoot: shoot an arrow at the target. You go on until they are down or gone, or for as long as "hours" says. The closer they are the better you hit. If you can\'t see them from where you are, you go to the closest place with a clear view, such as an arrow slit. Arrows wound and can kill',
+    "guard": 'guard: stand ready with your weapon at the target, or where you are now if you name none, for as long as "hours" says. You strike every enemy who comes within reach, and if you have a bow you shoot at those you can see',
     "break": "break: hack at the barred gate from outside until it gives way. An axe is quickest, and more people are faster",
     "bar": "bar: close the gate and bar it from inside, so that nobody can come in or go out",
     "open": "open: take the bar off the gate and open it, so that anybody can walk in or out, your enemies too",
-    "tend": 'tend: bind the wounds of "who", or your own, so that they stop bleeding'}
+    "tend": 'tend: bind the wounds of the target, or your own, so that they stop bleeding'}
 
 
 def arm_in(words):
@@ -135,14 +135,17 @@ class Arms:
             self.pack(q)
             self.packed(q, t)
 
-    def pick_arm(self, p, k):
+    def pick_arm(self, p, k, it=None):
         """Fetch a weapon that lies on the ground or in a rack."""
         self.quiver(p)
         near = sorted((math.hypot(x - p.x, y - p.y), n) for n, (w, x, y) in enumerate(self.lying) if w == k)
-        if not near or near[0][0] > 40:
+        if it and it not in self.lying:
+            yield from self.pause(p, .02, "stand", "Looking for it")
+            return f"The {k} you meant is gone: somebody else took it."
+        if not it and (not near or near[0][0] > 40):
             yield from self.pause(p, .05, "stand", "Looking around")
             return f"There is no {k} lying around here."
-        it = self.lying[near[0][1]]
+        it = it or self.lying[near[0][1]]
         if not (yield from self.go(p, *self.beside_person(it[1], it[2]), f"Going to pick up {one(k)}")):
             return f"You couldn't get to the {k}."
         yield from self.pause(p, .02, "fetch", f"Picking up {one(k)}")
@@ -572,10 +575,10 @@ class Arms:
             gx, gy = self.gate_at(b)
             from lay import way
             out.append(f"You are {p.side + ', ' if p.side else ''}{'inside' if self.in_walls(b, p.x, p.y) else 'outside'} the {b['kind']}. Its gate is {self.gate_state(b)}, {max(1, round(math.dist((gx, gy), (p.x, p.y))))} steps {way(gx - p.x, gy - p.y)}.")
-        near = sorted((math.hypot(x - p.x, y - p.y), k) for k, x, y in self.lying if math.hypot(x - p.x, y - p.y) < 16 and self.clear(p.x, p.y, x, y))
-        shot, near = [d for d, k in near if k == "arrow"], [q for q in near if q[1] != "arrow"][:6]
+        near = self.lying_near(p)
+        shot, near = [d for d, it in near if it[0] == "arrow"], [(d, self.tag(it)) for d, it in near if it[0] != "arrow"][:6]
         if near or shot:
-            out.append("Weapons lying around, for anybody to take: " + ", ".join([f"{one(k)} ({max(1, round(d))} steps)" for d, k in near] + ([f"{arrows(len(shot))} (the closest {max(1, round(shot[0]))} steps)"] if shot else [])) + ".")
+            out.append("Weapons lying around, for anybody to take: " + ", ".join([f"{k} ({max(1, round(d))} steps)" for d, k in near] + ([f"{arrows(len(shot))} (the closest {max(1, round(shot[0]))} steps)"] if shot else [])) + ".")
         also = [ABOUT[k] for k in WAR if k in do and (k != "shoot" or self.enemies(p, t))]  # with nobody to fight it stays among the choices, but isn't talked up
         if also:
             out.append("You can also choose:\n" + "\n".join("- " + w for w in also))

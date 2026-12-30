@@ -22,7 +22,7 @@ FINDS = {
     "mosaic floor": ("Under the moss is a picture of the river with a bridge and many houses, on the spot where your village is now.", "a picture of an old town where the village is now"),
 }
 HUM = "glowing relic"
-SEARCH = 'search: look closely at the ruin you name in "what", to find out all there is to know about it. It takes about half an hour'
+SEARCH = 'search: look closely at the ruin you name as the target, to find out all there is to know about it. It takes about half an hour'
 
 
 class Ruins:

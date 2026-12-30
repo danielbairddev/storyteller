@@ -478,13 +478,14 @@ class Design:
         if not spot:
             return "There is no open ground for a field there."
         self.sweep(*spot, w, d, t)
+        of = self.next_field()
         for y in range(spot[1], spot[1] + d):
             for x in range(spot[0], spot[0] + w):
-                self.fields.append({"x": x, "y": y, "crop": plan["crop"], "stage": 5, "grow": 0.0, "from": round(t, 2)})
+                self.fields.append({"x": x, "y": y, "crop": plan["crop"], "stage": 5, "grow": 0.0, "from": round(t, 2), "of": of})
                 self.change(t, "f", len(self.fields) - 1, 5)
-        p.laid = in_words("field", plan)
+        p.laid = f"field {of}, " + in_words("field", plan)
         self.log.append({"k": "design", "t": round(t, 3), "who": p.id, "kind": "field", "why": plan["thought"], "text": in_words("field", plan)})
-        self.event(t, f"{p.name} marks out a new field: {in_words('field', plan)}.", 2, (spot[0] + w / 2, spot[1] + d / 2), (p.id,))
+        self.event(t, f"{p.name} marks out a new field, field {of}: {in_words('field', plan)}.", 2, (spot[0] + w / 2, spot[1] + d / 2), (p.id,))
         return ""
 
     def redraw(self, p, b, plan):

@@ -148,10 +148,10 @@ def act_shape(prompt, short=False):
     if not do:
         return None
     text, words = {"type": ["string", "null"]}, {"type": "string"}
-    keys = {"thought": words, "goal": goals.SHAPE, "do": {"type": "string", "enum": do[1].split(", ")}, "who": text, "what": text, "loud": {"type": "string", "enum": ["quiet", "normal", "shout"]}, "hours": {"type": "number"}, "aim": text, "remember": text,
+    keys = {"thought": words, "goal": goals.SHAPE, "do": {"type": "string", "enum": do[1].split(", ")}, "target": text, "what": text, "loud": {"type": "string", "enum": ["quiet", "normal", "shout"]}, "hours": {"type": "number"}, "aim": text, "remember": text,
             "feel": {"anyOf": [{"type": "null"}, {"type": "object", "properties": {"who": words, "by": {"type": "integer", "minimum": -2, "maximum": 2}, "why": words}, "required": ["who", "by", "why"]}]}}
     if short:
-        keys = {k: keys[k] for k in ("do", "who", "what", "loud")}
+        keys = {k: keys[k] for k in ("do", "target", "what", "loud")}
     return {"type": "json_schema", "json_schema": {"name": "act", "schema": {"type": "object", "properties": keys, "required": list(keys)}}}
 
 
@@ -290,11 +290,14 @@ def fake(system, prompt, effort):
         near = re.findall(r"(\w+) \([^)]*\), \d+ steps", prompt)
         k = "say" if n % 3 == 0 and near else do[n // 7 % len(do)]
         k = "eat" if "eat" in do and n % 4 == 1 else k
-        return json.dumps({"thought": "(canned) Let's see.", "do": k, "who": "everyone" if n % 5 == 0 and k == "say" else near[n % len(near)] if near else "Cob", "what": "(canned) Come with me to the river." if k in ("say", "court") else "river",
+        rows = {q: l.split(", ") for a, l in re.findall(r"^- ([\w, ]+): (.*)$", prompt.split("TARGETS right now:\n")[-1].split("\nYour choices")[0], re.M) for q in a.split(", ")} if "TARGETS right now:" in prompt else {}
+        some = [w for w in rows.get(k, ["null"]) if not re.match("any other|any|or |by ", w)] or ["null"]
+        aim = some[n // 5 % len(some)] if n % 11 else "somebody else"  # now and then one that doesn't exist
+        return json.dumps({"thought": "(canned) Let's see.", "do": k, "target": None if aim == "null" else aim, "what": "(canned) Come with me to the river." if k in ("say", "court") else "food for wood" if k == "trade" else "food" if k in ("give", "rob", "take", "put") else "a shed" if k == "build" else "river",
                            "loud": ["normal", "normal", "quiet", "shout"][n // 3 % 4], "hours": 1 + n % 3, "aim": None, "remember": "(canned) Something happened." if n % 9 == 0 else None, "feel": {"who": near[0], "by": n % 5 - 2, "why": "(canned)"} if near and n % 6 == 0 else None}), 60
     if kind == "order":
         do = re.search(r"Steps they can use now: (.*)\.", prompt)[1].split(", ")
-        steps = [{"do": k, "who": None, "what": "the village fire" if k == "go" else None, "loud": "normal", "hours": .5} for k in ("go", "take", "eat") if k in do]
+        steps = [{"do": k, "target": "the village fire" if k == "go" else None, "what": None, "loud": "normal", "hours": .5} for k in ("go", "take", "eat") if k in do]
         return json.dumps({"steps": [] if "DONE SO FAR" in prompt else steps, "more": False, "note": None}), 60
     d = {"think": {"thought": "(canned) I hope nobody asks about the granary."}, "line": {"thought": "(canned) I should be careful.", "say": say, "share": ["glowing relic"] if n % 3 == 0 else [], "end": n % 5 == 0},
          "after": {"remember": "(canned) We spoke, and it mattered.", "feel": n % 5 - 2, "why": "(canned) the way they spoke", "yes": n % 3 > 0, "next": None if n % 2 else {"do": "explore", "days": 2}},
@@ -315,11 +318,17 @@ def parse(text):
     a, b = text.find("{"), text.rfind("}")
     if a < 0 or b < a:
         return None
-    try:
-        d = json.loads(text[a:b + 1])
-        return d if isinstance(d, dict) else None
-    except ValueError:
-        return None
+    for t in (text[a:b + 1], re.sub(r'(": )(?!(?:true|false|null)\b)(?=[^\W\d_])', r'\1"', text[a:b + 1])):  # small models sometimes leave out the quotation mark a text begins with
+        try:
+            d = json.loads(t)
+            return d if isinstance(d, dict) else None
+        except ValueError:
+            pass
+    return None
+
+
+class No(str):
+    """Why an answer can't be used. Whoever gave it is told, and answers again."""
 
 
 class Model:
@@ -346,12 +355,12 @@ class Model:
 
     def one(self, system, prompt, effort, check):
         """Ask until the answer is usable, at most three times. Being offline doesn't count as a try."""
-        t0, tokens, bad = time.time(), 0, 0
+        t0, tokens, bad, again, no = time.time(), 0, 0, "", []
         for go in range(3):
             waited = False
             while True:
                 try:
-                    text, k = self.call(system, prompt if go == 0 else prompt + "\n\nYour last answer could not be read. Reply with one JSON object only, with exactly the keys asked for.", effort)
+                    text, k = self.call(system, prompt + again, effort)
                     break
                 except Offline as e:
                     if not waited:
@@ -364,10 +373,12 @@ class Model:
             tokens += k
             got = parse(text)
             got = check(got) if got else None
-            if got:
-                return got, time.time() - t0, tokens, bad
+            if got and not isinstance(got, No):
+                return got, time.time() - t0, tokens, bad, no
             bad += 1
-        return None, time.time() - t0, tokens, bad
+            again = "\n\n" + (f"Your last answer did nothing. {got} Choose again. Reply with one JSON object only." if got else "Your last answer could not be read. Reply with one JSON object only, with exactly the keys asked for.")
+            no.append(str(got) if got else f"It could not be read: {text[:700]}")
+        return None, time.time() - t0, tokens, bad, no
 
     # One request at a time, answered while the world goes on. Whoever sends it picks up the answer at a fixed moment, so the same
     # season always comes out the same however fast the answers arrive.
@@ -425,8 +436,8 @@ class Model:
                     pass
             if isinstance(q["res"], Exception):
                 raise q["res"]
-            got, sec, tok, bad = q["res"]
-            row = {"mark": q["mark"], "got": got, "sec": round(sec, 2), "tok": tok, "bad": bad, "prompt": q["job"][1], **({"deep": True} if deep(q["job"][2]) else {})}
+            got, sec, tok, bad, no = q["res"]
+            row = {"mark": q["mark"], "got": got, "sec": round(sec, 2), "tok": tok, "bad": bad, "prompt": q["job"][1], **({"no": no} if no else {}), **({"deep": True} if deep(q["job"][2]) else {})}
             self.bad, self.seconds, self.tokens = self.bad + bad, self.seconds + sec, self.tokens + tok
         if not (self.n < len(self.saved) and self.saved[self.n]["mark"] == row["mark"]):
             cut = len(self.saved) > self.n
@@ -464,9 +475,9 @@ class Model:
             else:
                 res = [self.one(*jobs[i]) for i in todo]
             rows = {i: self.saved[base + i] for i in range(len(jobs)) if i not in todo}
-            for i, (got, sec, tok, bad) in zip(todo, res):
+            for i, (got, sec, tok, bad, no) in zip(todo, res):
                 out[i] = got
-                rows[i] = {"mark": marks[i], "got": got, "sec": round(sec, 2), "tok": tok, "bad": bad, "prompt": jobs[i][1], **({"deep": True} if deep(jobs[i][2]) else {})}
+                rows[i] = {"mark": marks[i], "got": got, "sec": round(sec, 2), "tok": tok, "bad": bad, "prompt": jobs[i][1], **({"no": no} if no else {}), **({"deep": True} if deep(jobs[i][2]) else {})}
                 self.fresh, self.bad, self.seconds, self.tokens = self.fresh + 1, self.bad + bad, self.seconds + sec, self.tokens + tok
             cut = len(self.saved) > base
             self.saved = self.saved[:base] + [rows[i] for i in range(len(jobs))]

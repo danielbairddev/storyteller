@@ -21,7 +21,7 @@ RESULTS = os.path.join(ROOT, ".tests", "results.json")
 
 
 def do(what, who=None, words=None, loud="normal", hours=1.0, thought="", goal=None):
-    return {"thought": thought, "do": what, "who": who, "what": words, "loud": loud, "hours": hours, "aim": None, "goal": goal and dict(zip(("change", "number", "what", "for"), goal)), "remember": None, "feel": None}
+    return {"script": True, "thought": thought, "do": what, "who": who, "what": words, "loud": loud, "hours": hours, "aim": None, "goal": goal and dict(zip(("change", "number", "what", "for"), goal)), "remember": None, "feel": None}
 
 
 class Scene:
@@ -1489,6 +1489,86 @@ def names_known():
             known |= {n.name} if isinstance(n, (ast.FunctionDef, ast.ClassDef)) or isinstance(n, ast.ExceptHandler) and n.name else {n.arg} if isinstance(n, ast.arg) else {(n.asname or n.name).split(".")[0]} if isinstance(n, ast.alias) else \
                 {n.id} if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load) else set()
         bad += [f"{os.path.basename(f)}, line {n.lineno}: {n.id} doesn't exist" for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id not in known]
+    return bad
+
+
+def target_rules():
+    """Every action needs a target that fits. Anything else is turned down with a reason, and the reason is what they hear before they choose again."""
+    from labels import GONE
+    v, bad = Village(5, talks=0, choices=0, strangers=False), []
+    must = lambda ok, what: None if ok else bad.append(what)
+    v.drive, v.run, v.host, v.legs, v.taken, v.claimed, v.sunrise, v.weather, v.animals = True, "test", None, {q.id: [] for q in v.people}, set(), set(), 0, {"sky": "clear", "temp": 15, "wind": 0}, []
+    p, q, o = (next(x for x in v.people if x.name == n) for n in ("Osric", "Edda", "Cob"))
+    for w in v.people:
+        w.x, w.y, w.t = v.fire[0] - 60, v.fire[1] + 20, 0.0
+    for w, x in ((p, 0), (q, 2)):
+        w.x, w.y = v.free_spot(w, v.fire[0] + x, v.fire[1] + 5)
+    v.lying = (("axe", p.x + 2, p.y), ("axe", p.x + 5, p.y), ("arrow", p.x + 1, p.y))
+    p.pack = {"bread": 2.0}
+    v.lives = {x.id: Life(False) for x in v.people}
+    v.legs = {w.id: [[0, 99, "stand", [w.x, w.y], "Standing about"]] for w in v.people}
+    v.convs = []
+    v.look(p, p.x, p.y, p.t)
+    system, prompt, _, check = v.act_job(p, v.lives[p.id])
+    must("TARGETS right now:" in prompt and '"target"' in system and '"who" ' not in system, "they aren't told what they can choose")
+    ask = lambda do, target=None, what=None, **k: check({"do": do, "target": target, "what": what, "hours": 1, **k})
+    sent = lambda *a: {"no": str(got)} if isinstance(got := ask(*a), model.No) else got or {}
+    no = lambda got, *words: isinstance(got, model.No) and all(w in got for w in words)
+    must(no(ask("hit"), "needs a target", "Edda"), f"hitting nobody isn't turned down: {ask('hit')}")
+    must(no(ask("join", "the wolf"), "isn't something", "Edda"), "somebody who isn't there can be joined")
+    must(no(ask("hit", "Cob"), "can't see Cob", "choose go"), f"somebody out of sight can be hit: {ask('hit', 'Cob')}")
+    must(no(ask("hit", "Osric"), "That is you"), "people can hit themselves")
+    must(no(ask("fly", "Edda"), "isn't one of your choices"), "a made-up action isn't turned down")
+    must(no(ask("say", "Edda"), "exact words") and no(ask("give", "Edda"), "hand over"), "saying or giving nothing isn't turned down")
+    must(no(ask("say", None, "Hello."), "needs a target"), "words for nobody aren't turned down")
+    must(sent("hit", "edda").get("who") == "Edda" and sent("say", "Everyone", "Hello.").get("who") == "everyone", f"a good choice is turned down: {sent('hit', 'edda')} {sent('say', 'Everyone', 'Hello.')}")
+    i = next(n for n, o in enumerate(v.objects) if o["k"] == "oak" and v.known(p, o["x"], o["y"]) and v.changed.get(n) not in GONE)
+    must(sent("wood", f"oak {i + 1}").get("what") == f"oak {i + 1}", "a tree with its number is turned down")
+    must(no(ask("wood", f"pine {i + 1}"), "There is no pine"), "a tree by the wrong name is cut down")
+    must(no(ask("wood"), "needs a target") and no(ask("wood", "the trees"), "isn't something"), "a tree without a number is accepted")
+    must(no(ask("mine", f"oak {i + 1}"), "choose wood") if "mine" in prompt.split("choices now")[1] else True, "iron can be broken out of a tree")
+    must(sent("go", "20 steps north").get("what") == "20 steps north" and no(ask("go", "somewhere nice"), "isn't something") and sent("go", "Cob").get("who") == "Cob", "walking somewhere doesn't work")
+    far = ask("take", "axe 2")
+    must(far["ref"] == ["l", *v.lying[1]] and "axe 2" in prompt and no(ask("take", "axe 3"), "isn't something"), f"the axe they chose isn't the one they get: {far}")
+    must(no(ask("build", "something new"), "what it is") and sent("build", "something new", "a cottage by the river").get("ref") == ["new"], "building something new doesn't work")
+    n = len(v.fields)
+    must("- farm: field 1," in prompt and sent("farm", "field 1", "sow cabbages").get("what", "").startswith("plot ") and sent("farm", "start another field").get("ref") == ["new"] and not sent("farm", "field 1", "clear the new field").get("ref"), f"the fields can't be told apart: {sent('farm', 'field 1', 'sow cabbages')}")
+    must(sent("farm", f"plot {n}").get("what") == f"plot {n}" and sent("farm", "field 1", "plots 7, 3 to 5").get("what", "").startswith("plot 7, 3 to 5") and no(ask("farm", f"plot {n + 1}"), "There is no plot"), f"single plots can't be chosen: {sent('farm', 'field 1', 'plots 7, 3 to 5')}")
+    v.lay_field(p, {"form": "field", "wide": 4, "deep": 3, "crop": "wheat", "thought": ""}, p.t, (p.x, p.y))
+    must(sent("go", "field 1").get("ref") == ["f", 0], "nobody can walk to a field")
+    must("field 2: wheat" in " ".join(v.plots_near(p)) and p.laid.startswith("field 2") and "field 2" in v.targets(p, p.t, [], ["farm"])["farm"], "a new field gets no number")
+    # the reason reaches them, and it is written down
+    heard, replies = [], [{"do": "hit", "target": None}, {"do": "hit", "target": "Edda"}]
+    m = model.Model("fake", os.path.join(ROOT, "nowhere"))
+    m.call = lambda system, prompt, effort: (heard.append(prompt), (json.dumps(replies[min(len(heard), 2) - 1]), 5))[1]
+    got, *_, why = m.one(system, prompt, "none", check)
+    must(got and got["who"] == "Edda" and len(heard) == 2 and "Your last answer did nothing." in heard[1] and "needs a target" in heard[1] and len(why) == 1, f"they never hear why: {why}")
+    must(model.parse('{"thought": I look around.", "do": "rest", "loud": null, "hours": 2}') == {"thought": "I look around.", "do": "rest", "loud": None, "hours": 2} and model.parse("{no}") is None, "one missing quotation mark spoils the whole answer")
+    must(no(ask("hunt", "mushrooms 3"), "choose forage"), "mushrooms can be hunted")
+    # every choice with a good target can be carried out from beginning to end
+    for do, target, what in (("farm", "field 1", None), ("farm", "field 1", "clear the new field"), ("farm", "plot 3", "sow"), ("farm", "start another field", None), ("go", f"oak {i + 1}", None), ("wood", f"oak {i + 1}", None), ("go", "field 1", None), ("go", "Edda", None), ("go", "20 steps east", None),
+                             ("say", "Edda", "Hello."), ("use", next((w for w in v.targets(p, p.t, [], ["use"])["use"]), None), None), ("build", "something new", "a shed"), ("take", "granary", "food"), ("put", None, None), ("watch", "Edda", None), ("explore", None, None), ("rest", None, None)):
+        got = ask(do, target, what)
+        if isinstance(got, model.No):
+            bad.append(f"{do}, {target}: {got}")
+            continue
+        L, n, was = v.lives[p.id], 0, len(v.fields)
+        L.gen = walk = v.carry_out(p, L, got)
+        try:
+            while n < 3000:
+                next(walk)
+                n += 1
+        except StopIteration:
+            pass
+        must(do != "farm" or (len(v.fields) > was) == (target == "start another field"), f"farming {target} starts {'no' if target == 'start another field' else 'another'} field")
+    # an axe that was taken in the meantime
+    v.lying, p.t = v.lying[:1], p.t + 1.0
+    walk = v.act_take(p, v.lives[p.id], far, None, p.t + 2.0)
+    try:
+        while True:
+            next(walk)
+    except StopIteration as e:
+        must("somebody else took it" in (e.value or "") and "axe" not in p.arms, f"another axe is taken without a word: {e.value}")
     return bad
 
 
@@ -3230,7 +3310,7 @@ def late_dead():
     return [] if where == (70.0, 60.0) else [f"the dead are looked for at {where}"]
 
 
-PLAIN = {"late": ("The dead of an earlier day can still be looked for", late_dead), "program": ("Every name the program uses exists", names_known), "back": ("In a recording, looking back happens alongside, and goals are gone over", looking_back), "floor": ("The first floor: monsters keep away from fires, newcomers arrive, and the gate opens when the boss dies", floor_rules), "boss": ("The giant can be read and dodged, and it takes a group to kill it", giant_rules), "beasts": ("What a monster does can be seen coming, comes fast, and people get out of its way by themselves", beast_rules), "done": ("A goal that plainly isn't done yet is questioned once, for everybody", done_rules), "holding": ("Words alone hand nothing over, and both sides know who has it", holding_rules), "skill": ("People get better at fighting by fighting", skill_rules), "talk": ("Finished plans are forgotten, and repeating yourself is noticed", talk_rules), "spirits": ("Good and bad surroundings and deeds lift people or wear them down a little", spirit_rules), "missed": ("The dead are missed, a rotting body makes people ill, and trips keep to their hours", loss_rules), "hands": ("Your own hands can do the work that is within reach", hand_rules), "goods": ("Tools help, metal takes iron, anything small can be made, and swaps are fair", goods_rules), "robbing": ("Things can be taken by force, arrows run out, and a heavy load is slow to carry", rob_rules), "bodies": ("The dead stay where they fell, and can be searched, carried and buried", dead_rules), "eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
+PLAIN = {"targets": ("Every action needs a target that fits, and a refusal says why", target_rules), "late": ("The dead of an earlier day can still be looked for", late_dead), "program": ("Every name the program uses exists", names_known), "back": ("In a recording, looking back happens alongside, and goals are gone over", looking_back), "floor": ("The first floor: monsters keep away from fires, newcomers arrive, and the gate opens when the boss dies", floor_rules), "boss": ("The giant can be read and dodged, and it takes a group to kill it", giant_rules), "beasts": ("What a monster does can be seen coming, comes fast, and people get out of its way by themselves", beast_rules), "done": ("A goal that plainly isn't done yet is questioned once, for everybody", done_rules), "holding": ("Words alone hand nothing over, and both sides know who has it", holding_rules), "skill": ("People get better at fighting by fighting", skill_rules), "talk": ("Finished plans are forgotten, and repeating yourself is noticed", talk_rules), "spirits": ("Good and bad surroundings and deeds lift people or wear them down a little", spirit_rules), "missed": ("The dead are missed, a rotting body makes people ill, and trips keep to their hours", loss_rules), "hands": ("Your own hands can do the work that is within reach", hand_rules), "goods": ("Tools help, metal takes iron, anything small can be made, and swaps are fair", goods_rules), "robbing": ("Things can be taken by force, arrows run out, and a heavy load is slow to carry", rob_rules), "bodies": ("The dead stay where they fell, and can be searched, carried and buried", dead_rules), "eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
 
 
 def run_one(id, real=False):

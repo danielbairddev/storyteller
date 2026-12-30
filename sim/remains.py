@@ -14,9 +14,9 @@ SMELLS, BONES = 24, 240
 ROT = 12             # steps within which a rotting body can make people ill
 CLOSE = 4            # a bond this strong counts as somebody close
 ABOUT = {
-    "search": 'search: go through the things of the dead body in "who". You take what you name in "what", such as "the axe", "food" or "everything". With null you only look',
-    "carry": 'carry: pick up the dead body in "who" and lay it down at the place in "what"',
-    "bury": f'bury: dig a grave for the dead body in "who" and lay it in. "what" is the place, or null for {{where}}. It takes one person about {DIG:.0f} hours, and less with others who join',
+    "search": 'search: go through the things of the dead body you name as the target. You take what you name in "what", such as "the axe", "food" or "everything". With null you only look',
+    "carry": 'carry: pick up the dead body you name as the target and lay it down at the place in "what"',
+    "bury": f'bury: dig a grave for the dead body you name as the target and lay it in. "what" is the place, or null for {{where}}. It takes one person about {DIG:.0f} hours, and less with others who join',
 }
 
 

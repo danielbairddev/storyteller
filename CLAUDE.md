@@ -35,6 +35,7 @@ A viewer on the desktop's TV shows the village live by reading our requests to Q
 - http://localhost:8420 opens the world named in `recordings/.world`. That is the user's own. Never test in it: copy a recording under a name starting with `test-`, on another port, with `--behind`.
 - `sim/drive.py` lets villagers choose every action (`KIND:act`). `--rules` brings back the old routine in `run.py` and `live.py`.
 - `python3 sim/scenes.py` runs the test cases in a few seconds. Run it after every change to the engine, and add a scene for every new behaviour. `--real` lets Qwen decide; it refuses while somebody is playing.
+- `sim/targets.py` lists what each choice can be done to and turns down any answer that doesn't fit, with a reason (`No` in `sim/model.py`). A new action gets its targets there. Never guess what an answer from Qwen may have meant.
 - `sim/structures.py` is the one list of what villagers can build and use. Add new things there and nowhere else.
 - `sim/design.py` asks whoever starts a building for its layout (`KIND:design`). `sim/labels.py` gives every tree, plot and block its number. Never guess from words what a number can say.
 - `sim/record.py` writes recordings for both `run.py` and `live.py`. After changing the engine, check that the same seed still gives the same recording.
