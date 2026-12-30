@@ -285,6 +285,9 @@ class Structures:
         rows = sorted(self.usable(), key=lambda q: math.hypot(q[1] - p.x, q[2] - p.y))
         kind = called(said.lower())
         named = [q for q in rows if USES[q[0]][0] in said.lower()] or [q for q in rows if kind and re.search(STRUCTURES[kind]["words"], USES[q[0]][0])]
+        if not named and not kind and (no := self.not_there(p, said)):  # something people carry, and not a thing that stands here
+            yield from self.pause(p, .05, "stand", "Looking around")
+            return no
         inside = [q for q in rows for b in self.buildings if b["kind"] == kind and b["p"] >= 1 and b["x"] < q[1] < b["x"] + b["w"] and b["y"] < q[2] < b["y"] + b["d"] + 1]
         k, x, y, i, spot = next(((*q, s) for q in (named or inside or ([] if kind else [q for q in rows if math.hypot(q[1] - p.x, q[2] - p.y) < 11])) for s in self.stand_at(*q[1:])), (None, 0, 0, None, None))
         if not k:
@@ -364,19 +367,26 @@ class Structures:
         lying = i.setdefault("goods", {})
         text = f"{said} {words}".lower()
         if re.search(r"\b(take|get|buy|fetch)\b", text):
-            got = self.put_in(p, t, dict(lying))
+            some = self.things_named(text, lying)
+            got = self.put_in(p, t, some or dict(lying))
             for k, n in got.items():
                 if isinstance(n, (int, float)):
                     lying[k] = lying.get(k, 0) - n
             i["goods"] = {k: n for k, n in lying.items() if n > .05}
             return f"You took {self.in_words(got)} from the stall." if got else "There is nothing on the stall."
-        if re.search(r"\b(leave|put|give|sell|offer|lay)\b", text):
+        some = self.things_named(words, self.pack(p)) if re.search(r"\b(leave|put|give|sell|offer|lay)\b", text) else {}
+        for k, n in some.items():
+            p.pack[k] -= n
+            lying[k] = lying.get(k, 0) + n
+        if some:
+            self.packed(p, t)
+        elif re.search(r"\b(leave|put|give|sell|offer|lay)\b", text):
             for k, n in self.take_out(p, t, [k for k in self.pack(p) if k in FOOD or k == "wood"], max(.5, sum(self.pack(p).values()) / 2)).items():
                 lying[k] = lying.get(k, 0) + n
         return f"On the stall there is {self.in_words(lying)} for anyone to take."
 
     def use_make(self, p, t, name, i, words, hours, said):
-        return "You worked at it for two hours." + self.sew(p, words or said if re.search("basket|backpack", words + said) else "basket", 2)
+        return "You worked at it for two hours." + self.make(p, words or said, 2)
 
     def use_lookout(self, p, t, name, i, words, hours, said):
         out = []

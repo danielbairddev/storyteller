@@ -36,10 +36,10 @@ from peoples import RACES, TONGUES, hears
 PATIENCE = .9  # village hours somebody waits for the player to answer
 REACH = {"quiet": 2.2, "normal": 8, "shout": 32}
 HOW_FAR = re.compile(r" The [^.]{1,40} is \d+% done, [^.]*\.")
-WORK = {"farm": "working the fields", "forage": "gathering wild food", "fish": "fishing", "hunt": "hunting", "wood": "cutting wood", "build": "building", "craft": "mending tools", "watch": "keeping watch", "explore": "exploring", "try": "trying something out"}
+WORK = {"farm": "working the fields", "forage": "gathering wild food", "fish": "fishing", "hunt": "hunting", "wood": "cutting wood", "build": "building", "craft": "working in the workshop", "mine": "breaking ore", "watch": "keeping watch", "explore": "exploring", "try": "trying something out"}
 LASTING = {*WORK, "rest", "join", "play"}  # what people go on with when a new day begins
 LOW = 5  # days of food in the granary below which people start to worry
-NEEDS_WHO = {"join", "give", "teach", "court", "hit", "stop", "run", "tie", "lock", "free", "kill", "shoot", "rob"}
+NEEDS_WHO = {"join", "give", "teach", "court", "hit", "stop", "run", "tie", "lock", "free", "kill", "shoot", "rob", "trade"}
 
 
 COMMON = set("about after again also another anyone around back been before being came close come could down each else even ever every everyone from give going good have having hear help here him his just know like little long look made make many more much must need never next none only other over people said says same shall should some somebody something soon still such take tell than that their them then there these they thing this those time today told took very want went were what when where which while will with without would your yours yourself village".split())
@@ -72,11 +72,11 @@ What the choices for "do" mean:
 - say: speak aloud. "who" is one name, or "everyone" for all in earshot. "what" is only the exact words, 1-2 short sentences. "loud" is quiet (only right beside you), normal, or shout (heard across the village)
 - join: stay with "who" and do what they are doing at that moment, on their side. It never holds them back: that is stop. If they only stand about, so will you, and nothing gets done. To do a job that somebody asks for, choose the job itself. If you want them to come with you instead, say so to them
 - go: walk somewhere, or look for somebody. "what" is anything you can see or know the way to, or a direction and how far, such as "the forest to the north" or "30 steps east". "who" is the person you are looking for
-- farm, forage, fish, hunt (animals), wood, craft, watch, explore: do that work. "what" says exactly what you work on. Every tree, bush and plot has its own number: name the ones you want, in your order, with its kind and number, and for a plot what to do there. With null you take whatever is closest. The food you forage, fish or hunt goes into what you carry, and the others only get to eat it if you put it in the granary or give it to them. With craft, "what" can be a basket or a backpack, which lets you carry more, or a weapon: club, spear, bow, arrows, shield, axe, sword or armour. watch: keep an eye on "who", or on the place in "what"; with neither, walk round the village. try: follow up something odd you noticed
+- farm, forage, fish, hunt (animals), wood, craft, watch, explore: do that work. "what" says exactly what you work on. Every tree, bush and plot has its own number: name the ones you want, in your order, with its kind and number, and for a plot what to do there. With null you take whatever is closest. The food you forage, fish or hunt goes into what you carry, and the others only get to eat it if you put it in the granary or give it to them. With craft, "what" is what you make: a basket or a backpack, which lets you carry more; a weapon (club, spear, bow, arrows, shield, axe, sword or armour); a tool, which makes its owner quicker at one job (hoe: field work, hammer: building, axe: felling trees, pickaxe: breaking ore, fishing net: a bigger catch); or any other small thing that can be carried, by the name you give it. Axe, sword, armour, hoe, hammer and pickaxe take iron, which you have with you or which lies in the granary. What you don't finish you can go on with later. watch: keep an eye on "who", or on the place in "what"; with neither, walk round the village. try: follow up something odd you noticed
 - build: work on something that is being built, or start something new. "what" says what it is and where it goes. It can be anything made of walls, floors and furniture, a room added to a building that stands, or one of these: @BUILD@. Whoever starts it decides its size, shape and materials, and is asked about that next. For something half done, "what" is its name and number. Every missing block has a number too: add the ones you want to put up, in your order, by part and number, or leave them out and take whatever comes next. Nobody says such numbers aloud. Anyone may start one, for any reason. Big ones need many hands, so get others to join
 - use: do something with a thing close to you, or one you name in "what". To write something down for others to read, write "notice board", a colon and then the words
 - eat: sit down to a proper meal, for the company or because you are hungry. rest: sit or lie down where you are. play: have fun
-- give: hand "who" something you carry. take: load up from the granary to carry with you. put: leave what you carry in the granary. For these "what" says what and how much, such as "two days of food" or "firewood", and "at home" if you mean your own shelves. count: see how full the granary is. teach: teach "who"
+- give: hand "who" something you carry. take: load up from the granary to carry with you. put: leave what you carry in the granary. Tools, iron and other things can lie there too. For these "what" says what and how much, such as "two days of food" or "firewood", and "at home" if you mean your own shelves. count: see how full the granary is. teach: teach "who"
 - court: ask "who" to share a home and a life with you, in the words of "what". accept: say yes to somebody who asked you that
 @FORCE@
 - on: carry on with what you were in the middle of
@@ -88,6 +88,7 @@ class Life:
     """What somebody is in the middle of today."""
     past = ()  # what is about to be boiled down
     just = again = ()  # what the last question was about, and what has to be put to them once more because that answer came to nothing
+    swap = None  # the swap somebody has offered them
     shaken = -1.0  # until when a goblin is still taking in what was done to it
     unread, missed = False, 0  # something was said to them that they haven't thought about yet; answers in a row that made no sense
     def __init__(self, auto):
@@ -181,6 +182,8 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         while True:
             while self.line and (self.line[0][2] not in self.lives or self.line[0][3] != self.lives[self.line[0][2]].token):  # whoever died before midnight may still be in there
                 heapq.heappop(self.line)
+            if not self.tooled:
+                self.first_tools(self.host.now if self.host else self.line[0][0] if self.line else 0)
             if not self.equipped:
                 self.first_arms(self.host.now if self.host else self.line[0][0] if self.line else 0)
             if any(q.bleed for q in self.people) and (self.host or self.line):
@@ -716,7 +719,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         """Everything that is really possible for them now."""
         how = self.captive(p, t)
         if how:
-            return ["say", "rest"] + (["struggle"] if how != "down" else []) + (["eat"] if self.pack(p) and how != "down" else [])
+            return ["say", "rest"] + (["struggle"] if how != "down" else []) + (["eat"] if self.fed_for(p) and how != "down" else [])
         s, stages, sky = self.season, [f["stage"] for f in self.fields], self.weather["sky"]
         do = ["say", "go", "rest"]
         if p.hunger > 15 or t - (p.fed if p.fed is not None else t) > 10:
@@ -734,7 +737,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
                 do.append("stop")
             if self.pack(p) or p.bag:
                 do.append("give")
-        do += self.force_choices(p, t, sees) + self.war_choices(p, t, sees)
+        do += self.force_choices(p, t, sees) + self.war_choices(p, t, sees) + self.goods_choices(p, t, sees)
         if p.age < 13 or p.child:
             do.append("play")
         if p.age >= 8:
@@ -760,7 +763,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             if L.offer and self.by_id(L.offer).alive:
                 do.append("accept")
         if sky in ("storm", "blizzard"):
-            do = [k for k in do if k not in ("farm", "forage", "fish", "hunt", "wood", "build", "explore", "carry", "bury")]
+            do = [k for k in do if k not in ("farm", "forage", "fish", "hunt", "wood", "build", "explore", "carry", "bury", "mine")]
         return do
 
     def danger_job(self, p, L, t, sees, foes, just, do):
@@ -812,6 +815,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             self.jot(L, t, n)
         just = L.just = [*L.again, *L.news]
         L.news, L.again, L.unread = [], (), False
+        self.look(p, p.x, p.y, t)  # whatever they are told they can see, they know
         do = self.choices(p, L, t, sees)
         foes = self.enemies(p, t)
         if foes and p.age >= 13 and not self.captive(p, t):
@@ -838,7 +842,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         if any(q.wild for q, *_ in sees) or "oblin" in " ".join(just):
             out.append(ABOUT)
         out += self.known_lines(p, t, sees, just)
-        out += self.force_news(p, t) + self.war_news(p, t, do) + self.dead_news(p, t, do) + self.ruin_news(p, t, do)
+        out += self.force_news(p, t) + self.war_news(p, t, do) + self.dead_news(p, t, do) + self.ruin_news(p, t, do) + self.goods_news(p, t, do)
         out += self.around(p, t)
         out += self.block_lines(p, sites, [w for w in [*(w for _, w in L.diary[-6:]), *just] if '"' in w])
         near = self.close_by(p)
@@ -1016,12 +1020,16 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
     def labour(self, p, L, job, end, why):
         """Work until the time is up or there is nothing left to do."""
         L.job, t, n, p.haul = job, p.t, 0, {}
+        if job == "mine" and self.room(p) < 1:
+            L.job = ""
+            yield from self.pause(p, .05, "stand", "Checking their load")
+            return "You can't carry any more, so you would have to leave the iron behind."
         if job in ("forage", "fish") and self.room(p) < .3:
             L.job = ""
             yield from self.pause(p, .05, "stand", "Checking their load")
             return "You can't carry any more, so there is no point in gathering food. Put some of it in the granary, eat it or give it away first."
         words, laid, p.did_what, p.part, p.only = (why or "").lower(), "", [], None, None
-        no = self.aim_at(p, job, words) if job in ("farm", "forage", "fish", "wood", "hunt") and not words.startswith("helping ") else ""
+        no = self.aim_at(p, job, words) if job in ("farm", "forage", "fish", "wood", "hunt", "mine") and not words.startswith("helping ") else self.no_metal(p, words) if job == "craft" else ""
         if job == "build" and not words.startswith("helping "):
             no, new = self.plan_site(p, words)
             old = None if no or new else self.buildings[p.site]
@@ -1069,11 +1077,11 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             before = p.t
             if kind == "try" and p.plan is None:
                 p.plan = {"do": "try", "who": None, "about": why or "", "until": self.day, "tries": 0}
-            if not (yield from getattr(self, "do_" + kind)(p, max(end, p.t + (6.2 if job in ("fish", "explore", "hunt") else .6 if words.startswith("helping ") else 1.5)) if not n else end, low)):
+            if not (yield from getattr(self, "do_" + kind)(p, max(end, p.t + (6.2 if job in ("fish", "explore", "hunt") else .6 if words.startswith("helping ") else .25 if job in ("craft", "mine") else 1.5)) if not n else end, low)):
                 break
             self.practise(p, kind, p.t)
             n += 1
-            if p.t <= before or job in ("explore", "fish", "hunt", "try"):
+            if p.t <= before or job in ("explore", "fish", "hunt", "try", "mine"):
                 break
         if job == "try":
             p.plan = None
@@ -1085,7 +1093,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             some += f" The {b['kind']} is " + ("finished." if b["p"] >= 1 else f"{round(b['p'] * 100)}% done, {self.how_far(b)}.") + (f" {self.before_roof(b)}" if (p.part or [0])[0] == "roof" and self.before_roof(b) else "")
         p.part = p.only = None
         if n:
-            return laid + f"You spent {self.lasted(p.t - t)} {WORK[job]}." + (" " + some.strip() if some else "") + (self.sew(p, why, p.t - t) if job == "craft" else self.brought(p) if job in ("forage", "fish", "hunt") else "")
+            return laid + f"You spent {self.lasted(p.t - t)} {WORK[job]}." + (" " + some.strip() if some else "") + (self.make(p, why, p.t - t) if job == "craft" else self.brought(p) if job in ("forage", "fish", "hunt", "mine") else "")
         if p.t < t + .05:
             yield from self.pause(p, .1, "stand", "Looking for something to do")
         if job == "build" and self.wood < 8:
@@ -1441,7 +1449,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
 
     def act_count(self, p, L, c, who, end):
         how = yield from self.errand(p, {"do": "count"}, end, "", "You couldn't get to the granary.")
-        return how or f"You counted the granary. It holds about {p.stores[0]} days of food for everyone."
+        return how or f"You counted the granary. It holds about {p.stores[0]} days of food for everyone." + (f" Besides food there is: {self.in_words(g)}." if (g := self.buildings[6].get("goods")) else "")
 
     def act_teach(self, p, L, c, who, end):
         how = yield from self.walk_up(p, who, 3.5, f"Going to teach {who.name}")

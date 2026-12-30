@@ -86,7 +86,16 @@ Every person always keeps their own mind and is never simulated in less detail. 
 - The player has buttons for eating, giving, loading up and unloading, under "What you carry".
 - A heavy load slows people down: from about half a full load on, down to two thirds of their pace with everything they can carry. They are told so.
 - **Taking things by force** (`rob`): whoever stands next to somebody can try to take what they name. From somebody who is held, tied or down they get all of it. From somebody on their feet they get one thing at most, and it can fail: strength decides. Armour can't be pulled off anybody who stands. Everyone who sees it remembers, and it counts against the thief's name. They can tell as long as the thief still has it. Taking it back the same way doesn't count as robbing.
-- Not yet: tools and trade goods.
+
+## Tools, iron and swaps
+The rules are in `sim/goods.py`.
+- **Tools make their own job quicker:** hoe for the fields, hammer for building, pickaxe for ore, axe for wood. A fishing net brings in a bigger catch. Farmers, builders, smiths and foragers start with one.
+- **Metal takes iron.** The granary starts with 12 lumps. After that it has to be broken out of ore (`mine`), about an hour a lump without a pickaxe, 8 lumps to a rock. A rock that is used up is gone. Several people can work at the same one.
+- **Making things** (`craft`): tools, weapons, or any small thing they can name, such as a flute. What isn't finished can be gone on with later.
+- **Swaps** (`trade`, `agree`): somebody names what they give and what they want. Nothing moves until the other agrees, then both sides change hands at once. An offer lasts an hour and a half.
+- Tools and things can be stored, given, robbed and taken from the dead. Others can see what somebody carries.
+- What the prompt tells them: that these things are possible, what takes iron, and which ore they know of. It doesn't say they should make or trade anything.
+- Not yet: tools wear out, prices, a use for made-up things, and drawing what people hold.
 
 ## Food stays in the background
 - People eat along the way from their pack, their shelves or the granary, without having to decide it. They only hear about food when the granary is down to a few days, or when they have gone without.

@@ -79,8 +79,8 @@ class Remains:
 
     def belongings(self, q):
         from arms import arrows, listed
-        food = sum(v for k, v in self.pack(q).items() if k in FOOD)
-        return " and ".join(w for w in (listed(q.arms) if q.arms else "", f"food for {days(food)}" if food > .04 else "", "firewood" if q.pack.get("wood") else "", arrows(self.quiver(q)) if self.quiver(q) else "") if w) or "nothing"
+        food, rest = sum(v for k, v in self.pack(q).items() if k in FOOD), {k: v for k, v in self.pack(q).items() if k not in FOOD and k != "wood"}
+        return " and ".join(w for w in (listed(q.arms) if q.arms else "", f"food for {days(food)}" if food > .04 else "", "firewood" if q.pack.get("wood") else "", self.in_words(rest) if rest else "", arrows(self.quiver(q)) if self.quiver(q) else "") if w) or "nothing"
 
     def corpse(self, p, who, what=""):
         """The body somebody means. None if it isn't clear."""
@@ -137,8 +137,9 @@ class Remains:
         """Which of somebody's things are meant: (weapons, food and wood, whether the arrows too)."""
         from arms import ARROWS
         every = re.search(r"\b(everything|all|anything|whatever|things|belongings|stuff)\b", words)
+        named = self.things_named(words, self.pack(q))
         arms = [k for k in q.arms if every or re.search(rf"\b{k}s?\b", words) or re.search(r"\bweapons?\b", words)]
-        rest = {k: v for k, v in self.pack(q).items() if every or (re.search(r"\b(food|bread|grain|meat|fish|berr\w+|roots|cabbages?)\b", words) if k in FOOD else k in words)}
+        rest = {k: v for k, v in self.pack(q).items() if every or (re.search(r"\b(food|bread|grain|meat|fish|berr\w+|roots|cabbages?)\b", words) if k in FOOD else k in named or k in words)}
         return arms, rest, bool(self.quiver(q) and (every or ARROWS.search(words) or "bow" in arms))
 
     def strip(self, p, q, words, t):
@@ -164,7 +165,8 @@ class Remains:
                 taken.append(f"food for {days(n)}")
             if put.get("wood"):
                 taken.append("firewood")
-            taken += [f"a {k}" for k in put if k not in FOOD and k != "wood"]
+            if things := {k: v for k, v in put.items() if k not in FOOD and k != "wood"}:
+                taken.append(self.in_words(things))
         return taken, twice, bool(arms or rest or quiver)
 
     # ---- carrying --------------------------------------------------------------------------------------------

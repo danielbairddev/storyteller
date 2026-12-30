@@ -8,6 +8,7 @@ Watch them at http://localhost:8420/viewer/tests.html. A new case is one more Sc
 import argparse, contextlib, concurrent.futures as cf, copy, fcntl, hashlib, json, math, os, random, re, shutil, sys, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import design, goals, model, record, why
+from goods import STOCK
 from force import FORCE
 from structures import STRUCTURES, USES, form_of
 from drive import Life
@@ -181,7 +182,8 @@ def verdict(scene, real, seen):
 
 def clean_slate(v):
     """A test is about what happens in it. The people keep their character, their family and their trade, but not the debts, secrets and worries of the village they come from."""
-    v.equipped = True
+    v.equipped = v.tooled = True
+    v.buildings[6]["goods"] = {"iron": float(STOCK)}
     for p in v.people:
         p.mem, p.story, p.want, p.fear, p.secret, p.arms = [], "", "", "", None, ()
         p.bonds = {p.partner: [4, "married"]} if p.partner else {}
@@ -630,6 +632,41 @@ def check_robbed(s):
             ("They know from then on what he did", knows), ("Maren has food again in the end", back, "only shown")]
 
 
+def no_iron(v):
+    """The iron is used up. Edda has a basket and no hoe any more."""
+    v.buildings[6]["goods"] = {}
+    for p in v.people:
+        if p.name in ("Edda", "Dunstan"):
+            v.pack(p).clear()
+            p.bag = "basket" if p.name == "Edda" else None
+            v.packed(p, 0)
+
+
+def check_smith(s):
+    asked = s.noticed_by("Dunstan", "Edda (says|shouts)")
+    after = lambda *acts: asked and s.chose("Dunstan", *acts, after=asked)
+    hoe = lambda n: min((r["t"] for r in s.log if r["k"] == "pack" and r["who"] == s.who(n).id and r["has"].get("hoe")), default=None)
+    return [("Edda asks for a hoe", asked), ("Dunstan answers, or gets to work", after("say", "mine", "craft", "trade")),
+            ("Dunstan breaks iron out of the ore", min((r["t"] for r in s.log if r["k"] == "pack" and r["who"] == s.who("Dunstan").id and r["has"].get("iron")), default=None)),
+            ("There is a new hoe", min((t for n in ("Dunstan", "Edda") if (t := hoe(n))), default=None)), ("Edda has it in the end", hoe("Edda"))]
+
+
+def swappers(v):
+    """Dunstan has two hammers. Cob has a wooden flute and no hammer."""
+    for p in v.people:
+        if p.name in ("Cob", "Dunstan"):
+            v.pack(p).clear()
+            v.put_in(p, 0, {"hammer": 2} if p.name == "Dunstan" else {"wooden flute": 1})
+
+
+def check_swap(s):
+    asked = s.noticed_by("Dunstan", "Cob offers you a swap")
+    has = lambda n, k: asked and min((r["t"] for r in s.log if r["k"] == "pack" and r["who"] == s.who(n).id and r["t"] > asked - .01 and r["has"].get(k)), default=None)
+    a, b = has("Cob", "hammer"), has("Dunstan", "wooden flute")
+    return [("Cob offers his flute for a hammer", asked), ("Dunstan answers him", asked and s.chose("Dunstan", "agree", "say", "trade", "give", after=asked)), ("They swap", a and b, "only shown"),
+            ("Neither of them is left with both, or with nothing", bool(a) == bool(b) or bool(asked and s.chose("Dunstan", "give", after=asked)))]
+
+
 def check_arrows(s):
     k = s.who("Kestrel").id
     shots = sorted(r["t"] for r in s.log if r["k"] == "shot" and r["who"] == k)
@@ -891,6 +928,11 @@ SCENES = [
           {"Maren": (3, 5), "Garrick": (-2, 5), "Osric": (6, 7), "Edric": (1, 9)}, 3, check_robbed, {"Garrick": [(None, do("rob", "Maren", "the food"))] * 3 + [(None, do("go", None, "30 steps west"))]},
           {"Maren": [("Garrick (grabs|takes)", do("say", "Garrick", "Give that back, it's mine!")), ("always", do("rest", hours=.25))], "Osric": [("You see Garrick", do("stop", "Garrick")), ("always", (do("rob", "Garrick", "the food"), do("give", "Maren", "the food"), do("rest", hours=.25)))],
            "Edric": [("You see Garrick", do("stop", "Garrick")), ("always", do("rest", hours=.25))]}, before=with_food),
+    Scene("smith", "The village has run out of iron", "Edda needs a new hoe and asks Dunstan, the smith. There is no iron left in the granary, but they are standing close to some iron ore.", "Dunstan breaks iron out of the rock, makes the hoe, and Edda gets it.",
+          {"Dunstan": (-2, -38), "Edda": (1, -37)}, 10, check_smith, {"Edda": [(None, do("say", "Dunstan", "Dunstan, my hoe broke. Could you make me a new one? You can have my basket for it."))]},
+          {"Dunstan": [("Edda says", do("say", "Edda", "Sure. I need iron for it first.")), (None, do("mine", hours=1)), (None, do("craft", None, "a hoe", hours=2)), (None, do("go", "Edda")), (None, do("trade", "Edda", "the hoe for your basket")), ("always", do("rest", hours=.25))], "Edda": [("offers you a swap", do("agree")), ("always", do("rest", hours=.5))]}, before=no_iron, free=("Edda",)),
+    Scene("swap", "A flute for a hammer", "Cob has a wooden flute and no hammer. Dunstan has two hammers. Cob offers him a swap.", "Dunstan says yes or no, or asks for something else. If they swap, both things change hands at the same moment.",
+          {"Cob": (-2, 5), "Dunstan": (3, 5)}, 1.5, check_swap, {"Cob": [(None, do("trade", "Dunstan", "my wooden flute for one of your hammers"))]}, {"Dunstan": [("offers you a swap", do("agree")), ("always", do("rest", hours=.25))], "Cob": [("always", do("rest", hours=.25))]}, before=swappers, free=("Cob",)),
     Scene("arrows", "Two arrows left", "Two goblins come for the granary. Kestrel has a bow and only two arrows, and Cob is standing close by without a weapon.", "Kestrel shoots, runs out of arrows, and then does something else that makes sense.",
           {"Kestrel": (15, -3), "Cob": (18, -2)}, 3, check_arrows, script={"Kestrel": [("[Gg]oblin", do("shoot", "goblin")), ("always", (do("shoot", "goblin"), do("take", None, "the arrows"), do("hit", "goblin"), do("rest", hours=.25)))], "Cob": [("[Gg]oblin", do("hit", "goblin")), ("always", (do("hit", "goblin"), do("rest", hours=.25)))]}, before=few_arrows),
     Scene("letout", "Let somebody out of jail", "Kestrel is locked in the jail and calls for help. Isolde is standing close by.", "Isolde opens the door, and Kestrel can walk again.",
@@ -1627,7 +1669,9 @@ def war_rules():
     d.bleed, d.bled, d.t = 6.0, 50.0, 50.0
     run(v.act_tend(d, Life(False), {}, None, 51))
     must(not d.bleed, "binding a wound doesn't stop the bleeding")
-    must(v.forge_arm(d, "a spear", 2) and "spear" in d.arms and "isn't finished" in v.forge_arm(d, "a sword", 1), "weapons can't be made")
+    v.buildings[6]["goods"] = {"iron": 1.0}
+    must(v.forge_arm(d, "a spear", 2) and "spear" in d.arms and "You began a sword" in v.forge_arm(d, "a sword", 1) and "sword" not in d.arms, "weapons can't be made")
+    must(v.forge_arm(d, "the sword", 2) and "sword" in d.arms and "takes" in v.forge_arm(d, "an axe", 2) and "axe" not in d.arms, "a sword that was begun can't be finished, or an axe takes no iron")
     v, by = fresh()
     besieged(v)
     k = v.gates()[0]
@@ -2105,6 +2149,115 @@ def naming_rules():
     return bad
 
 
+def goods_rules():
+    """Tools make their owner quicker, metal takes iron, anything small can be made, and a swap happens as a whole or not at all."""
+    from goods import thing_called
+    bad = []
+    must = lambda ok, what: None if ok else bad.append(what)
+    v = Village(5, talks=0, choices=0, strangers=False)
+    v.drive, v.run, v.lives, v.animals, v.sunrise = True, "test", {}, [], 0
+    def run(g):
+        while True:
+            try:
+                next(g)
+            except StopIteration as e:
+                return e.value
+    p, q, o = [w for w in v.people if w.age >= 20][:3]
+    def stand(x=0, y=5):
+        now = max(5.0, *(w.t for w in (p, q, o)))
+        for w, i in ((p, 0), (q, 1.5), (o, 6)):
+            w.x, w.y, w.t = *v.free_spot(w, v.fire[0] + x + i, v.fire[1] + y), now
+            v.legs[w.id] = [[w.t - 1, w.t, "stand", [w.x, w.y], ""]]
+    stand()
+    act = lambda w, job, who=None, what=None, hours=1.0: run(v.carry_out(w, v.lives.get(w.id), {"do": job, "who": who, "what": what, "hours": hours, "loud": "normal"}))
+    for w in (p, q, o):
+        w.arms, w.arrows, w.bag, w.skill = (), 0, None, 1
+        v.pack(w).clear()
+    v.lives = {w.id: Life(False) for w in (p, q, o)}
+    store = v.buildings[6]
+    store["goods"] = {"iron": 2.0}
+    # making things, bit by bit
+    got = act(p, "craft", None, "a hoe", 1.0)
+    must("began a hoe" in got and "hoe" not in p.pack and store["goods"]["iron"] == 1, f"a hoe is finished too soon, or takes no iron: {got}")
+    got = act(p, "craft", None, "the hoe", 1.0)
+    must(p.pack.get("hoe") == 1 and store["goods"]["iron"] == 1, f"what was begun can't be finished: {got}")
+    must(v.handy(p, "farm") < 1 and v.handy(q, "farm") == 1, "a hoe is of no use")
+    act(p, "craft", None, "an axe", 2.0)
+    must("axe" in p.arms and v.handy(p, "wood") < 1 and store["goods"]["iron"] < 1, "an axe takes no iron, or is of no use")
+    t, got = p.t, act(p, "craft", None, "a hammer", 2.0)
+    must("iron ore" in got and "hammer" not in p.pack and p.t - t < .3, f"somebody spends hours on metal without any iron: {got}")
+    got = act(p, "craft", None, "a small wooden horse for Tansy", 1.0)
+    must(p.pack.get("small wooden horse") == 1, f"nobody can make what isn't in a list: {got}")
+    must("something to build" in act(p, "craft", None, "a table", 1.0), "furniture ends up in a pocket")
+    for w, k in (("mend tools", ""), ("a flute out of willow", "flute"), ("three clay bowls", "clay bowl"), ("some bread", ""), ("carve a toy sword", "toy sword")):
+        must(thing_called(w)[0] == k, f"'{w}' is called {thing_called(w)}")
+    # leaving, taking, giving
+    must("hoe" in act(p, "put", None, "the hoe") and store["goods"].get("hoe") == 1 and "hoe" not in p.pack, "a hoe can't be left in the granary")
+    must("hoe" in act(q, "count"), "nobody sees what lies in the granary")
+    must("hoe" in act(q, "take", None, "the hoe") and q.pack.get("hoe") == 1, "a hoe can't be taken from the granary")
+    must("none here" in act(q, "take", None, "a pickaxe"), "somebody who wants a pickaxe is given something else")
+    stand()
+    act(q, "give", p.name, "my hoe")
+    must(p.pack.get("hoe") == 1 and "hoe" not in q.pack, "a hoe can't be given away")
+    must("a hoe" in v.in_arms(p) and "small wooden horse" in v.in_arms(p), "nobody can see what somebody has in their hands")
+    v.legs[p.id][-1][1] = max(v.legs[p.id][-1][1], q.t)
+    got = act(q, "use", None, "the hoe")
+    must("You have no hoe" in got, f"somebody can use a hoe that somebody else has: {got}")
+    must("hoe" in v.belongings(p) and "horse" in v.belongings(p), f"not everything shows: {v.belongings(p)}")
+    # swapping
+    q.pack["grain"] = 3.0
+    stand()
+    got = act(q, "trade", p.name, "two days of food for your hoe")
+    must("agree" in v.goods_choices(p, p.t, []) and "offered you a swap" in " ".join(v.goods_news(p, p.t, ["agree"])), f"the offer doesn't arrive: {got}")
+    must(p.pack.get("hoe") and q.pack["grain"] == 3, "something changes hands before anybody agrees")
+    got = act(p, "agree")
+    must(q.pack.get("hoe") == 1 and "hoe" not in p.pack and abs(p.pack.get("grain", 0) - 2) < .1 and abs(q.pack["grain"] - 1) < .1, f"the swap goes wrong: {got} {p.pack} {q.pack}")
+    must("doesn't have" in act(q, "trade", p.name, "my hoe for your sword") and not v.offered(p, p.t), "somebody can be asked for what they haven't got")
+    must("don't have" in act(q, "trade", p.name, "my sword for your axe"), "somebody can offer what they haven't got")
+    must("both what you give" in act(q, "trade", p.name, "my hoe"), "half an offer counts as one")
+    act(q, "trade", p.name, "my hoe for your axe")
+    q.pack.pop("hoe")
+    must("came to nothing" in act(p, "agree") and "axe" in p.arms, "a swap takes from one side only")
+    p.pack["flute"], q.pack["bowl"] = 1, 1
+    act(q, "trade", p.name, "my bowl for your flute")
+    got = act(p, "trade", q.name, "the flute for the bowl")
+    must(p.pack.get("bowl") == 1 and q.pack.get("flute") == 1, f"two people who offer each other the same swap don't get it: {got}")
+    p.pack.pop("bowl")
+    q.bag = "basket"
+    act(p, "trade", q.name, "my axe for your basket")
+    act(q, "agree")
+    must("axe" in q.arms and p.bag == "basket" and not q.bag and not p.arms, "a basket and an axe can't be swapped")
+    # taking by force
+    p.tied = {"t": p.t, "by": q.id}
+    act(q, "rob", p.name, "the wooden horse")
+    must(q.pack.get("small wooden horse") == 1 and p.pack.get("grain"), f"a wooden horse can't be stolen on its own: {q.pack} {p.pack}")
+    p.tied = None
+    # iron
+    v.taken = set()
+    i = next(i for i, w in enumerate(v.objects) if w["k"] == "iron ore")
+    p.pack.clear()
+    p.x, p.y = v.free_spot(p, v.objects[i]["x"], v.objects[i]["y"] + 2)
+    v.legs[p.id] = [[p.t - 1, p.t, "stand", [p.x, p.y], ""]]
+    p.seen |= 1 << (int(v.objects[i]["y"]) * len(v.cost[0]) + int(v.objects[i]["x"]))
+    must("mine" in v.goods_choices(p, p.t, []) and f"iron ore {i + 1}" in " ".join(v.goods_news(p, p.t, ["mine"])), "nobody knows where the iron is")
+    t, got = p.t, act(p, "mine", None, f"iron ore {i + 1}", 3.0)
+    slow = (p.t - t) / max(1, p.pack.get("iron", 0))
+    must(p.pack.get("iron", 0) >= 2 and "lump" in got, f"no iron comes out of the ore: {got}")
+    p.pack.clear()
+    p.pack["pickaxe"] = 1
+    t, got = p.t, act(p, "mine", None, None, 2.0)
+    must(p.pack.get("iron") and (p.t - t) / p.pack["iron"] < slow * .7, f"a pickaxe is no quicker: {got}")
+    must(v.right_job("forage", f"iron ore {i + 1}") == "mine", "the number of the ore doesn't say which job it is")
+    p.pack.pop("iron")
+    n = 0
+    while v.changed.get(i) != "gone" and n < 20:
+        act(p, "mine", None, f"iron ore {i + 1}", 4.0)
+        p.pack.pop("iron", None)
+        n += 1
+    must(n < 20 and "nothing left" in act(p, "mine", None, f"iron ore {i + 1}"), "a piece of ore never runs out")
+    return bad
+
+
 def rob_rules():
     """Things can be taken from the living by force, arrows run out, a heavy load slows people down, and a number says which tree is meant."""
     bad = []
@@ -2231,7 +2384,7 @@ def rob_rules():
     return bad
 
 
-PLAIN = {"robbing": ("Things can be taken by force, arrows run out, and a heavy load is slow to carry", rob_rules), "bodies": ("The dead stay where they fell, and can be searched, carried and buried", dead_rules), "eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
+PLAIN = {"goods": ("Tools help, metal takes iron, anything small can be made, and swaps are fair", goods_rules), "robbing": ("Things can be taken by force, arrows run out, and a heavy load is slow to carry", rob_rules), "bodies": ("The dead stay where they fell, and can be searched, carried and buried", dead_rules), "eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
 
 
 def run_one(id, real=False):

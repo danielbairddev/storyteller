@@ -8,7 +8,9 @@ import time
 from drive import DRIVE, Life
 from force import GRIP
 from lay import way
+from goods import counted
 from mind import FEEL, OWN_SECRET, SYSTEM, text
+from pack import BAGS, FOOD
 from peoples import RACES, hears
 from village import Person, Village, DAY, YEAR
 from world import ROAD
@@ -251,11 +253,18 @@ class LiveVillage(Village):
                 out.append(["give", "one day of food", q.id, f"Give {q.name} food for {'a day' if food >= 1 else 'less than a day'}"])
             if wood:
                 out.append(["give", "one load of firewood", q.id, f"Give {q.name} firewood"])
+            for k in [k for k in has if k not in FOOD and k not in BAGS and k != "wood"][:3]:
+                out.append(["give", k, q.id, f"Give {q.name} {counted(k)}"])
             spare = next((k for k in ("backpack", "basket") if has.get(k)), me.bag)
             if spare:
                 out.append(["give", spare, q.id, f"Give {q.name} your {'spare ' if has.get(spare) else ''}{spare}"])
+        if o := self.offered(me, t):
+            out.append(["agree", "", o["from"], f"Accept {self.by_id(o['from']).name}'s swap: {o['gives']} for {o['wants']}"])
         at = "granary" if self.beside_building(me, self.buildings[6]) else "home" if self.beside_building(me, self.buildings[me.home]) else ""
         if at:
+            shelf = self.buildings[6 if at == "granary" else me.home].get("goods") or {}
+            out += [["load", f"one {k} {at}", None, f"Take {counted(k)}"] for k in list(shelf)[:3] if shelf[k] >= .9 and self.room(me) >= self.weigh({k: 1})]
+            out += [["unload", f"one {k} {at}", None, f"Leave {counted(k)} here"] for k in [k for k in has if k not in FOOD and k not in BAGS and k != "wood"][:3]]
             where = "the granary" if at == "granary" else "your shelves"
             if self.room(me) >= .3:
                 out.append(["load", f"two days of food {at}", None, f"Take food for 2 days from {where}"])
@@ -268,13 +277,22 @@ class LiveVillage(Village):
     def by_hand(self, do, what, to, t):
         """The player does something with their pack. Returns why not, if it can't be done."""
         me = self.player
-        if do not in ("eat", "give", "load", "unload"):
+        if do not in ("eat", "give", "load", "unload", "agree"):
             return "You can't do that."
         if not self.lives:
             return "The village is only just waking up. Try again in a moment."
         at = "granary" if self.beside_building(me, self.buildings[6]) else "home" if self.beside_building(me, self.buildings[me.home]) else ""
         me.t = t
-        if do == "eat":
+        if do == "agree":
+            o = self.offered(me, t)
+            if not o:
+                return "The offer doesn't stand any more."
+            q = self.by_id(o["from"])
+            x, y, _ = self.at(q, t)
+            if math.hypot(x - me.x, y - me.y) > 4 or not self.clear(me.x, me.y, x, y):
+                return f"{q.name} is too far away. Go closer."
+            how = self.swap(me, q, o, t)
+        elif do == "eat":
             how = self.bite(me, t)
         elif do == "give":
             q = self.by_id(to)
@@ -289,7 +307,7 @@ class LiveVillage(Village):
         elif do == "load":
             how = self.load_up(me, t, what, at == "home")
         else:
-            how = self.unload(me, t, "food" if at == "home" else "", at == "home")
+            how = self.unload(me, t, what if self.things_named(what, self.pack(me)) else "food" if at == "home" else "", at == "home")
         self.note_down({"t": round(t, 3), "text": how, "big": False})
         L = self.lives.get(me.id)
         if L:
@@ -614,10 +632,10 @@ class LiveVillage(Village):
     @staticmethod
     def step_label(c):
         who, what, to = c["who"], c["what"], "everyone" if not c["who"] or c["who"].lower() == "everyone" else c["who"]
-        work = {"farm": "Work in the fields", "forage": "Gather wild food", "fish": "Go fishing", "hunt": "Go hunting", "wood": "Cut wood", "build": "Help with the building", "craft": "Mend tools", "watch": "Keep watch", "explore": "Go exploring", "try": "Follow up something odd"}
+        work = {"farm": "Work in the fields", "forage": "Gather wild food", "fish": "Go fishing", "hunt": "Go hunting", "wood": "Cut wood", "build": "Help with the building", "craft": f"Make {what}" if what else "Mend tools", "mine": "Break iron ore", "watch": "Keep watch", "explore": "Go exploring", "try": "Follow up something odd"}
         if c["do"] in work:
             return f"{work[c['do']]} for about {c['hours']:g} hour{'' if c['hours'] == 1 else 's'}"
-        return {"say": f'{"Shout" if c["loud"] == "shout" else "Say"} to {to}: "{what}"', "go": f"Go to {what or who or 'your home'}", "eat": "Eat something", "rest": "Sit down for a while", "join": f"Go along with {who}", "give": f"Give {who} {what or 'some food'}",
+        return {"say": f'{"Shout" if c["loud"] == "shout" else "Say"} to {to}: "{what}"', "go": f"Go to {what or who or 'your home'}", "eat": "Eat something", "rest": "Sit down for a while", "join": f"Go along with {who}", "give": f"Give {who} {what or 'some food'}", "trade": f"Offer {who} a swap: {what}", "agree": "Accept the swap",
                 "take": f"Load up: {what or 'food from the granary'}", "put": f"Unload {what or 'at the granary'}", "count": "Count what's in the granary", "teach": f"Teach {who}", "hit": f"Hit {who}", "stop": f"Grab {who} and hold on", "tie": f"Tie {who} up", "lock": f"Take {who} to the jail", "free": f"Set {who} free", "search": f"Search {who + chr(39) + 's body' if who else what or 'the ruins'}", "carry": f"Carry {who}'s body to {what}", "bury": f"Bury {who}", "kill": f"Kill {who}", "rob": f"Take {what or 'everything'} from {who} by force", "struggle": "Try to get loose", "run": f"Get away from {who}"}.get(c["do"], c["do"].capitalize())
 
     def plan_seen(self):

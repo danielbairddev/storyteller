@@ -66,7 +66,7 @@ class Knowhow:
 
     def practise(self, p, job, t):
         """A stint of work teaches a little, and much more beside somebody better. It is also when odd things get noticed."""
-        k = {"plant": "farm", "harvest": "farm", "tend": "farm", "clear": "farm", "forage": "forage", "fish": "fish", "hunt": "hunt", "wood": "wood", "build": "build", "craft": "craft"}.get(job)
+        k = {"plant": "farm", "harvest": "farm", "tend": "farm", "clear": "farm", "forage": "forage", "fish": "fish", "hunt": "hunt", "wood": "wood", "build": "build", "craft": "craft", "mine": "craft"}.get(job)
         if k and p.practised.get(k) != self.day:
             p.practised[k] = self.day
             best = max((q.skills[k] * self.understands(p, q) for q in self.alive() if q is not p and (q.home == p.home or q.id == p.master or abs(q.x - p.x) < 6 and abs(q.y - p.y) < 6)), default=0)

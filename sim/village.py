@@ -29,6 +29,7 @@ BEDS = {"single bed", "double bed", "baby's cradle", "straw sleeping mat"}
 
 class Person:
     moving = False
+    half = None  # what they have begun to make: {what: hours put into it}
     aimed = part = None  # the very tree, plot or part of a building they mean to work on
     haste, aim, ate = 1, "", -1  # when they decide for themselves: running, what they mean to do, and the last day they ate
     fed = going = None  # when they last ate, and what they were doing when the day ended
@@ -782,7 +783,7 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
             try:
                 if not (yield from self.go(p, f["x"] + .5, f["y"] + .95, why)):
                     return False
-                (yield from self.stay(p, p.t + hours / self.eff(p, "farm") * (.85 if self.can("tools") else 1), act, why))
+                (yield from self.stay(p, p.t + hours / self.eff(p, "farm") * (.85 if self.can("tools") else 1) * self.handy(p, "farm"), act, why))
             except GeneratorExit:  # they left before it was done, so somebody else can take over
                 self.claimed.discard(i)
                 raise
@@ -887,7 +888,7 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
             return False
         n = max(0, end - p.t)
         (yield from self.stay(p, end, "fish", f"Fishing, because {low}"))
-        got = n * self.eff(p, "fish") * self.r.uniform(.1, .7) * (.4 if self.season == 3 else 1) * (1.6 if "weir" in p.knows else 1)
+        got = n * self.eff(p, "fish") * self.r.uniform(.1, .7) * (.4 if self.season == 3 else 1) * (1.6 if "weir" in p.knows else 1) * self.handy(p, "fish")
         if self.drive:
             self.bring(p, "fish", got * self.bounty)
         else:
@@ -905,7 +906,7 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
                 if self.changed.get(i) in ("tree stump", "gone"):
                     p.notes[i] = self.changed[i]
                     return False
-                (yield from self.stay(p, min(p.t + 2.6 / self.eff(p, "wood") * (.7 if self.can("tools") else 1), max(end, p.t + 1)), "chop", why))
+                (yield from self.stay(p, min(p.t + 2.6 / self.eff(p, "wood") * (.7 if self.can("tools") else 1) * self.handy(p, "wood"), max(end, p.t + 1)), "chop", why))
                 self.change(p.t, "o", i, "tree stump")
             finally:
                 if self.drive and self.changed.get(i) != "tree stump":  # whoever leaves a tree standing leaves it to others, and can come back to it
@@ -984,7 +985,7 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
                         spot = self.door_of(b) if job[0] == "roof" and done else (x + dx + .5, y + dy + .6)
                         if self.cost[int(spot[1])][int(spot[0])] and (dx or dy or job[0] == "floor") and (yield from self.go(p, *spot, why)):
                             break
-                (yield from self.stay(p, p.t + {"wall": .19 if fence else .38, "floor": .16, "roof": .12, "item": .8}[job[0]] / self.eff(p, "build") * (.8 if self.can("joints") else 1) * (.85 if self.can("tools") else 1), "build", why))
+                (yield from self.stay(p, p.t + {"wall": .19 if fence else .38, "floor": .16, "roof": .12, "item": .8}[job[0]] * self.handy(p, "build") / self.eff(p, "build") * (.8 if self.can("joints") else 1) * (.85 if self.can("tools") else 1), "build", why))
             except GeneratorExit:  # called away: the piece and the timber stay for whoever comes next
                 p.laying = None
                 b["todo"].insert(0, job)

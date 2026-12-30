@@ -147,7 +147,7 @@ class Lay:
         words, p.aimed = (words or "").lower(), None
         if not words:
             return ""
-        if job in ("farm", "wood", "forage"):
+        if job in ("farm", "wood", "forage", "mine"):
             no, named = self.pick_things(p, job, words)
             if named:
                 return no

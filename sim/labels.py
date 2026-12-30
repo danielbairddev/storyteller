@@ -35,14 +35,16 @@ def numbers(words):
 class Labels:
     def right_job(self, do, words):
         """The number somebody names says what they mean to work on, even if they picked the wrong word for the job: "farm, pine 590" is about a tree."""
-        m = re.search(r"\b(oak|birch|pine|dead tree|berry bush|mushrooms|plot)s? (\d+)", (words or "").lower())
-        if not m or do not in ("farm", "wood", "forage"):
+        m = re.search(r"\b(oak|birch|pine|dead tree|berry bush|mushrooms|plot|iron ore)s? (\d+)", (words or "").lower())
+        if not m or do not in ("farm", "wood", "forage", "mine"):
             return do
         if m[1] == "plot":
             return "farm" if 0 < int(m[2]) <= len(self.fields) else do
         n = int(m[2]) - 1
         if not 0 <= n < len(self.objects) or self.objects[n]["k"] != m[1]:
             return do
+        if m[1] == "iron ore":
+            return "mine"
         return "forage" if m[1] in ("berry bush", "mushrooms") else do if do == "forage" and m[1] == "oak" else "wood"
 
     # ---- on the ground ---------------------------------------------------------------------------------------------
@@ -69,7 +71,7 @@ class Labels:
                 return f"Plot {nums[0] + 1} is {STATE[f['stage']]}, so there is nothing to {dict(plant='sow', tend='weed', harvest='harvest', clear='clear').get(want, 'do')} there now.", True
             p.aimed = {"only": ok, "want": want}
             return "", True
-        kinds = TREES if job == "wood" else BUSHES
+        kinds = {"wood": TREES, "mine": ("iron ore",)}.get(job, BUSHES)
         nums = [n - 1 for n in nums if 0 < n <= len(self.objects) and self.objects[n - 1]["k"] in kinds]
         if not nums:
             return "", False

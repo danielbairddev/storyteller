@@ -162,8 +162,12 @@ class Arms:
         if not k:
             return ""
         q = ARMS[k]
-        if hours < q["work"] - .3:
-            return f" The {k} isn't finished. It takes about {q['work']} hours at a stretch."
+        if not (p.half or {}).get(k):
+            if no := self.no_metal(p, words):
+                return " " + no
+            self.use_metal(p, k)
+        if left := self.so_far(p, k, hours, q["work"]):
+            return f" You began {one(k)}. It takes about {max(.5, round(left * 2) / 2):g} more hours."
         if k in p.arms:
             self.lay_arms(p.t, (*self.lying, (k, p.x, p.y)))
             return f" You made {one(k)}. You have one already, so you left it lying in the workshop for somebody else."
@@ -541,4 +545,4 @@ class Arms:
 
     def in_arms(self, q):
         """What others see of it."""
-        return (f", {q.side}" if q.side else "") + (f", with {listed(q.arms)}" if q.arms else "") + (f", {self.bloody(q)}" if q.bleed else "")
+        return (f", {q.side}" if q.side else "") + (f", with {' and '.join(w)}" if (w := [*([listed(q.arms)] if q.arms else []), *self.in_sight(q)]) else "") + (f", {self.bloody(q)}" if q.bleed else "")

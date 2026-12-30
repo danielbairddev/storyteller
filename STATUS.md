@@ -37,7 +37,7 @@ Good places to help.
 - **People think a building is finished too early** (Minds, #120): Better: whoever leads a job is told what is still missing when they call it done too early, and the test page shows both what they said and what really stands. People still say it to each other.
 - **"Call everyone together" proves little** (Tests, #126): It passes easily, so it says little about whether villagers can be won over. It needs a harder version.
 
-## Next (11)
+## Next (10)
 
 Agreed, not started.
 
@@ -49,7 +49,6 @@ Agreed, not started.
 - **Give your character things to do** (Player, #55): Buttons under "What you carry" let you eat, give, load up and unload. "Do it" handles the rest. Still missing: working by hand, and getting hungry.
 - **Compare thinking levels for decisions** (Qwen, #61): Off, low and medium on the same moments: quality and waiting time. Runs when nobody is playing.
 - **Should the world live on while you're away?** (Player, #65): Today it stands still. It could run at full speed until you come back.
-- **More to carry: tools and trade goods** (World, #82): Weapons, arrows, robbing and slower walking under a heavy load are in. Tools and goods to trade are still missing.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
 - **Seeing a dead friend changes how people feel** (Combat, #149): They notice and remember a body, and it is up to Qwen what they make of it. It does not yet change their mood or their health, and nobody gets ill from a body that is left lying.
 
@@ -75,7 +74,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (110)
+## Built (111)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -124,6 +123,7 @@ These work, and wait for the owner to try them or decide something.
 - **Real time: the clock never waits for anyone to think** (Speed, #79)
 - **No day and night, and nobody sleeps** (World, #80)
 - **Everyone carries things: food, firewood, baskets and backpacks** (World, #81)
+- **Tools, iron and swapping things** (World, #82)
 - **Compare models side by side** (Qwen, #83)
 - **TV viewer told about the new wording** (TV viewer, #85)
 - **Gathered food goes into the pack** (World, #86)
