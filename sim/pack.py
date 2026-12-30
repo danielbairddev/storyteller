@@ -356,7 +356,7 @@ class Pack(Goods):
 
     def not_to_take(self, p, who, what, home):
         """Why this is nothing to fetch from the granary or from home. Without it, whoever wants a basket from somebody walks off and comes back with fish."""
-        rule = "Take is only for loading up from the granary or at home, and for what lies on the ground. What somebody carries changes hands when they give it, in a trade, or by force with rob."
+        rule = "Take from the granary or home only gets what is stored there. For what somebody carries, the target of take is that person, and it is up to them whether they give it."
         if who and not who.alive:
             return f"{who.name} is dead, and you haven't taken anything. What is on a dead body can only be had with search."
         if who and who is not p:
@@ -370,6 +370,8 @@ class Pack(Goods):
 
     def act_take(self, p, L, c, who, end):
         what, ref = (c["what"] or "").lower(), c.get("ref")
+        if who and who is not p and who.alive:
+            return (yield from self.reach_for(p, L, who, what))
         if ref and ref[0] == "l":  # that very one
             return (yield from self.pick_arm(p, ref[1], tuple(ref[1:])))
         if ARROWS.search(what):
@@ -392,6 +394,27 @@ class Pack(Goods):
         else:
             yield from self.pause(p, .05, "stand", "Checking their load")
         return self.load_up(p, p.t, what, home)
+
+    def reach_for(self, p, L, who, what):
+        """Put out a hand for something somebody else has. It only changes hands if they give it."""
+        if not (yield from self.walk_up(p, who, 3, f"Going to {who.name} for {what[:40] or 'something'}")):
+            return f"You couldn't find {who.name}."
+        *side, lack = self.bargain_of(who, what)
+        if lack or not any(side):
+            yield from self.pause(p, .02, "stand", "Looking for it")
+            return f"{who.name} doesn't have {' or '.join(lack) or 'that'} with them. What they have: {self.belongings(who)}."
+        if L:
+            L.quick = True
+        things, M = self.side_words(side), self.lives.get(who.id) if self.lives else None
+        if M and M.doing == "give" and M.choice and M.choice["who"] == p.name:  # they are handing it over already
+            yield from self.pause(p, .1, "talk", f"Taking something from {who.name}")
+            return f"You held out your hand to {who.name}, who was just about to give you something."
+        yield from self.pause(p, .03, "talk", f"Holding out a hand to {who.name}")
+        self.strike(who, p.t, f"{p.name} holds out a hand to you for {things}, which you have with you.")
+        if L and M and self.yours_now(who) and not L.unread:  # they wait for what the other does
+            L.listen = {who.id}
+            yield
+        return f"You held out your hand to {who.name} for {things}. It only becomes yours if {who.name} gives it to you."
 
     def act_give(self, p, L, c, who, end):
         if ARROWS.search((c["what"] or "").lower()):

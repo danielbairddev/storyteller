@@ -1848,9 +1848,18 @@
   {
    "id": 206,
    "status": "built",
-   "area": "Building",
+   "area": "World",
    "title": "Everybody knows that the roof comes last",
    "note": "In the test with the pile of supplies, two settlers kept ordering Dunstan onto the roof of a house that had no walls yet. The game knew that couldn't work, but the villagers couldn't read it anywhere. Now it stands next to the missing roof, and whoever tries it anyway is told at once.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 207,
+   "status": "built",
+   "area": "Decisions",
+   "title": "Taking what somebody holds out",
+   "note": "In the smith test, Dunstan made the hoe and held it out, and Edda wanted to take it, but \"take\" only offered the granary and home, so off to the granary it was. Now a person can be the target: you hold out your hand, and the owner decides whether you get it.",
    "stage": 4,
    "updated": "2026-12-30"
   }

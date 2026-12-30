@@ -120,6 +120,7 @@ class Targets:
             elif k in ("take", "put"):
                 can[k] = {"granary": ("store",), **({"home": ("home",)} if p.home != 6 else {})}
                 if k == "take":
+                    can[k] = {**names([q for q in folk if q not in against and self.belongings(q) != "nothing"]), **can[k]}  # it is theirs to give: see reach_for in pack.py
                     loose = self.lying_near(p)
                     can[k] = {**{self.tag(it): ("l", *it) for _, it in loose if it[0] != "arrow"}, **({"arrows": ("arrows",)} if any(it[0] == "arrow" for _, it in loose) else {}), **can[k]}
             elif k == "guard":
@@ -229,6 +230,8 @@ class Targets:
         kind = ref[0]
         if kind == "p":
             q = self.by_id(ref[1])
+            if k == "take" and not what:
+                return No(f'"take" from {q.name} needs "what": what you would like to have. What they have: {self.belongings(q)}.')
             return {**out, "who": None if q is p else q.name}
         if kind == "all":
             return {**out, "who": ALL}
