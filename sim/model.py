@@ -77,15 +77,10 @@ PLAYING = {"here": False, "most": 6, "behind": False}  # here: this program is t
 
 
 def player_is(what):
-    """Called every moment while the player is "around" (has the page open) or "talking"."""
+    """Called every moment while the player is "around" (has the page open), so that nobody measures how fast Qwen is just then."""
     os.makedirs(FOLDER, exist_ok=True)
     with open(os.path.join(FOLDER, what), "w"):
         pass
-
-
-def let_player_first():
-    """Other programs hold back new requests while the live world needs Qwen. The live world itself only keeps two seats free for whoever is close to the player."""
-    return not PLAYING["here"] and lately("talking")
 
 
 def lately(what):
@@ -131,15 +126,15 @@ def seat(spare=0):
 
 def find_seat(folder, spare, my_turn):
     while True:
-        while let_player_first() or not my_turn():
+        while not my_turn():
             time.sleep(.05 if PLAYING["here"] else .2)
         held = []
         n, seats = qwen_slots(), range(qwen_slots())
         if not getattr(URGENT, "on", False):
             if PLAYING["here"]:
                 seats = range(min(n, PLAYING["most"]))
-            elif lately("around"):  # recordings keep to the last three seats while somebody is playing
-                seats = range(max(0, n - 3), n)
+            else:  # recordings and tests go on while somebody is playing. They start with the seats the live world leaves alone
+                seats = range(n - 1, -1, -1)
         for i in seats:
             f = open(os.path.join(folder, str(i)), "w")
             try:
@@ -177,7 +172,7 @@ SECOND = {"on": False, "at": 0.0}
 
 @contextlib.contextmanager
 def plan_seat():
-    """The second model has seats of its own. Recordings leave it alone while somebody is playing, because it slows the quick one down."""
+    """The second model has seats of its own. Recordings use it while somebody is playing too, although it slows the quick one down."""
     folder = os.path.join(FOLDER, "plan")
     os.makedirs(folder, exist_ok=True)
     while True:
@@ -187,7 +182,7 @@ def plan_seat():
                     PLAN_SEATS.update(n=max(1, len(json.load(r))), at=time.time())
             except (OSError, ValueError, TypeError) as e:
                 raise Offline(trouble(e))
-        for i in range(PLAN_SEATS["n"]) if PLAYING["here"] or not lately("around") else ():
+        for i in range(PLAN_SEATS["n"]):
             f = open(os.path.join(folder, str(i)), "w")
             try:
                 fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)

@@ -1,6 +1,5 @@
 """The line of test cases the test page has asked for: which ones are being played, which are waiting, and in what order."""
 import os, subprocess, sys, threading, time
-import model
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
@@ -50,10 +49,6 @@ class Line:
                     self.halt(q)
             self.items = []
 
-    def held(self, q):
-        """Qwen is needed in the village first."""
-        return q["real"] and model.lately("around")
-
     def work(self):
         while True:
             with self.lock:
@@ -64,7 +59,7 @@ class Line:
                     self.items.remove(q)
                 for q in [q for q in self.items if not q["proc"]]:
                     on = [w for w in self.items if w["proc"] and w["real"] == q["real"]]
-                    if len(on) < (2 if q["real"] else 3) + q["now"] and not self.held(q):  # whatever somebody has just opened doesn't have to wait
+                    if len(on) < (2 if q["real"] else 3) + q["now"]:  # whatever somebody has just opened doesn't have to wait
                         q["began"], q["proc"], q["now"] = time.time(), self.start(q), False
                         break
                 if not self.items:
@@ -84,5 +79,5 @@ class Line:
                         pass
                 else:
                     place += 1
-                out.append({"id": q["id"], "real": q["real"], "on": bool(q["proc"]), "place": 0 if q["proc"] else place, "held": not q["proc"] and self.held(q), "began": q["began"], "for": round(time.time() - q["began"]) if q["proc"] else 0, "run": run, "ready": ready})
+                out.append({"id": q["id"], "real": q["real"], "on": bool(q["proc"]), "place": 0 if q["proc"] else place, "began": q["began"], "for": round(time.time() - q["began"]) if q["proc"] else 0, "run": run, "ready": ready})
             return out

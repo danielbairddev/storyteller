@@ -1712,10 +1712,10 @@
   },
   {
    "id": 191,
-   "status": "you",
+   "status": "built",
    "area": "Recording",
-   "title": "Should recordings go on while you are playing?",
-   "note": "At the moment a recording stands still as long as somebody is in a live world, because the villagers there always need an answer from Qwen. It could go on slowly with two of the eight slots, but the live world would then get its answers a little later.",
+   "title": "Recordings and tests go on while you are playing",
+   "note": "Development comes before playing. Recordings and test cases use every slot that is free, so villagers in a live world may answer more slowly while something else is running. A recording started before this change still pauses.",
    "stage": 4,
    "updated": "2026-12-30"
   },

@@ -181,8 +181,6 @@ class Host:
                 told = time.time()
                 if not PLAYING["behind"]:
                     player_is("around")
-                if not PLAYING["behind"] and (self.v.chat or self.v.model and self.v.model.going):  # tests and the storyteller wait until this world needs nothing
-                    player_is("talking")
             now = time.monotonic()
             dt, last = min(.2, now - last), now
             if self.state != "open" or time.time() - self.seen > 6 or self.away or self.waiting and self.v.drive:  # without the model everybody would only stand about
@@ -597,7 +595,7 @@ def main():
     a.add_argument("--name", help="what to call the new timeline")
     a.add_argument("--minds", choices=list(KINDS), default="qwen")
     a.add_argument("--rules", action="store_true", help="simple rules pick everyday work, as in older seasons")
-    a.add_argument("--behind", action="store_true", help="for tests: only use Qwen's spare slots while somebody is playing elsewhere")
+    a.add_argument("--behind", action="store_true", help="for tests: a world nobody really plays in, so it takes no slots ahead of others")
     a.add_argument("--port", type=int, default=PORT)
     a = a.parse_args()
     seed, sort = (a.fresh, "fresh") if a.floor is None else (a.floor, "floor")

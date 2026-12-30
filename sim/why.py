@@ -94,7 +94,7 @@ def look(id):
     if not r or r["ok"] or not r.get("run"):
         return
     try:
-        got = None if model.lately("around") else explain(os.path.join(scenes.ROOT, r["run"]), s.title, s.now, s.should, r["checks"], s.hours, [n for n in s.cast if n not in s.free])
+        got = explain(os.path.join(scenes.ROOT, r["run"]), s.title, s.now, s.should, r["checks"], s.hours, [n for n in s.cast if n not in s.free])
     except (OSError, RuntimeError, model.Offline):
         got = None
     scenes.keep(id, True, lambda now: {**now, "why": got} if now and now.get("ts") == r["ts"] else None)  # unless it has been run again meanwhile
