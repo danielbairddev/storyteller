@@ -58,6 +58,11 @@ Status: approved. Stages 1 to 3 are built. Stage 3 is waiting for feedback; stag
 - Answers are checked. A bad answer is retried, then the person falls back to routine behaviour, and this is logged.
 - If Qwen is unreachable, the simulation pauses, keeps checking, and carries on from the same moment.
 
+## Watching without being there
+- "Or just watch" on the entry form, or `/play?watch=1`. Nothing is created in the world and nothing is told to it, so nobody can see, hear or react to whoever watches. Only the camera moves.
+- WASD, arrows or dragging to fly, Shift for faster, scroll to zoom, click somebody to follow them, Esc to let go. Thoughts are shown, and can be hidden with "Secrets".
+- The world runs on for an hour without a touch while the page is on screen, since watching means not touching anything. With a body it is four minutes.
+
 ## Real time
 What a village of 20 needs: about 1.2 decisions a second in a busy hour at normal speed, counted in a played world. More people need more in proportion, so 100 people need about 6.
 

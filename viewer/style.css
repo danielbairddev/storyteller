@@ -97,3 +97,4 @@ details summary{cursor:pointer;margin:14px 0 6px;color:var(--accent)}
 #sayhow{flex:1 1 130px!important}#sayhow select{width:100%;max-width:none!important}#chatty{flex:1 0 100%;display:flex;gap:7px;align-items:center;color:var(--soft);font-size:13px}#chatty input{width:auto}
 @media(min-width:821px){.beside #side{height:calc(46vh - 31px)}.beside #chat{left:auto;right:0;bottom:62px;transform:none;width:320px;height:calc(54vh - 31px);display:flex;flex-direction:column;border-radius:0;border-width:2px 0 0 1px;box-shadow:none;background:var(--panel)}
 .beside #chat.open #chatlines{flex:1;max-height:none;min-height:0}.beside #plan,.beside #force{flex:none;max-height:20vh;overflow:auto}.beside #chat.open #say{flex:1 0 100%}}
+.ghost #myeyes,.ghost #tied,.ghost #sleep{display:none}

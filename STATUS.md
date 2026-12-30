@@ -2,7 +2,7 @@
 
 Made from `viewer/tracker.json` by `python3 status.py`, so change the tracker and not this file. "You" means whoever is playing.
 
-## Being worked on (11)
+## Being worked on (12)
 
 Built or half built, and not proven yet.
 
@@ -17,6 +17,7 @@ Built or half built, and not proven yet.
 - **A castle under siege** (Combat, #134): A test case: archers and warriors inside a castle, and an organised group that attacks it. It passes with Qwen: arrows, a gate that gets hacked down, wounded and dead on both sides.
 - **Build a castle, with one overseer** (Tests, #136): A long test case with one overseer who draws up the castle and hands out the work. With Qwen it reached 99% before time ran out. People lost many hours arguing over a block that was already in place, so now they can see for themselves.
 - **Get every test case green with Qwen** (Tests, #140): Each failed case is looked into, the simulation is improved, and the case is played again. Checks are not made easier.
+- **A second kind of world: climb the floors and beat the bosses** (World, #161): Inspired by Sword Art Online. Being built from the draft in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Death is final, but newcomers arrive now and then. People only know there is a gate in the north that nobody came back from. No levels or numbers on screen.
 
 ## Known problems (13)
 
@@ -62,7 +63,7 @@ Agreed, not started.
 - **Villagers write their own small routines** (Minds, #133): While thinking things over, a villager could write down a rule for themselves, such as what to do when raiders come, and follow it at once without thinking first. To be designed together.
 - **Tidy rooms and good-looking towns lift people** (World, #167): The same system could reward homes and towns that look good, and not a heap of things in one room. First the game needs a way to measure that.
 
-## Waiting for the owner (8)
+## Waiting for the owner (7)
 
 These work, and wait for the owner to try them or decide something.
 
@@ -73,9 +74,8 @@ These work, and wait for the owner to try them or decide something.
 - **Possession: take over a villager** (Player, #20): Works: control them, read their thoughts and memories, ask what they would say, hand them back. Waiting for your feedback.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
-- **A second kind of world: climb the floors and beat the bosses** (World, #161): Inspired by Sword Art Online. A draft of the first floor is in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Nothing is built. It waits for your answers on death, what people know, and levels.
 
-## Built (121)
+## Built (122)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -198,3 +198,4 @@ These work, and wait for the owner to try them or decide something.
 - **People get better at fighting** (Combat, #169)
 - **Saying "here you go" handed nothing over** (Minds, #170)
 - **Ticking off a goal that never happened** (Minds, #171)
+- **Watch the world without being in it** (Player, #172)
