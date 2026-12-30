@@ -347,10 +347,41 @@ Design goal for every stage:
 - Step into anyone: take over a specific person's body, read their thoughts and memories, steer them or control them fully, then hand them back to Qwen. Open question: do they remember it as their own choice, or feel that something strange came over them?
 - Composable people and equipment: a plain body for each race, with clothes, armour and tools drawn on top as layers, matching what each person actually owns and wears. Hold off on the elf, dwarf and orc people sheets until then, since they would be redone as layers.
 
-## Later idea: a world of floors and bosses
-Inspired by Sword Art Online. To be designed with the user before anything is built.
-- Everyone starts at the edge of the map. The goal is to push further in, build out civilization on the way, fight monsters and beat the boss of each floor, up to the last one.
-- A mix of enemies: simple ones that don't think, ones Qwen thinks for, and special ones whose AI can call set routines.
-- Open question: whether it replaces the main world or is a second kind of world on the same engine. Suggestion: a second kind, since the goblins are already simple enemies to build on.
-- First version: a very basic map with one floor and one boss, with its own look. It needs good combat and more monsters first.
-- It should be fun to generate and to watch, not only to play.
+## The world of floors and bosses: draft of the first floor
+Inspired by Sword Art Online. A draft for the user to react to. Nothing of it is built.
+
+**The idea.** A second kind of world on the same engine, beside Alderford. Everybody arrives on the same day at the southern edge with little in their hands. In the far north stands a gate, and behind it waits the boss. When it dies, the way to the next floor opens. The map between the two only becomes safe and useful because people make it so.
+
+**The first floor, from south to north**
+- **The landing:** open meadow, a stream, trees and berries. 12 people, all thought for by Qwen, with food for ten days and a few tools and weapons. No houses.
+- **The near wilds:** more timber, better soil, boars and wolves. One person can handle one of them.
+- **The far wilds:** iron and old ruins, a goblin camp that raids. Somebody who goes there alone probably won't come back.
+- **The gate and the hall:** the boss. No single person can beat it. A prepared group can.
+
+**Why they build outward.** It is too far to walk from the landing to the gate, fight and walk back hurt. An outpost with a fire, beds and food halfway makes the difference. Monsters stay away from lit fires and from places where people live, so every outpost pushes the wilds back. That is a rule of the world, and people find it out by living in it. The prompt doesn't tell them to build.
+
+**Three kinds of enemies**
+- **Simple:** boars and wolves follow short rules, as the goblins do now. They cost no thinking time.
+- **With set moves:** the boss follows rules too, but each of its moves is announced by something everybody can see, and has an answer. It draws back its arm: get away. It lowers its head to charge: step aside, and it runs into the pillar. It roars: goblins come. Below half its health it changes its habits. Whoever has seen a move knows it from then on and can tell others, so a group that lost once can win the next time.
+- **Thinking:** a goblin chief that Qwen thinks for, who picks from the same kind of moves. Later, once the first two are fun.
+
+**What fighting still lacks**
+1. Blows are luck. Nobody can see one coming and step out of the way, and that is what a boss fight lives on. Comes first.
+2. Nobody gets better at fighting by fighting.
+3. All monsters share one body, that of a small goblin. They need a size, speed, health, hide and moves of their own, kept in one list, as with buildings.
+4. Nobody can keep others together in a fight: hold the line, fall back, now all at once. Today it only works by shouting.
+5. Pictures and movements for the monsters and the boss.
+
+**Speed.** Qwen needs one to two seconds for a decision, so moves have to be announced long enough ahead. The boss waits as long as the thinkers need, as the goblins do now. The player gets the same time, which may feel slow. It has to be tried.
+
+**The order of building**, with something to look at after each step:
+1. A test case: one boar, two people, moves that can be seen coming and dodged.
+2. A test case: the boss in its hall against six armed people. It should win against two and lose against six who work together.
+3. The first floor as a world of its own, with fires that keep monsters away, opened from the start page next to Alderford.
+4. Let it run for a few days and see whether they push north by themselves.
+
+**To decide with the user**
+- What death means. Suggestion: it is final, as in the rest of the game, and new people arrive at the landing now and then so that the floor can't die out.
+- Whether people know why they are here. Suggestion: they know there is a gate in the north and that nobody has come back from it, and nothing more.
+- Whether there are levels and numbers. Suggestion: none on the screen. People get better by doing, and by what they carry.
+

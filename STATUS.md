@@ -32,11 +32,11 @@ Good places to help.
 - **Some old-fashioned phrases still slip through** (Wording, #42): "Don't fret", and private thoughts can get poetic. Rule tightened for the next recording; not checked yet.
 - **Newcomers not yet seen talking with Qwen** (Races, #46): Tested only with canned replies so far. The dwarves arrive on day 6 of alderford3.
 - **Crowds take 10 to 40 seconds to decide** (Qwen, #64): Still about 20 seconds in a busy village: people share 8 slots, and each person's card is read afresh every time. More prompt cache on the server might help.
-- **People talk more than they do** (Minds, #78): Still true with Qwen: 54 of 90 decisions in a one-minute test were to say something. When somebody shouts, others pile on and repeat each other.
+- **People talk more than they do** (Minds, #78): Measured over 40 Qwen test runs: 14% of decisions are talk, and about one saying in nine repeats the speaker. One cause was a finished plan that stayed in their prompt and sent them back to ask again. A fix is written and passes the scripted checks, but Qwen hasn't played it yet. Still open: people mix up who has what when they argue.
 - **People think a building is finished too early** (Minds, #120): Better: whoever leads a job is told what is still missing when they call it done too early, and the test page shows both what they said and what really stands. People still say it to each other.
 - **"Call everyone together" proves little** (Tests, #126): It passes easily, so it says little about whether villagers can be won over. It needs a harder version.
 
-## Next (8)
+## Next (9)
 
 Agreed, not started.
 
@@ -48,8 +48,9 @@ Agreed, not started.
 - **Compare thinking levels for decisions** (Qwen, #61): Off, low and medium on the same moments: quality and waiting time. Runs when nobody is playing.
 - **Should the world live on while you're away?** (Player, #65): Today it stands still. It could run at full speed until you come back.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
+- **Blows that can be seen coming and dodged** (Combat, #168): Today a miss is pure luck. Monsters should announce their moves, and people should be able to step aside, learn a move and get better at fighting. The first step towards the floors and bosses.
 
-## Later (10)
+## Later (9)
 
 - **Hundreds of people or more** (Engine, #16): Shared routes, cheaper eyesight for routine work, and higher daily limits on talks.
 - **Let unrelated people run ahead separately** (Qwen, #17): Fills more slots than finishing each day together.
@@ -59,10 +60,9 @@ Agreed, not started.
 - **Send positions, weather and animals to the TV** (TV viewer, #23): Offered to the TV viewer's Claude. You decide.
 - **Your character gets hungry** (Player, #55): A traveller you walk in as never needs to eat. Everything else you can do now has a button or works through "Do it".
 - **Villagers write their own small routines** (Minds, #133): While thinking things over, a villager could write down a rule for themselves, such as what to do when raiders come, and follow it at once without thinking first. To be designed together.
-- **A second kind of world: climb the floors and beat the bosses** (World, #161): Inspired by Sword Art Online. Everyone starts at the edge of the map, pushes civilization further in, fights monsters and beats a boss on each floor. A mix of simple monsters, ones Qwen thinks for, and special ones whose AI can call set routines. Start with one basic floor and one boss, once combat is solid. Design it with the user first.
 - **Tidy rooms and good-looking towns lift people** (World, #167): The same system could reward homes and towns that look good, and not a heap of things in one room. First the game needs a way to measure that.
 
-## Waiting for the owner (7)
+## Waiting for the owner (8)
 
 These work, and wait for the owner to try them or decide something.
 
@@ -73,6 +73,7 @@ These work, and wait for the owner to try them or decide something.
 - **Possession: take over a villager** (Player, #20): Works: control them, read their thoughts and memories, ask what they would say, hand them back. Waiting for your feedback.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
+- **A second kind of world: climb the floors and beat the bosses** (World, #161): Inspired by Sword Art Online. A draft of the first floor is in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Nothing is built. It waits for your answers on death, what people know, and levels.
 
 ## Built (118)
 

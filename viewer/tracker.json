@@ -698,7 +698,7 @@
    "status": "weak",
    "area": "Minds",
    "title": "People talk more than they do",
-   "note": "Still true with Qwen: 54 of 90 decisions in a one-minute test were to say something. When somebody shouts, others pile on and repeat each other.",
+   "note": "Measured over 40 Qwen test runs: 14% of decisions are talk, and about one saying in nine repeats the speaker. One cause was a finished plan that stayed in their prompt and sent them back to ask again. A fix is written and passes the scripted checks, but Qwen hasn't played it yet. Still open: people mix up who has what when they argue.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -1442,10 +1442,10 @@
   },
   {
    "id": 161,
-   "status": "later",
+   "status": "you",
    "area": "World",
    "title": "A second kind of world: climb the floors and beat the bosses",
-   "note": "Inspired by Sword Art Online. Everyone starts at the edge of the map, pushes civilization further in, fights monsters and beats a boss on each floor. A mix of simple monsters, ones Qwen thinks for, and special ones whose AI can call set routines. Start with one basic floor and one boss, once combat is solid. Design it with the user first.",
+   "note": "Inspired by Sword Art Online. A draft of the first floor is in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Nothing is built. It waits for your answers on death, what people know, and levels.",
    "stage": 4,
    "updated": "2026-12-29"
   },
@@ -1500,6 +1500,15 @@
    "area": "World",
    "title": "Tidy rooms and good-looking towns lift people",
    "note": "The same system could reward homes and towns that look good, and not a heap of things in one room. First the game needs a way to measure that.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 168,
+   "status": "next",
+   "area": "Combat",
+   "title": "Blows that can be seen coming and dodged",
+   "note": "Today a miss is pure luck. Monsters should announce their moves, and people should be able to step aside, learn a move and get better at fighting. The first step towards the floors and bosses.",
    "stage": 3,
    "updated": "2026-12-29"
   }
