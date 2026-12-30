@@ -1826,6 +1826,24 @@
    "note": "It failed when Alder simply did as he was asked without writing it down as a goal. He now starts with the goal on his list and has to cross it off himself. Rewording it no longer counts.",
    "stage": 4,
    "updated": "2026-12-30"
+  },
+  {
+   "id": 204,
+   "status": "built",
+   "area": "Decisions",
+   "title": "A call for help brings people to the caller, not to their house",
+   "note": "In the goblin raid, three people heard Kestrel shout for help, ran to Kestrel's cottage and stood there chatting. The list of places to go had \"Kestrel's cottage\" on it but not Kestrel. Anybody they have just heard or are thinking of is now on that list by name.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 205,
+   "status": "built",
+   "area": "Decisions",
+   "title": "Goals that are over get crossed off",
+   "note": "People often thought \"I can drop that goal\", but it stayed on their list and later sent them off again. Partly they left the field empty, partly the engine threw away what it couldn't read without saying so. They now give every goal a word: keep, done, or drop with a reason. On the same eight real moments, finished goals were crossed off in 16 of 25 answers instead of 14 of 50, and none that was still open was given up.",
+   "stage": 4,
+   "updated": "2026-12-30"
   }
  ]
 }

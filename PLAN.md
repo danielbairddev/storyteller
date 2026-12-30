@@ -156,6 +156,7 @@ The rules are in `sim/goods.py`.
 - Things are made at the nearest anvil, workbench or workshop, whoever put it up (`workbench` in `sim/goods.py`). Without one, everything that takes no iron is made by hand on the spot, and iron is turned down with the reason. Before, everybody walked to the first village's workshop, so nothing could be made on a floor or in an empty valley.
 - Whoever names many plots goes on to the next one that nobody else is at.
 - Everybody who lies on the ground stays in sight. Goblins and animals had the pose of a sleeper there, and sleepers aren't seen, so a beaten goblin vanished from the prompt and "he" became whoever stood next to it.
+- Whoever they have on their mind but can't see stands first on the list of where to go, by name. Before, three people who heard Kestrel shout for help ran to Kestrel's cottage, since that was the only "Kestrel" on the list.
 - Whoever goes for somebody on their own side while an enemy is close hears the facts and is asked once. If they choose it again, it happens.
 - An answer without a target, or with one that doesn't fit, does nothing. They are told why at once ("You can't see Cob from here. To look for them, choose go.") and choose again, up to three times. The debug view shows these as "Turned down".
 - Weapons that lie around, unfinished buildings and fields have numbers too ("axe 2", "cottage 10", "field 1"). Starting something new is a target of its own. While that was called "new field", people meant the field they had just started and marked out 21 of them in a few hours, so now it is "start another field".
@@ -180,9 +181,10 @@ The rules are in `sim/goods.py`.
 - Villagers stop reacting at once after nine remarks in half a minute, so that nobody chats for ever. This never applies to the player.
 
 ## Goals
-- Everybody keeps up to four goals of their own (`sim/goals.py`). With any decision they can add one, change it, mark it done or drop it with a reason. The list is in every request, so a chat or an interruption doesn't wipe out what they meant to do.
+- Everybody keeps up to four goals of their own (`sim/goals.py`). With any decision they say "keep", "done" or "drop" with a reason for each goal, and can add a new one. The list is in every request, so a chat or an interruption doesn't wipe out what they meant to do.
 - Somebody who was just asked for something is reminded to write it down if they mean to do it. Goals older than eight hours come with the question whether they still want them.
-- A goal is only dropped with a reason. Without one they are asked for it, once. Only the field meant for the reason counts ("no one" in another field once ended a whole bridge). Rewording a leader's mission keeps its original text.
+- A goal is only dropped with a reason. Without one they are asked for it, once. What can't be read is asked about too, instead of being ignored. Rewording a leader's mission keeps its original text.
+- Why each goal has a word of its own: the field used to be null unless something changed, and the small model left it null while thinking "I can drop my goal", or wrote it in a way that the engine threw away without a word. Measured on eight real moments: goals that were over got crossed off in 14 of 50 answers before and in 16 of 25 now. Goals that were still open were given up in 2 of 30 before and in none of 15 now.
 - When somebody works on a building without naming a part, the part in their own goal counts ("the north wall").
 - **Calling something done too early.** The engine compares it with what the villager could see for themselves, and says so once: "You thought this was done: make a hoe for Edda. You still have the hoe with you." It stays on their list, and whoever calls it done again has it their way. This holds for everybody, not only in test cases, and only for what can be told for certain: having a thing, handing it over, killing somebody close by, and a whole building. For everything else their word counts (`still_open` in `sim/goals.py`).
 - In the answer the goal comes before the action. When it came at the end, the small model almost never set one.

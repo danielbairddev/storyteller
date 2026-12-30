@@ -154,7 +154,7 @@ Rules:
 - Under TARGETS you see who or what each choice can be done to right now. Copy the target word for word. If it isn't on the list, nothing happens, and you are told why.
 - What an enemy shouts is meant for the enemy's people, not for you.
 - Never repeat what has already been said, by you or anyone else.
-- Your goals are what you have decided to get done. You only keep what you write in "goal".
+- Your goals are what you have decided to get done. You only keep what is on that list.
 What the choices for "do" mean:
 - say: speak aloud. The target is one name, or everyone for all in earshot. "what" is only the exact words, 1-2 short sentences. "loud" is quiet, normal, or shout (heard far away). It takes a moment in which you do nothing else
 - hit: attack the target with your weapon, or with your fists if you have none. You run up to them first. @HOW@
@@ -890,7 +890,8 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
         out.append(("Your enemies" if p.side else "Dangerous animals" if all(q.beast for q in foes) else "Enemies and dangerous animals" if any(q.beast for q in foes) else "Goblins" if all(q.wild for q in foes) else "Attacking you" if not any(q.wild for q in foes) else "Goblins and whoever attacks you") + ": " + ("; ".join(theirs) if theirs else "none that you can see from here") + (f". Close by, but out of your sight: {', '.join(hidden)}" if hidden else "") + ".")
         if rest:
             out.append("Others you see: " + "; ".join(rest[:9]) + ".")
-        out += self.unseen_lines(p, t, sees, just)
+        away = self.out_of_sight(p, t, sees, just)
+        out += self.unseen_lines(p, t, sees, away)
         if any(q.wild and not q.beast for q in foes):
             out.append(ABOUT)
         out += [BEASTS[k]["about"] for k in dict.fromkeys(q.beast for q in foes if q.beast)]
@@ -913,7 +914,7 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
             out.append(self.aims_of(p, t, []))
         out += self.beast_news(p, t, sees) + self.force_news(p, t) + self.war_news(p, t, do) + self.dead_news(p, t, do)
         first = [k for k in ("say", "go", "join", "on", *FORCE, "take", "give") if k in do]
-        can = self.targets(p, t, sees, do)
+        can = self.targets(p, t, sees, do, [q for q, _ in away])
         out.append(self.target_lines(can, first, CALLED))
         out.append("Your choices now: " + ", ".join(CALLED.get(k, k) for k in first) + EVERYDAY + ", ".join(CALLED.get(k, k) for k in do if k not in first) + "." + self.ref() + "\nKIND:act")
         return ANIMAL if all(q.beast for q in foes) else DANGER if p.side or any(q.wild for q in foes) else ATTACKED, "\n".join(out), "none", self.checker(p, sees, can, do)
@@ -949,7 +950,8 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
         out.append(f"You are {self.place_name(p.x, p.y)}{self.whereabouts(p)}. You feel {'ill' if p.ill else self.look_of(p)}{', and very hungry' if p.hunger > 45 else ', and hungry' if p.hunger > 15 else ''}.{fed}{self.spirits_line(p, t)} {self.carrying(p, True)}" + (f" Your next step was going to be: {p.aim}." if p.aim else ""))
         out.append("You see: " + ("; ".join(f"{q.name} ({self.sort_of(q)}{'' if q.wild else f', {q.age}'}{', ' + self.look_of(q) if q.health < 55 else ''}{', ' + w if (w := self.plight_seen(q, t)) else ''}{self.in_arms(q)}), {max(1, round(math.hypot(x - p.x, y - p.y)))} steps {way(x - p.x, y - p.y)}, {doing(q)}" for q, x, y, _ in sees[:9]) + (f"; and {len(sees) - 9} more people" if len(sees) > 9 else "") if sees else "nobody") + ".")
         self.note_folk(p, t, sees)
-        out += self.unseen_lines(p, t, sees, just)
+        away = self.out_of_sight(p, t, sees, just)
+        out += self.unseen_lines(p, t, sees, away)
         if any(q.wild for q, *_ in sees) or "oblin" in " ".join(just):
             out.append(ABOUT)
         out += self.known_lines(p, t, sees, just)
@@ -975,7 +977,7 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
         if L.offer:
             out.append(f"{self.by_id(L.offer).name} has asked you to share a home and a life, and is waiting for an answer.")
         out.append(self.aims_of(p, t, list(dict.fromkeys(m[1] for w in just if (m := re.match(r"(\w+) (?:quietly )?(?:says|shouts) to (?:you|everyone):", w))))))
-        can = self.targets(p, t, sees, do)
+        can = self.targets(p, t, sees, do, [q for q, _ in away])
         out.append(self.target_lines(can, do, CALLED))
         out.append("Your choices now: " + ", ".join(CALLED.get(k, k) for k in do) + "." + self.ref() + "\nKIND:act")
         return DRIVE, "\n".join(out), "none", self.checker(p, sees, can, do)
@@ -998,10 +1000,13 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
             got = got if isinstance(got, No) else self.check_act(got, do)
             if got and not isinstance(got, No) and can.foes and got["do"] in ("hit", "shoot", "kill") and got["who"] in can.friends and not sure(got["who"]):  # small models name the friend they want to help
                 return No(f"{got['who']} is not attacking you. You are up against {" and ".join(can.foes[:4])}. If you want to help {got['who']}, the target is the one you want to stop. If you really want to attack {got['who']}, choose it again.")
-            if got and not isinstance(got, No) and not can.foes and (no := self.no_reason(got["goal"], mine)):  # in a fight nobody is asked about their plans
-                if not sure("goal"):
-                    return No(no)
-                got["goal"]["sure"] = True
+            if got and not isinstance(got, No):
+                got["goal"], no = goals.changes(d, mine)
+                no = no or next((w for c in got["goal"] if (w := self.no_reason(c, mine))), "")
+                if no and not can.foes:  # in a fight nobody is asked about their plans
+                    if not sure("goal"):
+                        return No(no)
+                    got["goal"] = [{**c, "sure": True} for c in got["goal"]]
             return got
         return check
 
@@ -1027,7 +1032,7 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
         except (TypeError, ValueError, KeyError):
             feel = None
         return {"do": d["do"], "who": who, "what": what, "loud": d.get("loud") if d.get("loud") in REACH else "normal", "hours": hours, "thought": text(d.get("thought"), 300),
-                "aim": text(d.get("aim"), 120), "goal": goals.read(d.get("goal")), "remember": text(d.get("remember"), 240), "feel": feel, **({"target": d["target"]} if d.get("target") else {}), **({"ref": d["ref"]} if d.get("ref") else {})}
+                "aim": text(d.get("aim"), 120), "goal": goals.changes(d)[0], "remember": text(d.get("remember"), 240), "feel": feel, **({"target": d["target"]} if d.get("target") else {}), **({"ref": d["ref"]} if d.get("ref") else {})}
 
     # ---- carrying it out ------------------------------------------------------------------------------------------
     def pause(self, p, hours, act, why):
@@ -1320,7 +1325,7 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
         yield from self.pause(p, now, "talk", how)
         holds = self.both_see(p, who, c["what"], p.t)
         asked = self.deliver(p, who, c["what"], loud, c["thought"])
-        g = p.goals[-1] if p.goals and c.get("goal") and c["goal"]["change"] == "new" else None
+        g = p.goals[-1] if p.goals and any(x["change"] == "new" for x in c.get("goal") or ()) else None
         if g and g["for"] and (q := self.named(g["for"])) in asked and not c["what"].endswith("?"):
             self.gave_word(p, q, c["what"], p.t, g)
         yield from self.pause(p, min(long - now, self.beat() * 4) if self.host else 0, "talk", how)

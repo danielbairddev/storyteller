@@ -64,8 +64,8 @@ class Targets:
         return [f"{self.objects[i]['k']} {i + 1}" for i in got]
 
     # ---- what there is to choose from -----------------------------------------------------------------------------------
-    def targets(self, p, t, sees, do):
-        """For each choice: what it can be done to right now, as {name: what is meant}."""
+    def targets(self, p, t, sees, do, away=()):
+        """For each choice: what it can be done to right now, as {name: what is meant}. away: people they have on their mind but can't see."""
         near = [q for q, *_ in sees] + [q for q in (self.enemies(p, t) if p.age >= 13 else []) if not any(q is o for o, *_ in sees)]
         folk = [q for q in near if not q.wild]
         names = lambda l: {q.name: ("p", q.id) for q in l}
@@ -97,7 +97,7 @@ class Targets:
                     can[k].update({r: ("w", r) for _, r in self.ruins_here(p) if not p.places[r].get("searched")})
             elif k == "go":
                 can.at = frozenset(w for w, r in places.items() if self.right_at(p, r))
-                can[k] = {w: r for w, r in places.items() if w not in can.at}
+                can[k] = {**names([q for q in away if q.alive]), **{w: r for w, r in places.items() if w not in can.at}}  # by name, or "Kestrel's cottage" is the closest thing to Kestrel on the list
             elif k == "watch":
                 can[k] = names(near)
             elif k == "explore":
@@ -150,7 +150,7 @@ class Targets:
             if k not in can:
                 none.append(called.get(k, k))
             elif not only or k in only:
-                l = [*can[k]][:16]
+                l = [*can[k]][:20 if k == "go" else 16]
                 more = [TAIL[k]] if k in TAIL and (k != "say" or len(l) < 9) and FIRST not in l else []
                 rows.setdefault((*l, *more, *(["null"] if k in MAYBE or not l else [])), []).append(called.get(k, k))
         return "TARGETS right now:\n" + "\n".join(f"- {', '.join(ks)}: {', '.join(l)}" for l, ks in rows.items()) + (f"\n- {', '.join(none)}: null" if none and not only else "")

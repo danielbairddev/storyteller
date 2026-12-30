@@ -159,7 +159,7 @@ def act_shape(prompt, short=False):
     if not do:
         return None
     text, words = {"type": ["string", "null"]}, {"type": "string"}
-    keys = {"thought": words, "goal": goals.SHAPE, "do": {"type": "string", "enum": do[1].split(", ")}, "target": text, "what": text, "loud": {"type": "string", "enum": ["quiet", "normal", "shout"]}, "hours": {"type": "number"}, "aim": text, "remember": text,
+    keys = {"thought": words, **goals.SHAPE, "do": {"type": "string", "enum": do[1].split(", ")}, "target": text, "what": text, "loud": {"type": "string", "enum": ["quiet", "normal", "shout"]}, "hours": {"type": "number"}, "aim": text, "remember": text,
             "feel": {"anyOf": [{"type": "null"}, {"type": "object", "properties": {"who": words, "by": {"type": "integer", "minimum": -2, "maximum": 2}, "why": words}, "required": ["who", "by", "why"]}]}}
     if short:
         keys = {k: keys[k] for k in ("do", "target", "what", "loud")}

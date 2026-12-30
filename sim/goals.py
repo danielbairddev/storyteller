@@ -6,10 +6,9 @@ from mind import text
 
 MOST = 4      # more than this and the one left alone longest slips their mind
 STALE = 8     # village hours after which they are asked whether they still want it
-RULE = """- Your goals are what you have decided to get done. You only keep what you write in "goal", and forget the rest. When you agree to do something for somebody, make it a goal at once. Then choose what to do as the next step towards a goal. Talks and interruptions don't end a goal: go back to it afterwards. When it is done, mark it done. You may change or drop a goal whenever you no longer want it."""
-FORM = """"goal": null if your list of goals is right as it is, or {"change": "new", "update", "done" or "drop", "number": which goal, or null for a new one, "what": the goal in a few words, or why you drop it, "for": who asked you to, or null}"""
-SHAPE = {"anyOf": [{"type": "null"}, {"type": "object", "properties": {"change": {"type": "string", "enum": ["new", "update", "done", "drop"]}, "number": {"type": ["integer", "null"]}, "what": {"type": ["string", "null"]}, "for": {"type": ["string", "null"]}},
-                                      "required": ["change", "number", "what", "for"]}]}
+RULE = """- Your goals are what you have decided to get done. You only keep what is on that list, and forget the rest. When you agree to do something for somebody, make it a goal at once. Then choose what to do as the next step towards a goal. Talks and interruptions don't end a goal: go back to it afterwards. When it is done, mark it done. You may change or drop a goal whenever you no longer want it."""
+FORM = """"goals": what becomes of every goal on your list, by its number, as in {"1": ...}. Each is "keep", "done" once it has happened, or "drop: " and why, when there is no reason left for it. {} if you have none, "new goal": null, or {"what": something you now decide to get done, in a few words, "for": who asked you to, or null}"""
+SHAPE = {"goals": {"type": "object", "additionalProperties": {"type": "string"}}, "new goal": {"anyOf": [{"type": "null"}, {"type": "object", "properties": {"what": {"type": "string"}, "for": {"type": ["string", "null"]}}, "required": ["what", "for"]}]}}
 
 
 def read(g):
@@ -21,6 +20,33 @@ def read(g):
     if g["change"] == "new" and not what:
         return None
     return {"change": g["change"], "number": n, "what": what, "for": g["for"] if isinstance(g.get("for"), str) else None}
+
+
+def changes(d, mine=None):
+    """All that an answer does to their list, and what can't be read about it, or "". mine: the list as it was when they were asked."""
+    if "goals" not in d and "new goal" not in d:  # scripts, and recordings from before every goal had its own word
+        c = read(d.get("goal"))
+        return [c] if c else [], ""
+    out, wrong, l, new = [], "", d.get("goals") or {}, d.get("new goal")
+    if not isinstance(l, dict):
+        l, wrong = {}, '"goals" needs the number of each goal, and "keep", "done" or "drop: " with the reason.'
+    for k, v in l.items():
+        n, m = re.search(r"\d+", str(k)), re.match(r"\W*(keep|done|drop)\b\W*(.*)", str(v), re.I | re.S)
+        if not n or not m:
+            wrong = f'"{v}" says nothing about goal {k}. Each goal is "keep", "done" or "drop: " with the reason.'
+            continue
+        n, how = int(n[0]), m[1].lower()
+        if mine is not None and not 1 <= n <= len(mine):
+            wrong = wrong if how == "keep" else f"There is no goal {n} on your list."
+            continue
+        out.append({"change": how, "number": n, "what": text(m[2], 140), "for": None, **({"id": mine[n - 1]["id"]} if mine is not None else {})})
+    if new and str(new).strip().lower() not in ("null", "none"):
+        c = read({"change": "new", "number": None, "what": new.get("what"), "for": new.get("for")} if isinstance(new, dict) else {"change": "new", "what": new})
+        if c:
+            out.append(c)
+        else:
+            wrong = '"new goal" needs "what": what you want to get done.'
+    return out, wrong
 
 
 def same(a, b):
@@ -54,8 +80,21 @@ class Goals:
         return "YOUR GOALS:\n" + "\n".join(out) + "\nMark a goal done once it has really happened. Until then, keep it. Drop it when there is no reason left for it." + ask
 
     def set_goal(self, p, c, t):
-        """Change the list the way they decided."""
+        """Change the list the way they decided. c: one change or several."""
         if not c:
+            return
+        if isinstance(c, list):
+            for one in c:
+                self.set_goal(p, one, t)
+            return
+        if "id" in c:  # the numbers may have moved since they were asked
+            n = next((i for i, g in enumerate(p.goals, 1) if g["id"] == c["id"]), None)
+            if not n:
+                return
+            c = {**c, "number": n}
+        if c["change"] == "keep":
+            g = p.goals[c["number"] - 1]
+            g["seen"] = t if t - g["seen"] > STALE else g["seen"]  # the answer to "Do you still want this?"
             return
         p.goals, how = list(p.goals), c["change"]
         old = next((g for g in p.goals if same(g["what"], c["what"])), None)
@@ -92,7 +131,7 @@ class Goals:
         elif how == "drop" and not reason(c, old) and not c.get("sure"):  # they were asked for a reason first (no_reason), since small models say "drop" when they are only cross about it
             old["seen"] = t
             if L := (self.lives or {}).get(p.id):
-                self.jot(L, t, f'You still have this goal, since you gave no reason in its "what" for dropping it: {old["what"]}.')
+                self.jot(L, t, f'You still have this goal, since you gave no reason for dropping it: {old["what"]}.')
             self.note_goal(p, old, "kept", t, "no reason given for dropping it")
             return
         elif how == "update" and old.get("mission") and not same(old["what"], c["what"]):  # the next step towards it, not something else in its place
@@ -110,7 +149,7 @@ class Goals:
         if not c or c["change"] != "drop":
             return ""
         old = mine[c["number"] - 1] if c["number"] and 1 <= c["number"] <= len(mine) else next((g for g in mine if same(g["what"], c["what"])), mine[0] if len(mine) == 1 else None)
-        return f"You dropped the goal \"{old['what']}\" without a reason. Write in the goal's \"what\" why you drop it, or leave \"goal\" as null to keep it." if old and not reason(c, old) else ""
+        return f"You dropped the goal \"{old['what']}\" without a reason. Write \"drop: \" and then why, or \"keep\"." if old and not reason(c, old) else ""
 
     def still_open(self, p, g):
         """What anybody in their place could see speaks against it being done, as a plain fact, or "". Only for goals that can be checked for certain: having a thing, handing it over, killing somebody, a building. For everything else their word counts."""

@@ -24,8 +24,8 @@ class Eyes:
         x, y, _ = self.at(q, t)
         p.last_seen = {**p.last_seen, q.id: (x, y, t, "saw" if self.clear(p.x, p.y, x, y) and math.hypot(x - p.x, y - p.y) < 24 else "heard")}
 
-    def unseen_lines(self, p, t, sees, just):
-        """Where those they have on their mind were last, if they aren't in sight."""
+    def out_of_sight(self, p, t, sees, just):
+        """Those they have on their mind and can't see, as (who, what they know about where that is)."""
         text, here, out = " ".join([*just, *(g["what"] for g in p.goals), p.aim or ""]), {q.id for q, *_ in sees}, []
         foes = {q.id for q in self.enemies(p, t)}
         for q in self.bodies():
@@ -34,13 +34,18 @@ class Eyes:
             if named and q is not p and q.alive and q.id not in here and q.id not in foes and (not spot or t - spot[2] > FORGET):
                 haunts = self.haunts(p, q)
                 if haunts:
-                    out.append(f"{q.name} ({haunts})")
+                    out.append((q, haunts))
                 continue
             if q is p or q.id in here or not spot or t - spot[2] > (LOST if q.wild else FORGET) or not q.wild and not named:
                 continue
             d = math.hypot(spot[0] - p.x, spot[1] - p.y)
-            out.append(f"{q.name} (you last {spot[3] if len(spot) > 3 else 'saw'} them {self.back(t - spot[2])}, {round(d)} steps {way(spot[0] - p.x, spot[1] - p.y)} of here)" if d > 2 else f"{q.name} (was right here {self.back(t - spot[2])})")
-        lines = ["Not in sight: " + "; ".join(out[:4]) + "."] if out else []
+            out.append((q, f"you last {spot[3] if len(spot) > 3 else 'saw'} them {self.back(t - spot[2])}, {round(d)} steps {way(spot[0] - p.x, spot[1] - p.y)} of here" if d > 2 else f"was right here {self.back(t - spot[2])}"))
+        return out[:4]
+
+    def unseen_lines(self, p, t, sees, away):
+        """away: what out_of_sight gave."""
+        foes = self.enemies(p, t)
+        lines = ["Not in sight: " + "; ".join(f"{q.name} ({where})" for q, where in away) + "."] if away else []
         L = self.lives.get(p.id) if self.lives else None
         if L and self.goblins() and not foes and not any(q.wild for q, *_ in sees) and any(t - a < 2 and "goblin" in w.lower() for a, w in L.diary):  # the talk is of goblins, so they need to know that there are none here
             lines.append("There are no goblins in sight from where you are.")
