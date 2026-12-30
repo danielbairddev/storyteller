@@ -38,7 +38,7 @@ class LiveModel(Model):
         self.n, self.saved = len(self.saved), []
 
     def ask(self, jobs, urgent=False):
-        out = [None] * len(jobs)
+        out, jobs = [None] * len(jobs), [self.worded(j) for j in jobs]
 
         def one(i):
             key, URGENT.on = object(), urgent and not PLAYING["behind"]
@@ -80,6 +80,7 @@ class Host:
             v.__class__ = LiveVillage
         self.v, self.waiting = v, None
         v.model, v.host, v.run = LiveModel(a.minds, self.out, used if a.resumed else 0, self), self, a.name
+        v.model.words = v.local_words if v.level else None
         self.qwen = a.minds == "qwen"  # the world is without its model for a moment while it is being saved
         v.drive = v.drive or not a.rules  # everyone decides for themselves
         if v.drive:

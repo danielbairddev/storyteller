@@ -98,3 +98,6 @@ details summary{cursor:pointer;margin:14px 0 6px;color:var(--accent)}
 @media(min-width:821px){.beside #side{height:calc(46vh - 31px)}.beside #chat{left:auto;right:0;bottom:62px;transform:none;width:320px;height:calc(54vh - 31px);display:flex;flex-direction:column;border-radius:0;border-width:2px 0 0 1px;box-shadow:none;background:var(--panel)}
 .beside #chat.open #chatlines{flex:1;max-height:none;min-height:0}.beside #plan,.beside #force{flex:none;max-height:20vh;overflow:auto}.beside #chat.open #say{flex:1 0 100%}}
 .ghost #myeyes,.ghost #tied,.ghost #sleep{display:none}
+/* A recording: the timeline gets a row of its own, so that going back and forth is easy */
+body:not(.live):not(.scene) #bar{flex-wrap:wrap;height:104px;align-content:center;gap:8px}body:not(.live):not(.scene) #line{order:-1;flex:0 0 100%;margin:0;height:30px;box-sizing:border-box}body:not(.live):not(.scene) #status{margin-left:auto}
+body:not(.live):not(.scene) #map,body:not(.live):not(.scene) #side{height:calc(100vh - 104px)}

@@ -546,14 +546,15 @@ class Minds:
             if w >= 4 and self.day - p.last_choice >= 4:
                 torn.append((w + self.r.random(), p, why))
         torn = sorted(torn, key=lambda c: -c[0])[:0 if self.drive else self.choices_a_day]
-        back = [p for p in grown if (int(p.id[1:]) * 7 + 3) % 24 == self.day % 24 and p not in [c[1] for c in torn]]
+        often = 6 if self.drive and not self.host else 24  # days between two times they take stock of their life. In a recording nobody has to wait for it
+        back = [p for p in grown if (int(p.id[1:]) * 7 + 3) % often == self.day % often and p not in [c[1] for c in torn]]
         jobs, who = [], []
         for _, p, why in torn:
             jobs.append((SYSTEM, self.person_card(p, t, topic=why) + f"\n\nYou wake with this on your mind: {why}\nDecide what to do about it in the coming days. {self.menu(p)}"
                          + '\nReply with JSON: {"thought": your private reasoning, 1-3 sentences; "do": one choice; "who": a name or null; "about": a few words; "days": 1-6; "remember": one sentence, third person with names, about what you decided}' + self.ref() + "\nKIND:decide", "low", self.check_choice))
             who.append((p, "choice", why))
         for p in back:
-            jobs.append((SYSTEM, self.person_card(p, t) + f"\n\nIt is {'quiet for once' if self.nightless is not None else 'early and quiet'}, and you look back over the last season. {self.menu(p)}"
+            jobs.append((SYSTEM, self.person_card(p, t) + f"\n\nIt is {'quiet for once' if self.nightless is not None else 'early and quiet'}, and you look back over the last {'days' if often < 24 else 'season'}. {self.menu(p)}"
                          + '\nReply with JSON: {"thought": what is truly on your mind, 1-3 sentences; "story": your life so far retold in 3-5 sentences, third person, keeping what still matters and letting the rest go; "want": what you want most now, as a short phrase that completes "You want ..."; "do": one choice for the coming days; "who": a name or null; "about": a few words; "days": 1-6; "remember": one sentence, third person}' + self.ref() + "\nKIND:year", "high", self.check_choice))
             who.append((p, "looking back", ""))
         if jobs:

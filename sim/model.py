@@ -156,6 +156,7 @@ def act_shape(prompt, short=False):
 
 
 PLAN_SEATS = {"n": 0, "at": 0.0}
+SECOND = {"on": False, "at": 0.0}
 
 
 @contextlib.contextmanager
@@ -205,7 +206,35 @@ def qwen_plan(system, prompt):
     return post(PLAN, body, plan_seat(), 180)
 
 
+def deep(effort):
+    """Whether this is for the larger model: slow, careful thinking that nobody in the village has to wait for. A world somebody is in keeps to the quick one."""
+    return effort in ("deep", "high") and not PLAYING["here"]
+
+
+def second_model():
+    """Whether the larger model is loaded. Looked up again every few minutes."""
+    if time.time() - SECOND["at"] > 300:
+        try:
+            with urllib.request.urlopen(PLAN + "/models", timeout=6) as r:
+                SECOND.update(on=bool(json.load(r).get("data")), at=time.time())
+        except (OSError, ValueError, AttributeError):
+            SECOND.update(on=False, at=time.time())
+    return SECOND["on"]
+
+
+def qwen_deep(system, prompt, effort):
+    """Looking back over the last hours is putting things in order and needs no thinking aloud. Taking stock of a whole life does."""
+    if (len(system) + len(prompt)) / 3.5 + 2200 > 8000 or not second_model():  # it holds 8,192 tokens
+        return None
+    think = {"max_tokens": 2200, "thinking_budget_tokens": 900} if effort == "high" else {"max_tokens": 900}
+    return post(PLAN, {"model": "qwen", "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}], "stream": False, "temperature": .5,
+                       **think, "chat_template_kwargs": {"enable_thinking": effort == "high"}}, plan_seat(), 180)
+
+
 def qwen(system, prompt, effort, spare=0):
+    if deep(effort) and (got := qwen_deep(system, prompt, effort)):
+        return got
+    effort = "none" if effort == "deep" else effort
     if WAY:
         return qwen_small(system, prompt, effort, spare)
     body = {"model": "qwen4", "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
@@ -342,7 +371,7 @@ class Model:
 
     # One request at a time, answered while the world goes on. Whoever sends it picks up the answer at a fixed moment, so the same
     # season always comes out the same however fast the answers arrive.
-    outbox, spare = None, None
+    outbox, spare = None, None  # outbox: one line for the quick model and one for the larger one, so that slow thoughts never hold up quick ones
 
     words = None  # a world that isn't a village says some things differently. See local_words in floors.py
 
@@ -370,17 +399,16 @@ class Model:
             q["res"] = self.one(*job)
             return q
         if self.outbox is None:
-            self.outbox = queue.PriorityQueue()
-            self.sent = 0
-            for _ in range(8):
-                threading.Thread(target=self.sender, daemon=True).start()
-        self.sent += 1
-        self.outbox.put((self.sent, q))
+            self.outbox = queue.Queue(), queue.Queue()
+            for box, n in zip(self.outbox, (8, 2)):
+                for _ in range(n):
+                    threading.Thread(target=self.sender, args=(box,), daemon=True).start()
+        self.outbox[deep(job[2])].put(q)
         return q
 
-    def sender(self):
+    def sender(self, box):
         while True:
-            _, q = self.outbox.get()
+            q = box.get()
             try:
                 q["res"] = self.one(*q["job"])
             except Exception as e:
@@ -398,7 +426,7 @@ class Model:
             if isinstance(q["res"], Exception):
                 raise q["res"]
             got, sec, tok, bad = q["res"]
-            row = {"mark": q["mark"], "got": got, "sec": round(sec, 2), "tok": tok, "bad": bad, "prompt": q["job"][1]}
+            row = {"mark": q["mark"], "got": got, "sec": round(sec, 2), "tok": tok, "bad": bad, "prompt": q["job"][1], **({"deep": True} if deep(q["job"][2]) else {})}
             self.bad, self.seconds, self.tokens = self.bad + bad, self.seconds + sec, self.tokens + tok
         if not (self.n < len(self.saved) and self.saved[self.n]["mark"] == row["mark"]):
             cut = len(self.saved) > self.n
@@ -438,7 +466,7 @@ class Model:
             rows = {i: self.saved[base + i] for i in range(len(jobs)) if i not in todo}
             for i, (got, sec, tok, bad) in zip(todo, res):
                 out[i] = got
-                rows[i] = {"mark": marks[i], "got": got, "sec": round(sec, 2), "tok": tok, "bad": bad, "prompt": jobs[i][1]}
+                rows[i] = {"mark": marks[i], "got": got, "sec": round(sec, 2), "tok": tok, "bad": bad, "prompt": jobs[i][1], **({"deep": True} if deep(jobs[i][2]) else {})}
                 self.fresh, self.bad, self.seconds, self.tokens = self.fresh + 1, self.bad + bad, self.seconds + sec, self.tokens + tok
             cut = len(self.saved) > base
             self.saved = self.saved[:base] + [rows[i] for i in range(len(jobs))]

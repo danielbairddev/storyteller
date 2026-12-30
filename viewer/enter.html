@@ -2,8 +2,9 @@
 <html lang="en"><meta charset="utf-8"><title>Alderford</title><meta name="viewport" content="width=device-width">
 <style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:18px;background:#1c211b;color:#ece7d8;font:16px/1.5 "Avenir Next",system-ui,sans-serif;text-align:center}h1{margin:0;font-size:30px}h2{margin:0;font-size:21px}p{margin:0;color:#b9b6a6;max-width:44ch}a{color:#d9b25a}
 button{font:inherit;padding:8px 16px;border-radius:7px;border:1px solid #4a5347;background:#2c332a;color:inherit;cursor:pointer}button:hover{background:#38412f}button.main{background:#d9b25a;border-color:#d9b25a;color:#1c211b;font-weight:600}
+#film{width:min(656px,calc(100vw - 32px))}#film select{font:inherit;padding:7px 10px;border-radius:7px;border:1px solid #4a5347;background:#2c332a;color:inherit}#film ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}#film li{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:14px}
 #places{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;padding:0 16px}section{width:320px;box-sizing:border-box;padding:18px;border:1px solid #3a4237;border-radius:12px;background:#242a22;text-align:left;display:grid;gap:10px;align-content:space-between}section p{font-size:15px}section .now{color:#d9b25a;font-size:14px}.row{display:flex;gap:8px;flex-wrap:wrap}[hidden]{display:none!important}</style>
-<h1>Where to?</h1><div id="places"></div><p id="say" role="status">Looking for your worlds</p><button id="go" hidden>Start again</button><p><a href="/?run=">Look back at recordings</a> · <a href="/viewer/tests.html">Test cases</a> · <a href="/viewer/tracker.html">What is being built</a></p>
+<h1>Where to?</h1><div id="places"></div><section id="film" hidden></section><p id="say" role="status">Looking for your worlds</p><button id="go" hidden>Start again</button><p><a href="/?run=">Look back at recordings</a> · <a href="/viewer/tests.html">Test cases</a> · <a href="/viewer/tracker.html">What is being built</a></p>
 <script type="module">
 const $ = id => document.getElementById(id), say = $("say"), go = $("go"), want = /^#fresh(-floor)?$/.exec(location.hash);
 const PLACES = { village: ["Alderford", "A village by a river, with houses, fields and a history. People farm, build, quarrel and make friends."],
@@ -20,7 +21,27 @@ async function open(place, fresh, watch) {
   go.hidden = $("places").hidden = true; say.textContent = fresh ? "Starting on day 1. The old world stays among the recordings." : `Opening ${PLACES[place][0]}`;
   const d = await ask("/api/world", { place, fresh }); if (d.error) { say.textContent = d.error; $("places").hidden = false; return; } location.replace(`http://localhost:8421/play${watch ? "?watch" : ""}`);
 }
+// Recordings: worked out without hurrying, then watched like a film. The list keeps itself up to date.
+let shown = "";
+async function films() {
+  let l; try { l = (await (await fetch("/api/record")).json()).recordings; } catch { return; }
+  const key = JSON.stringify(l), box = $("film"); if (key === shown || box.querySelector("select:focus")) return; shown = key; box.hidden = false;
+  const pick = ["#where", "#days"].map(q => box.querySelector(q)?.value), going = l.find(r => r.going), long = h => h < 24 ? `${Math.floor(h)} hour${Math.floor(h) === 1 ? "" : "s"}` : `${+(h / 24).toFixed(1)} days`;
+  box.innerHTML = `<h2>Record a world</h2><p>The clock waits while people think, so they decide every single swing in a fight, and a larger model helps them look back and set goals. You can watch while it is being worked out, and go back and forth in it. Nobody can walk around in it.</p>
+    <div class="row"><select id="where" aria-label="Which world"><option value="floor">The first floor</option><option value="village">Alderford</option></select><select id="days" aria-label="How long"><option value="1">1 day (8 minutes to watch)</option><option value="2">2 days (16 minutes)</option><option value="4">4 days (half an hour)</option><option value="8">8 days (an hour)</option></select><button class="main" id="roll" ${going ? "disabled" : ""}>Record</button></div><ul></ul>`;
+  if (pick[0]) { box.querySelector("#where").value = pick[0]; box.querySelector("#days").value = pick[1]; }
+  const act = async body => { say.textContent = ""; const d = await ask("/api/record", body); if (d.error) say.textContent = d.error; films(); return d; };
+  $("roll").onclick = async e => { e.target.disabled = true; say.textContent = "Getting the world ready"; const d = await act({ place: $("where").value, days: +$("days").value }); if (!d.error) location.href = `/viewer/index.html?run=${d.run}&t=0`; };
+  for (const r of l.slice(0, 6)) {
+    const li = document.createElement("li"), row = document.createElement("span"), add = (label, f) => { const b = document.createElement("button"); b.textContent = label; b.onclick = f; row.append(b); }; row.className = "row";
+    li.innerHTML = `<span>${PLACES[r.place][0]}, ${r.run.replace("record", "recording ")}: ${r.going ? `${r.waiting ? "waiting for Qwen" : "being recorded"}, ${long(r.hours)} of ${r.days} day${r.days === 1 ? "" : "s"} done` : r.hours ? `${long(r.hours)}${r.complete ? "" : (r.broken ? ", broke off because of a mistake in the program" : ", stopped early")}` : "nothing recorded yet"}. ${r.alive} people alive</span>`;
+    if (r.hours) add("Watch", () => location.href = `/viewer/index.html?run=${r.run}&t=0`);
+    if (r.going) add("Stop", () => act({ run: r.run, stop: true })); else if (r.saved && !going) add("Carry on", () => act({ run: r.run, more: true, days: +$("days").value }));
+    li.append(row); box.lastChild.append(li);
+  }
+}
 async function show() {
+  films(); setInterval(films, 4000);
   const w = await ask("/api/worlds"); if (w.error) return say.textContent = w.error; say.textContent = "";
   for (const [k, [name, about]] of Object.entries(PLACES)) {
     const q = w[k], box = document.createElement("section"), other = w.open && !(q && q.open), add = (label, main, f) => { const b = document.createElement("button"); b.textContent = label; if (main) b.className = "main"; b.onclick = f; box.lastChild.append(b); return b; };

@@ -15,7 +15,8 @@ Status: approved. Stages 1 to 3 are built. Stage 3 is waiting for feedback; stag
 - Knowledge can be lost.
 - Fantasy pixel art (changed from storybook atlas). The user approves a sample look before any full set is generated.
 - Watch only at first; branching history later.
-- Real time: while you are in a village or a city, the clock never slows down or waits for anyone's thinking.
+- Recordings are the main way to watch (changed on 30 December 2026). In them the clock waits for everybody's thinking, so people can decide every single blow, and you play the result back at real speed and go back and forth in it.
+- Live worlds stay for dropping in. While you are in one, the clock never slows down or waits for anyone's thinking.
 - No day and night, and nobody needs sleep. It locked everyone into the same routine and wasn't good to play. A "day" (24 village hours, eight minutes at normal speed) only counts the weather, the crops, the stores and the saves.
 - Everyone carries things, within a limit set by their build. A basket or a backpack holds more.
 
@@ -216,7 +217,10 @@ A rough first version. The rules are in `sim/arms.py`, the castle layout in `sim
 - **Bows** reach 23 steps and need a clear view. Whoever stands behind an arrow slit or wall is hard to hit.
 - **Arrows are counted.** A full quiver holds 24. Every shot uses one, and about two in three misses lie on the ground, where anybody can pick them up. The workshop makes 20 an hour, and a new bow comes with 10. Archers are told how many they have left.
 - **Gates** can be barred, opened and hacked down. More people with axes are faster.
-- **Fighting goes on:** hitting or shooting an enemy continues until somebody is down, gone or hurt. `guard` means standing ready at a gate, a slit or any spot, and striking or shooting whoever comes close. Blows at anybody who isn't an enemy stay one decision each.
+- **Who does what in a fight** (`sim/fight.py`): Qwen decides whether somebody fights, whom, and how: careful, steady or all out. The engine does what takes less than a second: stepping aside from a blow they see coming, and waiting for an opening. Before, somebody was asked for every single dodge, and a boar had to stand still for 11 seconds to give them time.
+- Holding somebody is called `grab`. It used to be `stop`, and people who wanted to stop a wolf took hold of their friends.
+- What the prompt tells them about it: what each of the three ways of fighting means. It doesn't say which one to pick or that they should fight.
+- **Fighting goes on:** in a live world, hitting or shooting an enemy continues until somebody is down, gone or hurt, while they think about the next move. In a recording every blow is a decision of its own. `guard` means standing ready at a gate, a slit or any spot, and striking or shooting whoever comes close. Blows at anybody who isn't an enemy stay one decision each.
 - **A shorter card in danger:** whoever has enemies close by is told who is on their side, who isn't, what they carry and what can be reached, and nothing about fields, trees or furniture. All everyday choices are still there, but listed last. Nobody is told what to do.
 - **A castle** is drawn up by one person: size, material, towers, gate and keep. Others lay the blocks.
 - **Being attacked** is told plainly: who struck, how often, how badly hurt they are, and that like anybody they want to stay alive. What they do about it is up to them.
@@ -248,7 +252,12 @@ The rules are in `sim/ruins.py`. Villagers used to wonder about the humming for 
 
 ## Lasting memory
 - The last 14 things that happened to somebody are told word for word. Older ones wait until there are 12, and are then boiled down by Qwen into two short lists: what has happened to them, and what they have learned (`sim/digest.py`). Each list has at most five lines, and every new round rewrites them, so they stay short however long somebody lives.
-- This runs beside everything else, so nobody stops for it. Until it is done, the older things are still told word for word.
+- **Three speeds of thinking.** Every action is decided by the small, fast model. Every dozen things that have happened, and preferably not in the middle of a fight, people look back: memories are condensed, and goals are kept, changed or dropped. Every six days or so they take stock of who they have become, whom they trust and what they want. In recordings the last two go to the larger model (9B). In live worlds looking back stays on the small one and leaves goals alone, because both models share one graphics card and the larger one slows everybody down.
+- What the prompt tells them when looking back: to leave out goals that are settled, can't be done any more or no longer matter, and to add one only if it follows from what happened. Goals that are a mission always stay.
+- Looking back runs beside everything else, so nobody stops for it. Until it is done, the older things are still told word for word.
+- A long fight doesn't put looking back off for ever: it starts anyway after two dozen things, so that the oldest aren't lost.
+- Measured, one request at a time (middle value): a decision takes the 4B 1.2 s and the 9B 1.9 s, condensing memories 1.4 s and 2.0 s, planning with thinking 6.3 s and 10.6 s. With all 8 slots busy the 4B makes 2.25 decisions a second.
+- While somebody decides in a fight, everybody waits for them. A wild animal only counts as a fight when it is angry or close, so quiet hours are recorded with several people thinking at once. A quiet day takes about as long to record as to watch, a fight much longer.
 - Separate from this, people still keep single memories with a weight, and are told those that fit the moment.
 
 ## Reputations
@@ -299,7 +308,9 @@ Approved from `samples/style-b.html`, and used by the viewer since 29 December. 
 - Everything that happens is saved as it happens, with regular full saves for stopping and resuming.
 - The viewer runs in a browser on the Mac, reads only the recording, and never needs Qwen.
 - Pause, speed control, timeline, jump to key moments, and follow a person. It can slow down for conversations.
-- It can play what has been recorded so far while the simulation is still running.
+- It can play what has been recorded so far while the simulation is still running. The page picks up what is new every few seconds, down to the current hour.
+- **Record a world** on the start page (http://localhost:8420) starts one: Alderford or the first floor, from one to eight days. It can be stopped, and carried on from its last finished day. Only one runs at a time.
+- 1× is real speed, 20 seconds to the hour, as in a live world. It used to be three times as fast. Fights are red on the timeline, and **Next fight** jumps to the next one.
 - A written chronicle and a page for every person, with thoughts, conversations and family.
 
 ## Art

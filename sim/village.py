@@ -281,7 +281,8 @@ class Village(Spirits, Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
             add("deer", herd[0] + i % 3 * 2, herd[1] + i // 3 * 2, herd, (9, 7))
         for i in range(4):
             q = self.spot(GRASS, (60 + i * 8, 50), 14)
-            add("rabbit", q[0], q[1], q, (4, 4))
+            if q:  # there may be no meadow there
+                add("rabbit", q[0], q[1], q, (4, 4))
         den = self.spot(FOREST, (150, 90), 30) or (150, 90)
         for i in range(3):
             add("wolf", den[0] + i, den[1], den, (8, 6))

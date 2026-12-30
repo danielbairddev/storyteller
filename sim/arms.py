@@ -420,7 +420,7 @@ class Arms:
         if not self.quiver(p):
             yield from self.pause(p, .05, "stand", "Reaching for an arrow")
             return "You have no arrows left."
-        L.quick = True
+        L.quick, L.manner, L.fights = True, "careful", None
         x, y, _ = self.at(who, p.t)
         if not (math.hypot(x - p.x, y - p.y) <= RANGE and self.clear(p.x, p.y, x, y)):
             spot = self.shot_spot(p, who)
@@ -469,10 +469,22 @@ class Arms:
         where = words if spot and words else "the spot"
         if spot and not (yield from self.go(p, *spot, f"Going to stand guard at {where}" if words else "Going to stand guard")):
             return "You couldn't get there."
-        L.quick, post, did = True, (p.x, p.y), []
+        post, did, L.thought, L.shape = (p.x, p.y), [], p.t, self.look_of(p)
+        try:
+            yield from self.keep_watch(p, L, end, post, did)
+        finally:
+            L.manner = None
+        return "You stood guard" + (f", and struck or shot {len(did)} time{'s' if len(did) > 1 else ''}. The last one: {did[-1]}" if did else ". No enemy came within reach.")
+
+    def keep_watch(self, p, L, end, post, did):
         while p.t < end and not self.captive(p, p.t) and not p.down > p.t:
             foes = [(math.hypot(x - p.x, y - p.y), q) for q in self.enemies(p, p.t) if not q.down > p.t for x, y, _ in [self.at(q, p.t)] if self.clear(p.x, p.y, x, y)]
+            L.quick, L.manner = bool(foes) or not self.host, "steady" if foes else None  # with nobody around they can be talked to
+            if foes:
+                self.think_on(p, L, foes[0][1], len(did), did[-1] if did else "")
             near = next((q for d, q in foes if d < 4 and not self.walled_off(p, q, p.t)), None)
+            if near and (yield from self.wait_for_it(p, L, near)):
+                continue
             if near and (yield from self.close_in(p, L, near, f"Going for {near.name}", 2.6 if self.weapon(p) == "spear" else 1.9)):
                 yield from self.pause(p, .02, "fight", f"Fighting with {near.name}")
                 did.append(self.blow(p, near, p.t))
@@ -486,7 +498,6 @@ class Arms:
                 if math.dist((p.x, p.y), post) > 1:
                     yield from self.go(p, *post, "Going back to stand guard")
                 yield from self.pause(p, .1, "stand", "Standing guard")
-        return "You stood guard" + (f", and struck or shot {len(did)} time{'s' if len(did) > 1 else ''}. The last one: {did[-1]}" if did else ". No enemy came within reach.")
 
     def act_tend(self, p, L, c, who, end):
         who = who if who and who.alive else p

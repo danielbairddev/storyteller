@@ -1,5 +1,5 @@
 """Serves the viewer on this Mac only.  python3 serve.py  then open http://localhost:8420"""
-import json, os, re, signal, subprocess, sys, time, urllib.parse, urllib.request
+import json, os, random, re, signal, subprocess, sys, time, urllib.parse, urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -83,6 +83,62 @@ def worlds():
     return {**got, "open": live and live.get("name")}
 
 
+def recording(run):
+    """The process that is still working on this recording, if there is one."""
+    try:
+        pid = int(open(os.path.join(ROOT, "recordings", run, "run.pid")).read())
+        what = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
+        return pid if "run.py" in what and re.search(rf"--name {re.escape(run)}(\s|$)", what) else None  # after a crash the number may belong to something else by now
+    except (OSError, ValueError):
+        return None
+
+
+def recordings():
+    """The recordings made from the start page, the newest first."""
+    base, out = os.path.join(ROOT, "recordings"), []
+    for d in os.listdir(base):
+        if re.fullmatch(r"record\d+", d):
+            try:
+                m = json.load(open(os.path.join(base, d, "manifest.json")))
+            except (OSError, ValueError):
+                m = {}
+            out.append({"run": d, "going": bool(recording(d)), "place": "floor" if m.get("floor") else "village", "days": round((m.get("goal") or 0) / 24), "hours": m.get("upto") or m.get("end") or 0, "saved": m.get("chunks") or 0, "complete": bool(m.get("complete")), "waiting": bool(m.get("waiting")), "broken": bool(m.get("broken")),
+                        "alive": sum(p["died"] is None and p["left"] is None and p["race"] not in ("beast", "goblin") for p in m.get("people", []))})
+    return sorted(out, key=lambda r: -int(r["run"][6:]))
+
+
+def record(d):
+    """Start a recording, stop one, or carry on with it. Only one at a time, since they would share the model."""
+    run, base, all_ = str(d.get("run", "")), os.path.join(ROOT, "recordings"), recordings()
+    here, going = next((r for r in all_ if r["run"] == run), None), next((r["run"] for r in all_ if r["going"]), None)
+    if d.get("stop"):
+        if here and (pid := recording(run)):
+            os.kill(pid, signal.SIGTERM)
+            for _ in range(20):
+                time.sleep(.1)
+                if not recording(run):
+                    break
+        return {"run": run}
+    if going:
+        return {"error": f"{going} is still being recorded. Stop it first, or wait until it is done."}
+    days = max(1, min(48, int(d.get("days") or 1)))
+    if d.get("more"):
+        if not here or not here["saved"]:
+            return {"error": "This recording has no finished day to carry on from. Start a new one."}
+        args = ["--days", str(here["saved"] + (days if here["complete"] else max(1, (here["days"] or 1) - here["saved"]))), "--resume"]
+    else:
+        run = f"record{1 + max([int(r['run'][6:]) for r in all_], default=0)}"
+        args = ["--days", str(days), "--seed", str(random.randrange(1, 10_000)), *(["--floor"] if d.get("place") == "floor" else [])]
+    log = open(os.path.join(base, ".record.log"), "w")
+    p = subprocess.Popen([sys.executable, os.path.join(ROOT, "sim", "run.py"), "--minds", MINDS, *args, "--name", run], stdout=log, stderr=log, start_new_session=True)
+    for _ in range(100):  # until there is something to look at
+        time.sleep(.1)
+        if p.poll() is not None or os.path.exists(os.path.join(base, run, "manifest.json")) and recording(run):
+            break
+    return {"error": "The recording didn't start. See recordings/.record.log."} if p.poll() else {"run": run}
+
+
+MINDS = "qwen"  # who decides in recordings started from the page
 TELLERS = {}  # the storytellers started from the page, by recording
 
 
@@ -146,6 +202,8 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/recordings":
             base = os.path.join(ROOT, "recordings")
             return self.reply([d for d in sorted(os.listdir(base)) if os.path.exists(os.path.join(base, d, "manifest.json"))])
+        if path == "/api/record":
+            return self.reply({"recordings": recordings()})
         if path == "/api/worlds":
             return self.reply(worlds())
         if path == "/api/story":
@@ -169,7 +227,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         """Open the world you live in, or start a new one that branches off a recording."""
-        if self.path not in ("/api/world", "/api/jump", "/api/story", "/api/models", "/api/tests") or not self.from_here():
+        if self.path not in ("/api/world", "/api/record", "/api/jump", "/api/story", "/api/models", "/api/tests") or not self.from_here():
             return self.reply({"error": "not found"}, 404)
         try:
             d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 10_000)) or b"{}")
@@ -177,6 +235,8 @@ class Handler(SimpleHTTPRequestHandler):
         except (ValueError, TypeError, AttributeError):
             return self.reply({"error": "That request couldn't be read."}, 400)
         base = os.path.join(ROOT, "recordings")
+        if self.path == "/api/record":
+            return self.reply(record(d))
         if self.path == "/api/tests":
             only = str(d.get("only", ""))
             if only and only not in [s.id for s in scenes.SCENES] + list(scenes.PLAIN):

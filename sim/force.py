@@ -6,9 +6,11 @@ Jailed: only somebody who is tied, and only once a jail has been built. Anybody 
 Down:   beaten so badly that they can't get up for a while. Fists alone don't kill. Killing somebody who can't defend themselves is a decision of its own.
 Nobody who is held, tied, jailed or down can walk or fight, but they can always talk and, unless they are down, try to get loose."""
 import math
+import re
 
 from arms import ARMS, OPEN, listed, one
 from beasts import BEASTS
+from fight import HOW, MANNERS
 from pack import FOOD
 
 GRIP = .35    # village hours a hold lasts without being renewed, so that people can think or speak while holding on
@@ -16,12 +18,12 @@ WORN = 40     # below this health somebody can be tied up by whoever has hold of
 HURT = 70     # below this, two are enough
 CROWD = 3     # this many hold anybody, however strong
 FLOOR = 18    # fists don't take anybody below this
-FORCE = ("hit", "run", "stop", "tie", "lock", "free", "kill", "struggle", "shoot", "guard", "break", "bar", "open", "tend", "rob", "dodge")  # these can't wait
+FORCE = ("hit", "run", "stop", "tie", "lock", "free", "kill", "struggle", "shoot", "guard", "break", "bar", "open", "tend", "rob")  # these can't wait
 GRIPS = {"say", "stop", "tie", "lock", "kill", "hit", "rob", "on"}  # what people can do without letting go
 
-RULES = """- hit: attack "who" with your weapon, or with your fists if you have none. It hurts them. run: get away from "who". stop: grab "who" and hold on to them, so that they can't fight or leave. While you hold somebody you can also hit them or tie them up. The more people hold on, the better it works
+RULES = """- hit: attack "who" with your weapon, or with your fists if you have none. It hurts them. @HOW@. run: get away from "who". grab: get hold of "who" and hold on to them, so that they can't fight or leave. That is for stopping them, not for helping them. While you hold somebody you can also hit them or tie them up. The more people hold on, the better it works
 - tie: tie up "who". free: let go of "who", untie them, pull others off them or let them out of the jail. lock: take "who", who is tied up, to the jail and lock them in. kill: end the life of "who", who can't defend themselves. struggle: try to get loose
-- rob: take something away from "who" by force. "what" is what you want, such as "the axe" or "food". Somebody who is held, tied up or beaten can't stop you. Anybody else holds on to it and may keep it, and everybody who sees it knows it was you. The same way something stolen can be taken back"""
+- rob: take something away from "who" by force. "what" is what you want, such as "the axe" or "food". Somebody who is held, tied up or beaten can't stop you. Anybody else holds on to it and may keep it, and everybody who sees it knows it was you. The same way something stolen can be taken back""".replace("@HOW@", HOW)
 
 
 class Force:
@@ -94,7 +96,7 @@ class Force:
             out.append(f"You are {self.plight(p, t)}. You can't walk or fight{'' if how == 'down' else ', but you can talk, or struggle to get loose'}.")
         for q in self.bodies():
             if q.grip.get(p.id, 0) > t:
-                out.append(f"You have hold of {q.name}, who {self.tying(q, t)}. A hold doesn't last: sooner or later they get loose. You let go if you do anything but talk, stop, tie, lock, hit, rob or kill.")
+                out.append(f"You have hold of {q.name}, who {self.tying(q, t)}. A hold doesn't last: sooner or later they get loose. You let go if you do anything but talk, grab, tie, lock, hit, rob or kill.")
         shut = [f"{q.name} (for {max(1, round(t - q.tied['t'])) if q.tied else 1} hours, by {self.by_id(q.tied['by']).name})" for q in self.bodies() if q.cell is not None and q is not p]
         if shut and p.age >= 8:
             out.append("Locked in the jail: " + ", ".join(shut) + ".")
@@ -310,7 +312,7 @@ class Force:
             self.toughen(q, p)
         if q.beast and q.spent > t:
             pass
-        elif not self.captive(q, t) and r.random() < (.32 if fighting else .12) * min(1.5, self.brawn(q) / max(.2, self.brawn(p))) * (1 + self.gained(q)) / (1 + self.gained(p)):
+        elif not self.captive(q, t) and r.random() < (.32 if fighting else .12) * (MANNERS[m]["missed"] if (m := self.manner(q)) else 1) * min(1.5, self.brawn(q) / max(.2, self.brawn(p))) * (1 + self.gained(q)) / (1 + self.gained(p)):
             self.strike(q, t, f"{p.name} swings at you and misses.")
             self.seen_fight(p, q, t, f"{p.name} swing at {q.name} and miss")
             return f"You swung at {q.name} and missed."
@@ -386,27 +388,6 @@ class Force:
             return (yield from self.walk_up(p, who, far + (BEASTS[who.beast].get("size", 0) if who.beast else 0), why))
         finally:
             p.haste = 1
-
-    def act_hit(self, p, L, c, who, end):
-        how = yield from self.close_in(p, L, who, f"Going for {who.name}", 2.6 if self.weapon(p) == "spear" else 1.9)
-        if self.captive(p, p.t):
-            yield from self.pause(p, .02, "stand", "Being held")
-            return f"You tried to get at {who.name}, but you were being held."
-        if not how:
-            return f"You couldn't get to {who.name}, because the gate is barred." if self.walled_off(p, who, p.t) else f"{who.name} got away from you."
-        yield from self.pause(p, .02, "fight", f"Fighting with {who.name}")
-        if not who.alive or self.captive(p, p.t):
-            return f"You couldn't hit {who.name}."
-        said, n = self.blow(p, who, p.t), 1
-        while p.t < end and n < (6 if who.wild or who.side else 3) and who in self.enemies(p, p.t) and who.alive and not who.down > p.t and p.health > WORN:  # an enemy is fought until something changes. Anybody else gets one blow for one decision
-            yield from self.pause(p, .1, "fight", f"Fighting with {who.name}")
-            if self.captive(p, p.t) or p.down > p.t or not who.alive or who.down > p.t:
-                break
-            x, y, _ = self.at(who, p.t)
-            if math.hypot(x - p.x, y - p.y) > 2.9 + (BEASTS[who.beast].get("size", 0) if who.beast else 0) and not (yield from self.close_in(p, L, who, f"Going after {who.name}", 2.6 if self.weapon(p) == "spear" else 1.9)):
-                return said + f" Then {who.name} got away."
-            said, n = self.blow(p, who, p.t), n + 1
-        return said if n == 1 else f"You struck at {who.name} {n} times. The last time: {said}"
 
     def act_stop(self, p, L, c, who, end):
         if not (yield from self.close_in(p, L, who, f"Going to hold {who.name}")):

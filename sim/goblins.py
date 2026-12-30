@@ -2,7 +2,7 @@
 
 Goblins don't think with the language model. They follow the short list of rules in prowl(). To keep that from being an advantage:
 - they have the same body as everybody else, only smaller: the same blows, holds and ropes from force.py work on them and for them
-- before every blow, and after every blow or grip they take, they need as long to make up their mind as the villagers do (wits())
+- before every blow, and after every blow or grip they take, they need as long to make up their mind as the villagers do (wits()), until the villager they are up against is fighting
 - they walk a few steps at a time and only know what is around them
 They never kill anybody and leave children alone. Villagers get no instructions about them, only what can be seen, heard and remembered."""
 import math
@@ -174,10 +174,11 @@ class Goblins:
         return f" {q.name} dropped the food it was carrying, and you picked up {days(got)} of it." if got else f" {q.name} dropped the food it was carrying, but you have no room for it."
 
     # ---- one goblin -------------------------------------------------------------------------------------------
-    def wits(self):
-        """How long a goblin needs to make up its mind, in village hours: as long as the villagers have needed lately."""
+    def wits(self, against=None):
+        """How long a goblin needs to make up its mind, in village hours: as long as the villagers have needed lately.
+        Whoever it is up against and who is fighting already doesn't have to think about every blow (fight.py), so neither does the goblin."""
         h = self.host
-        if not h:
+        if not h or against and self.manner(against):
             return SLOW
         sec = sorted(h.times)[len(h.times) // 2] if h.times else 5
         return max(SLOW, min(.8, max(3, sec) * (h.rate or 1 / h.hour)))
@@ -199,7 +200,8 @@ class Goblins:
             self.cut(p, t)
         if L.gen is not None:
             L.gen.close()
-        L.shaken = t + self.wits()
+        by = max(p.foes, key=p.foes.get, default=None)
+        L.shaken = t + self.wits(by and self.by_id(by))
         L.gen = self.prowl(p, L)
         self.turn_at(p, L)
 
@@ -266,7 +268,7 @@ class Goblins:
 
     def lash_out(self, p, q):
         """One blow. It needs a moment first, in which the other can see it coming."""
-        yield from self.pause(p, self.wits(), "stand", f"Snarling at {q.name}")
+        yield from self.pause(p, self.wits(q), "stand", f"Snarling at {q.name}")
         x, y, _ = self.at(q, p.t)
         if math.hypot(x - p.x, y - p.y) > 1.9:
             if math.hypot(x - p.x, y - p.y) > 6 or not (yield from self.go(p, *self.beside_person(x, y), f"Going for {q.name}")):

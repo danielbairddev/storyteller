@@ -5,7 +5,7 @@ import hashlib
 import math
 import re
 import time
-from drive import DRIVE, Life
+from drive import CALLED, DRIVE, Life
 from force import GRIP
 from lay import way
 from goods import TOOLS, counted
@@ -607,7 +607,7 @@ class LiveVillage(Village):
             out.append("DONE SO FAR:\n" + "\n".join(f"- {q['label']}: {q['how'] or 'done'}" for q in s["steps"][:s["at"]]) + "\nGive only the steps still to come. If all of it is done, it is finished and there are none.")
         if s.get("quiet"):
             out.append("The character doesn't speak. Whatever has to be said goes in \"unsaid\".")
-        out.append("Steps they can use now: " + ", ".join(do) + "." + self.ref() + "\nKIND:order")
+        out.append("Steps they can use now: " + ", ".join(CALLED.get(k, k) for k in do) + "." + self.ref() + "\nKIND:order")
 
         def check(d):
             l = d.get("steps")

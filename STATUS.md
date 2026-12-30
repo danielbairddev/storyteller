@@ -2,7 +2,7 @@
 
 Made from `viewer/tracker.json` by `python3 status.py`, so change the tracker and not this file. "You" means whoever is playing.
 
-## Being worked on (12)
+## Being worked on (15)
 
 Built or half built, and not proven yet.
 
@@ -18,6 +18,9 @@ Built or half built, and not proven yet.
 - **Build a castle, with one overseer** (Tests, #136): A long test case with one overseer who draws up the castle and hands out the work. With Qwen it reached 99% before time ran out. People lost many hours arguing over a block that was already in place, so now they can see for themselves.
 - **Get every test case green with Qwen** (Tests, #140): Each failed case is looked into, the simulation is improved, and the case is played again. Checks are not made easier.
 - **A second kind of world: climb the floors and beat the bosses** (World, #161): Inspired by Sword Art Online. Being built from the draft in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Death is final, but newcomers arrive now and then. People only know there is a gate in the north that nobody came back from. No levels or numbers on screen. Done so far: watching a world without being in it, the first monster, the boss in its hall, and the first floor as a world of its own. Next: let it run with Qwen and see whether people push north. After that, a second floor.
+- **Recordings where people decide every blow** (Recording, #178): The clock waits while people think, and you watch the result at real speed. Start one under Record a world on the start page, watch while it grows, go back and forth, stop it and carry on later. Fights are red on the timeline.
+- **A larger model for looking back and setting goals** (Minds, #179): In recordings the 9B condenses memories, sorts out goals and takes stock of people's lives, while the 4B decides every action. Live worlds stay on the 4B for this, because the larger model slows everybody down.
+- **Every action needs a real target** (Decisions, #182): People can still name a target loosely, or leave it out, and then the engine guesses or nothing happens. Everything they see gets an ID, an action only counts with an ID that fits it, and if it can't be done they are told why straight away and choose again.
 
 ## Known problems (13)
 
@@ -37,7 +40,7 @@ Good places to help.
 - **People think a building is finished too early** (Minds, #120): Better: whoever leads a job is told what is still missing when they call it done too early, and the test page shows both what they said and what really stands. People still say it to each other.
 - **"Call everyone together" proves little** (Tests, #126): It passes easily, so it says little about whether villagers can be won over. It needs a harder version.
 
-## Next (9)
+## Next (10)
 
 Agreed, not started.
 
@@ -50,6 +53,7 @@ Agreed, not started.
 - **Should the world live on while you're away?** (Player, #65): Today it stands still. It could run at full speed until you come back.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
 - **A second floor behind the gate** (World, #176): The gate opens when the giant dies, but nothing lies behind it yet.
+- **Record fights faster** (Recording, #184): While somebody decides in a fight, the whole world waits. Only the people near them would have to.
 
 ## Later (9)
 
@@ -75,7 +79,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (126)
+## Built (130)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -203,3 +207,7 @@ These work, and wait for the owner to try them or decide something.
 - **The first boss: a horned giant in its hall** (Combat, #173)
 - **Joining somebody on guard means standing guard too** (Combat, #174)
 - **The first floor, beside Alderford on the start page** (World, #175)
+- **Fights at real speed** (Combat, #177)
+- **Messages that arrive while somebody is thinking** (Minds, #180)
+- **Crash when somebody took a carried tool by force** (Engine, #181)
+- **Two crashes in long runs** (Engine, #183)

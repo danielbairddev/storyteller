@@ -1583,6 +1583,78 @@
    "note": "The gate opens when the giant dies, but nothing lies behind it yet.",
    "stage": 4,
    "updated": "2026-12-30"
+  },
+  {
+   "id": 177,
+   "status": "built",
+   "area": "Combat",
+   "title": "Fights at real speed",
+   "note": "People choose whom they fight and how: careful, steady or all out. Dodging and waiting for an opening happen by themselves, in a fraction of a second. A boar's charge used to take 11 seconds, so that people had time to think.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 178,
+   "status": "now",
+   "area": "Recording",
+   "title": "Recordings where people decide every blow",
+   "note": "The clock waits while people think, and you watch the result at real speed. Start one under Record a world on the start page, watch while it grows, go back and forth, stop it and carry on later. Fights are red on the timeline.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 179,
+   "status": "now",
+   "area": "Minds",
+   "title": "A larger model for looking back and setting goals",
+   "note": "In recordings the 9B condenses memories, sorts out goals and takes stock of people's lives, while the 4B decides every action. Live worlds stay on the 4B for this, because the larger model slows everybody down.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 180,
+   "status": "built",
+   "area": "Minds",
+   "title": "Messages that arrive while somebody is thinking",
+   "note": "People used to notice something new only at their next step of work, up to 24 seconds later, and never while they were on their way to say something. Now they do as soon as they have finished the thought.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 181,
+   "status": "built",
+   "area": "Engine",
+   "title": "Crash when somebody took a carried tool by force",
+   "note": "One missing line in the rules for taking things. A new check looks for names the program uses but doesn't know.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 182,
+   "status": "now",
+   "area": "Decisions",
+   "title": "Every action needs a real target",
+   "note": "People can still name a target loosely, or leave it out, and then the engine guesses or nothing happens. Everything they see gets an ID, an action only counts with an ID that fits it, and if it can't be done they are told why straight away and choose again.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 183,
+   "status": "built",
+   "area": "Engine",
+   "title": "Two crashes in long runs",
+   "note": "A recording broke off when somebody wanted to talk to a person who had died on an earlier day, or when a floor had no meadow for rabbits. Twelve worlds then ran for 8 to 10 days with canned replies.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 184,
+   "status": "next",
+   "area": "Recording",
+   "title": "Record fights faster",
+   "note": "While somebody decides in a fight, the whole world waits. Only the people near them would have to.",
+   "stage": 4,
+   "updated": "2026-12-30"
   }
  ]
 }

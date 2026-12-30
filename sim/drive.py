@@ -24,6 +24,7 @@ from design import Design
 from digest import MANY, Digest
 from eyes import Eyes
 from arms import Arms, listed
+from fight import HOW, Fight
 from floors import Floors
 from beasts import BEASTS, Beasts, capital
 from force import FORCE, GRIPS, Force, RULES as FORCE_RULES
@@ -42,6 +43,8 @@ WORK = {"farm": "working the fields", "forage": "gathering wild food", "fish": "
 AGAIN = {"struggle", "tend", "tie", "free", "lock"}  # choosing one of these again goes on with it instead of starting over, since news comes faster in a fight than any of them takes
 LASTING = {*WORK, "rest", "join", "play"}  # what people go on with when a new day begins
 LOW = 5  # days of food in the granary below which people start to worry
+CALLED = {"stop": "grab"}  # what villagers read. As "stop" it was picked to stop the wolves, and they took hold of their friends in the middle of a fight
+MEANT = {v: k for k, v in CALLED.items()}
 NEEDS_WHO = {"join", "give", "teach", "court", "hit", "stop", "run", "tie", "lock", "free", "kill", "shoot", "rob", "trade"}
 
 
@@ -90,7 +93,7 @@ Rules:
 - Food is an everyday chore here, like fetching water. People eat from what they carry or from the stores without giving it a thought. It is not worth worrying or talking about, unless you are told below that it is running short. The granary belongs to everyone, so nobody who lives here can steal from it.
 What the choices for "do" mean:
 - say: speak aloud. "who" is one name, or "everyone" for all in earshot. "what" is only the exact words, 1-2 short sentences. "loud" is quiet (only right beside you), normal, or shout (heard across the village)
-- join: stay with "who" and do what they are doing at that moment, on their side. It never holds them back: that is stop. If they only stand about, so will you, and nothing gets done. To do a job that somebody asks for, choose the job itself. If you want them to come with you instead, say so to them
+- join: stay with "who" and do what they are doing at that moment, on their side. It never holds them back: that is grab. If they only stand about, so will you, and nothing gets done. To do a job that somebody asks for, choose the job itself. If you want them to come with you instead, say so to them
 - go: walk somewhere, or look for somebody. "what" is anything you can see or know the way to, or a direction and how far, such as "the forest to the north" or "30 steps east". "who" is the person you are looking for
 - farm, forage, fish, hunt (animals), wood, craft, watch, explore: do that work. "what" says exactly what you work on. Every tree, bush and plot has its own number: name the ones you want, in your order, with its kind and number, and for a plot what to do there. With null you take whatever is closest. The food you forage, fish or hunt goes into what you carry, and the others only get to eat it if you put it in the granary or give it to them. With craft, "what" is what you make: a basket or a backpack, which lets you carry more; a weapon (club, spear, bow, arrows, shield, axe, sword or armour); a tool, which makes its owner quicker at one job (hoe: field work, hammer: building, axe: felling trees, pickaxe: breaking ore, fishing net: a bigger catch); or any other small thing that can be carried, by the name you give it. Axe, sword, armour, hoe, hammer and pickaxe take iron, which you have with you or which lies in the granary. What you don't finish you can go on with later. watch: keep an eye on "who", or on the place in "what"; with neither, walk round the village. try: follow up something odd you noticed
 - build: work on something that is being built, or start something new. "what" says what it is and where it goes. It can be anything made of walls, floors and furniture, a room added to a building that stands, or one of these: @BUILD@. Whoever starts it decides its size, shape and materials, and is asked about that next. For something half done, "what" is its name and number. Every missing block has a number too: add the ones you want to put up, in your order, by part and number, or leave them out and take whatever comes next. Nobody says such numbers aloud. Anyone may start one, for any reason. Big ones need many hands, so get others to join
@@ -119,7 +122,10 @@ class Life:
         self.late = False         # something happened after they were asked, and when
         self.asked = None         # the question that is out
         self.mark = self.act = None  # which request to the model that was, and the one behind what they are doing now
-        self.warned = None        # the last move of a monster they were told about when they were asked
+        self.manner = self.fights = self.shape = None  # how they fight at the moment, whom, and what state they were in when they last thought about it
+        self.thought = 0.0        # when that was
+        self.back = None          # in a recording: looking back over the last hours, while they go on with their day
+        self.redo = False         # they have been asked again already because something came in between
         self.quick = False        # in the middle of speaking or fighting, which nothing interrupts
         self.urgent = False       # something needs an answer
         self.listen = None        # waiting for these people to answer
@@ -146,23 +152,23 @@ Rules:
 - Your goals are what you have decided to get done. You only keep what you write in "goal".
 What the choices for "do" mean:
 - say: speak aloud. "who" is one name, or "everyone" for all in earshot. "what" is only the exact words, 1-2 short sentences. "loud" is quiet, normal, or shout (heard far away). It takes a moment in which you do nothing else
-- hit: attack "who" with your weapon, or with your fists if you have none. You run up to them first
-- stop: grab "who" and hold on to them, so that they can't fight or leave. While you hold somebody you can also hit them or tie them up
+- hit: attack "who" with your weapon, or with your fists if you have none. You run up to them first. @HOW@
+- grab: get hold of "who" and hold on to them, so that they can't fight or leave. While you hold somebody you can also hit them or tie them up
 - tie: tie up "who". free: let go of "who", untie them or pull others off them. lock: take "who", who is tied up, to the jail. kill: end the life of "who", who can't defend themselves. struggle: try to get loose
 - rob: take something away from "who" by force. "what" is what you want, such as "the axe" or "food". Somebody who is held, tied up or beaten can't stop you. Anybody else holds on to it and may keep it
 - run: get away from "who"
-- join: go to "who" and do what they are doing at that moment, such as fighting the same enemy. It never holds them back: that is stop. If they only stand about, so will you
+- join: go to "who" and do what they are doing at that moment, such as fighting the same enemy. It never holds them back: that is grab. If they only stand about, so will you
 - go: walk somewhere. "what" is a place, or a direction and how far. "who" is a person you want to go to
 - take: pick up "what", such as a weapon that lies on the ground. give: hand "who" something you have
 - on: carry on with what you were in the middle of
-""" + REPLY
+""".replace("@HOW@", HOW) + REPLY
 
 
 ATTACKED = DANGER.replace("right now there are enemies close by who are out to rob, hurt or kill", "right now somebody is attacking you").replace("- What an enemy shouts is meant for the enemy's people, not for you.\n", "")
 ANIMAL = ATTACKED.replace("right now somebody is attacking you", "right now there is a dangerous animal close by")
 
 
-class Drive(Goals, Eyes, Goblins, Beasts, Floors, Remains, Ruins, Arms, Force, Lay, Digest, Repute, Design, Labels):
+class Drive(Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins, Arms, Force, Lay, Digest, Repute, Design, Labels):
     drive, lives, line, convs = False, None, None, None
     drawing = {}  # who is working out a design now: what, and since when
     window = .5  # village hours the others may run ahead of someone who is still making up their mind
@@ -262,6 +268,8 @@ class Drive(Goals, Eyes, Goblins, Beasts, Floors, Remains, Ruins, Arms, Force, L
                 self.turn(p, L)
             self.show_bodies(when)
         for i, L in self.lives.items():
+            if L.back:
+                self.reflected(self.by_id(i), L, self.sunrise + 23.98)
             self.put_by(self.by_id(i), L)
         if not self.host:
             self.digest_day(self.sunrise + 23.99)
@@ -351,6 +359,7 @@ class Drive(Goals, Eyes, Goblins, Beasts, Floors, Remains, Ruins, Arms, Force, L
             next(L.gen)
             if L.listen is None:
                 self.turn_at(p, L)
+                self.catch_up(p, L)
             elif any(self.yours_now(self.by_id(i)) for i in L.listen):  # the player answers when they like, or not at all
                 L.token += 1
                 heapq.heappush(self.line, (p.t + PATIENCE, self.count(), p.id, L.token))
@@ -359,7 +368,7 @@ class Drive(Goals, Eyes, Goblins, Beasts, Floors, Remains, Ruins, Arms, Force, L
 
     def leeway(self, p):
         """How far the others may run ahead of p, who is thinking. Not at all while there is a fight nearby: whoever is about to be stopped or tied up mustn't get their next blows in first."""
-        return .01 if any((abs(p.t - q.struck) < 1 or q.tied and q.cell is None or q.grip or q.wild and (q.mood or q.beast)) and math.hypot(q.x - p.x, q.y - p.y) < 40 for q in self.bodies() if q is not p) else self.window
+        return .01 if any((abs(p.t - q.struck) < 1 or q.tied and q.cell is None or q.grip or q.wild and (self.bothers(p, q, p.t) if q.beast else q.mood)) and math.hypot(q.x - p.x, q.y - p.y) < 40 for q in self.bodies() if q is not p) else self.window
 
     @staticmethod
     def lasted(h):
@@ -372,7 +381,7 @@ class Drive(Goals, Eyes, Goblins, Beasts, Floors, Remains, Ruins, Arms, Force, L
         return q if M and M.mull and M.asked is not None and q.t <= p.t and math.hypot(q.x - p.x, q.y - p.y) < 6 else None
 
     def finish(self, p, L, how):
-        L.gen, L.quick, L.job = None, False, ""
+        L.gen, L.quick, L.job, L.manner = None, False, "", None
         if how:
             how = capital(how)
             self.jot(L, p.t, how)
@@ -420,10 +429,16 @@ class Drive(Goals, Eyes, Goblins, Beasts, Floors, Remains, Ruins, Arms, Force, L
 
     def at_once(self, p, c):
         """Whether what they chose is over in a moment, so that whatever else has happened can wait for it."""
-        if not c or c["do"] not in ("say", *FORCE) or self.unread_move(p):
+        if not c or c["do"] not in ("say", *FORCE):
             return False
         who, t = self.named(c["who"]), self.host.now if self.host else p.t
         return c["do"] != "say" or not who or math.dist(self.at(who, t)[:2], self.at(p, t)[:2]) < REACH["normal"]
+
+    def catch_up(self, p, L):
+        """Something was said or happened that they haven't thought about yet. In a live world they do so while they go on with what they have begun."""
+        if self.host and L.unread and L.gen is not None and not (L.quick or L.mull or L.auto or L.listen or p.wild or p.led or self.driven(p)):
+            L.mull = L.aside = True
+            self.wonder_what(p, L)
 
     def ask_again(self, p, L):
         """Their answer is no use, so they are asked once more: about the same things, and about whatever has happened since."""
@@ -442,22 +457,24 @@ class Drive(Goals, Eyes, Goblins, Beasts, Floors, Remains, Ruins, Arms, Force, L
             self.ask_again(p, L)
             return
         self.apply(p, L, got)
+        self.catch_up(p, L)
 
     def question(self, p, L):
         job = self.act_job(p, L)
-        L.mark = hashlib.md5((job[0] + job[1]).encode()).hexdigest()[:12]
+        sent = self.model.worded(job)
+        L.mark = hashlib.md5((sent[0] + sent[1]).encode()).hexdigest()[:12]
         return job
 
     def question_aside(self, p, L):
         """The same question for somebody who is still busy: from where they are now, with what they are doing as something to go on with."""
-        was, now = (p.t, p.x, p.y), self.host.now
+        was, now, held = (p.t, p.x, p.y), self.host.now, L.held
         leg = next((l for l in reversed(self.legs[p.id]) if l[0] <= now), None)
         p.x, p.y, _ = self.at(p, now)
         p.t, L.held = now, {"why": leg[4] if leg and leg[4] else "standing about"}
         try:
             return self.question(p, L)
         finally:
-            (p.t, p.x, p.y), L.held = was, None
+            (p.t, p.x, p.y), L.held = was, held
 
     def came_of(self, p, L, t, what):
         """For the debug view: what became of the action they chose."""
@@ -475,26 +492,28 @@ class Drive(Goals, Eyes, Goblins, Beasts, Floors, Remains, Ruins, Arms, Force, L
             return
         self.host.took(time.time() - asked)
         if L.aside:
-            return self.apply_aside(p, L, got)
-        if aside and got and got["do"] == "on" and not L.held:  # what they wanted to go on with is finished by now
-            L.late = L.late or self.host.now
+            self.apply_aside(p, L, got)
+            return self.catch_up(p, L)
+        over = aside and got and got["do"] == "on" and not L.held  # what they wanted to go on with is finished by now
         if self.host.now > p.t + .005:
             self.legs[p.id].append([round(p.t, 3), round(self.host.now, 3), "stand", [round(p.x, 2), round(p.y, 2)], "Making up their mind"])
             p.t = self.host.now
-        if L.late and not self.at_once(p, got):  # something else happened in the meantime
+        if over or L.late and not L.redo and not self.at_once(p, got):  # something else happened in the meantime. The second time they do what they have chosen, and think about the rest on the way: otherwise nobody gets anywhere while others talk
+            L.redo = True
             self.ask_again(p, L)
             return
         self.apply(p, L, got)
 
     def apply_aside(self, p, L, c):
         """They made up their mind while they were busy. Either they carry on, or they break off now."""
-        if L.late and not self.at_once(p, c) or self.nonsense(L, c):
+        if self.nonsense(L, c):
             self.ask_again(p, L)
             return
-        if c and c["do"] != "on":
+        if c and c["do"] != "on" and not self.new_manner(L, c):
+            L.quick = False
             self.hold(p, L, self.host.now)
             return self.apply(p, L, c)
-        L.mull = L.urgent = L.late = L.aside = False
+        L.mull = L.urgent = L.late = L.aside = L.redo = False
         self.answered(p, self.host.now)
         if not c:
             self.log.append({"k": "miss", "t": round(self.host.now, 2), "who": p.id})
@@ -530,7 +549,7 @@ class Drive(Goals, Eyes, Goblins, Beasts, Floors, Remains, Ruins, Arms, Force, L
         if self.nonsense(L, c):
             return self.ask_again(p, L)
         L.asked = None
-        L.mull = L.urgent = L.late = L.aside = False
+        L.mull = L.urgent = L.late = L.aside = L.redo = False
         if not c:
             self.log.append({"k": "miss", "t": round(p.t, 2), "who": p.id})
             c = {"do": "on" if L.held else "rest", "hours": .5, "who": None, "what": "", "loud": "normal", "thought": "", "aim": "", "remember": "", "feel": None}
@@ -601,7 +620,9 @@ class Drive(Goals, Eyes, Goblins, Beasts, Floors, Remains, Ruins, Arms, Force, L
         if not urgent or L.auto or not p.alive:
             return
         L.urgent = L.unread = True
-        if L.mull:
+        if L.mull and L.aside and L.quick:  # they are fighting on while they think
+            pass
+        elif L.mull:
             if self.host or L.asked is not None:
                 L.late = max(L.late or 0, t)
             if L.aside and stop:
@@ -663,7 +684,8 @@ class Drive(Goals, Eyes, Goblins, Beasts, Floors, Remains, Ruins, Arms, Force, L
             legs[i:] = [first] if t > first[0] + .001 else []
         if L.gen is not None and not L.held:
             why = rest[0][4] if rest else legs[-1][4] if legs else "standing about"
-            L.held = {"gen": L.gen, "rest": rest, "to": (p.x, p.y), "from": (x, y), "why": why, "job": L.job, "doing": L.doing, "choice": L.choice, "until": L.until}
+            L.held = {"gen": L.gen, "rest": rest, "to": (p.x, p.y), "from": (x, y), "why": why, "job": L.job, "doing": L.doing, "choice": L.choice, "until": L.until, "how": (L.manner, L.fights)}
+            L.manner = L.fights = None
         if p.t > t:
             p.x, p.y, p.t = x, y, t
         L.gen, L.job = None, ""
@@ -682,7 +704,9 @@ class Drive(Goals, Eyes, Goblins, Beasts, Floors, Remains, Ruins, Arms, Force, L
             p.t = l[1]
         p.x, p.y = h["to"]
         L.gen, L.job, L.doing, L.choice, L.until = h["gen"], h["job"], h["doing"], h["choice"], h["until"]
+        L.manner, L.fights = h["how"]
         self.turn_at(p, L)
+        self.catch_up(p, L)
 
     # ---- what they are told -------------------------------------------------------------------------------------
     @staticmethod
@@ -783,7 +807,7 @@ class Drive(Goals, Eyes, Goblins, Beasts, Floors, Remains, Ruins, Arms, Force, L
                 do.append("stop")
             if self.pack(p) or p.bag:
                 do.append("give")
-        do += self.beast_choices(p, t) + self.force_choices(p, t, sees) + self.war_choices(p, t, sees) + self.goods_choices(p, t, sees)
+        do += self.force_choices(p, t, sees) + self.war_choices(p, t, sees) + self.goods_choices(p, t, sees)
         if p.age < 13 or p.child:
             do.append("play")
         if p.age >= 8:
@@ -851,7 +875,7 @@ class Drive(Goals, Eyes, Goblins, Beasts, Floors, Remains, Ruins, Arms, Force, L
             out.append(self.aims_of(p, t, []))
         out += self.beast_news(p, t, sees) + self.force_news(p, t) + self.war_news(p, t, do) + self.dead_news(p, t, do)
         first = [k for k in ("say", "go", "join", "on", *FORCE, "take", "give") if k in do]
-        out.append("Your choices now: " + ", ".join(first) + EVERYDAY + ", ".join(k for k in do if k not in first) + "." + self.ref() + "\nKIND:act")
+        out.append("Your choices now: " + ", ".join(CALLED.get(k, k) for k in first) + EVERYDAY + ", ".join(CALLED.get(k, k) for k in do if k not in first) + "." + self.ref() + "\nKIND:act")
         return ANIMAL if all(q.beast for q in foes) else DANGER if p.side or any(q.wild for q in foes) else ATTACKED, "\n".join(out), "none", lambda d: self.check_act(self.goblin_meant(d, sees, p), do)
 
     def act_job(self, p, L):
@@ -911,10 +935,12 @@ class Drive(Goals, Eyes, Goblins, Beasts, Floors, Remains, Ruins, Arms, Force, L
         if L.offer:
             out.append(f"{self.by_id(L.offer).name} has asked you to share a home and a life, and is waiting for an answer.")
         out.append(self.aims_of(p, t, list(dict.fromkeys(m[1] for w in just if (m := re.match(r"(\w+) (?:quietly )?(?:says|shouts) to (?:you|everyone):", w))))))
-        out.append("Your choices now: " + ", ".join(do) + "." + self.ref() + "\nKIND:act")
+        out.append("Your choices now: " + ", ".join(CALLED.get(k, k) for k in do) + "." + self.ref() + "\nKIND:act")
         return DRIVE, "\n".join(out), "none", lambda d: self.check_act(self.goblin_meant(d, sees, p), do)
 
     def check_act(self, d, do):
+        if d.get("do") in MEANT:
+            d = {**d, "do": MEANT[d["do"]]}
         if d.get("do") not in do:
             return None
         try:
@@ -1311,6 +1337,8 @@ class Drive(Goals, Eyes, Goblins, Beasts, Floors, Remains, Ruins, Arms, Force, L
                 return (yield from self.act_guard(p, L, {**c, "what": ""}, None, end))
             if does["do"] == "bury" and self.corpse(p, does["who"]):
                 return (yield from self.act_bury(p, L, {**c, "who": does["who"], "what": does["what"]}, None, end))
+        if p.age >= 13 and not self.captive(p, p.t) and not self.yours_now(who) and any(q.wild or q.side for q in self.enemies(who, p.t)) and self.enemies(p, p.t):  # they are being attacked: whoever is with them stands by them
+            return (yield from self.act_guard(p, L, {**c, "what": ""}, None, end))
         t, helped, end, start, walked, idle = p.t, [], max(end, p.t + min(1, long)), (p.x, p.y), False, 0  # the way there doesn't count
         while p.t < end and who.alive:
             if self.yours_now(who):

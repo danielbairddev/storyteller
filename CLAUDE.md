@@ -21,6 +21,12 @@ A viewer on the desktop's TV shows the village live by reading our requests to Q
 
 `GET $QWEN_HOST/slots` returns one entry per slot (16K tokens each). Read it at the start and again after a dropped connection. Never keep more requests open than there are slots, and retry a dropped request after a few seconds.
 
+## Recordings
+
+- Recordings are the main way to watch. Their clock waits for everybody's thinking, so every blow is a decision (`sim/fight.py`). Live worlds are for dropping in.
+- The start page starts them through `/api/record` in `serve.py`, under the names `record1`, `record2` and so on. They belong to the user. A recording that is still going has a `run.pid`, and `now.json` holds the piece being worked on.
+- `effort` "deep" and "high" go to the larger model at `/plan/v1`, but only in recordings and only if it is loaded (`qwen_deep` in `sim/model.py`). Looking back and goals are in `sim/digest.py`.
+
 ## Live worlds
 
 - `sim/live.py` (port 8421) runs a copy of a recording against a clock, with the user inside it (`sim/player.py`). It may be restarted for development at any time, even while the user is in it. Stop it with `POST /live/quit`.

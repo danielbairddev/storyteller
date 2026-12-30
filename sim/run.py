@@ -4,7 +4,7 @@ python3 sim/run.py --years 4 --seed 19                      simple rules, no tho
 python3 sim/run.py --days 48 --minds qwen --name alderford  thoughts and talk from Qwen
 python3 sim/run.py --days 48 --minds qwen --name alderford --resume
 """
-import argparse, signal, os, pickle, sys, time
+import argparse, signal, os, pickle, sys, time, traceback
 sys.path.insert(0, os.path.dirname(__file__))
 from model import KINDS, Enough, Model
 import record
@@ -44,7 +44,7 @@ def main():
         for f in os.listdir(out):
             if f.endswith((".json", ".jsonl", ".pickle")):
                 os.remove(os.path.join(out, f))
-        n, used, chunk = 0, 0, 8 if a.minds == "none" else 2
+        n, used, chunk = 0, 0, 8 if a.minds == "none" else 2 if a.rules else 1
         v = Village(a.seed, talks=a.talks, choices=a.choices, strangers=not a.alone and not a.floor, floor=a.floor)
         write(os.path.join(out, "map.json"), record.map_of(v))
     model, state = None, {}
@@ -77,6 +77,8 @@ def main():
     end = a.days if a.days else int(a.years * YEAR)
     end = -(-end // chunk) * chunk  # whole pieces only, so a later --resume lines up
     began, first = time.time(), v.day
+    with open(os.path.join(out, "run.pid"), "w") as f:  # so that the start page can tell whether it is still going, and stop it
+        f.write(str(os.getpid()))
     signal.signal(signal.SIGTERM, signal.default_int_handler)  # being told to quit is the same as Ctrl+C, even when started in the background
     signal.signal(signal.SIGINT, signal.default_int_handler)
     for name in record.LOGS:
@@ -90,21 +92,31 @@ def main():
     if n:
         describe()
         tell()
-    stopped = ""
+    stopped, look = "", 0
     try:
         while v.day < end:
             if not v.piece:
                 record.open_piece(v)
             for _ in range(min(chunk - v.day % chunk, end - v.day)):
-                v.step()
+                for now in v.hours():
+                    if model and time.time() > look:
+                        t = time.time()
+                        record.glimpse(v, out, n, round(now, 3))
+                        describe()
+                        state["upto"] = round(now, 3)
+                        tell()
+                        look = time.time() + max(3, 10 * (time.time() - t))  # never more than a tenth of the work
             v.settle_talks()
             record.close_piece(v, out, n)
             n += 1
+            state.pop("upto", None)
             if model:
                 v.label = model.label
             describe()
             tell()
             record.save(v, out, n, model.n if model else used, chunk, keep=bool(model))
+            if os.path.exists(os.path.join(out, "now.json")):  # it is all in the finished piece
+                os.remove(os.path.join(out, "now.json"))
             if model and v.day < end:
                 left = (time.time() - began) / (v.day - first) * (end - v.day)
                 print(f"day {v.day} of {end}: {v.talk_count} talks, {model.fresh} requests, about {left / 60:.0f} minutes left", flush=True)
@@ -112,9 +124,15 @@ def main():
         stopped = f"Stopped after {model.fresh} new requests, the limit for this run."
     except KeyboardInterrupt:
         stopped = "Stopped."
+    except Exception:  # a mistake in the program. Say so on the page, instead of looking busy forever
+        traceback.print_exc()
+        stopped, state["broken"] = "Broke off because of a mistake in the program.", True
+    if os.path.exists(os.path.join(out, "run.pid")):
+        os.remove(os.path.join(out, "run.pid"))
     if stopped:
         if "chunks" in state:
             state.pop("waiting", None)
+            state["upto"] = state.get("upto", n * chunk * DAY)
             state["stopped"] = True
             tell()
         print(stopped, f"Saved up to day {n * chunk if v.day % chunk else v.day}. Carry on with --resume.")
@@ -124,7 +142,7 @@ def main():
         print(f"{model.label}: {model.fresh} requests, {model.seconds / model.fresh:.1f} s and {model.tokens / model.fresh:.0f} tokens each, {model.bad} unusable replies, {model.reused} reused from before.")
     if stopped:
         sys.stdout.flush()
-        os._exit(0)  # everything is saved, and replies still on their way aren't needed
+        os._exit(1 if state.get("broken") else 0)  # everything is saved, and replies still on their way aren't needed
 
 
 if __name__ == "__main__":

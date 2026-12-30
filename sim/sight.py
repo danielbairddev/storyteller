@@ -83,7 +83,7 @@ class Sight:
 
     def at(self, p, t):
         """Where someone really is at a moment, and what they're doing."""
-        for l in reversed(self.legs[p.id]):
+        for l in reversed(self.legs.get(p.id) or []):  # the dead have none once the day is over, but others may still look for them
             if l[0] <= t:
                 q = l[3]
                 if l[2] != "walk" or len(q) < 4:

@@ -6,18 +6,23 @@ const $ = id => document.getElementById(id), DAY = 24, SEASONS = ["spring", "sum
 const cv = $("map"), screen2d = cv.getContext("2d"), params = new URLSearchParams(location.search);
 let rec = params.get("run") || "alderford", M, map, events = [], chunks = new Map(), t = 0, playing = true, speed = 1, tab = "chronicle", sel = null, follow = false, roofMode = "auto", showThoughts = true, eyes = false, part = "now";
 const live = /^\/play/.test(location.pathname) ? (await import("/viewer/play.js")).default : null; if (live) { rec = "live"; showThoughts = false; eyes = true; tab = "me"; }
-const cam = { x: 78, y: 68, z: 26 }, SPEEDS = [[.5, "half"], [1, "1×"], [3, "3×"], [10, "10×"], [30, "30×"], [120, "120×"], [600, "600×"]], HOURS_PER_SEC = .16;
+const cam = { x: 78, y: 68, z: 26 }, SPEEDS = [[.5, "half"], [1, "1×"], [3, "3×"], [10, "10×"], [30, "30×"], [120, "120×"], [600, "600×"]], HOURS_PER_SEC = .05; // 1× is as fast as in a live world: 20 seconds to the hour, so that fights look right
 const json = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.json(); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 // ---- the recording ----------------------------------------------------------------------------
+const saved = { n: -1, logs: {} }; // the finished pieces of a recording. Whatever is still being worked out is in now.json
 async function refresh() {
   const m = await json(`/recordings/${rec}/manifest.json`);
-  if (M && m.chunks === M.chunks && m.end === M.end && m.upto === M.upto && m.complete === M.complete && !m.waiting === !M.waiting && !m.stopped === !M.stopped) return; if (M && (m.chunks < M.chunks || m.seed !== M.seed)) return location.reload();
-  m.byId = Object.fromEntries(m.people.map(p => [p.id, p])); m.fields ||= map.fields; if (scene) { const c = await json(`/recordings/${rec}/chunk_00000.json`); chunks.set(0, c); S = { n: -1 }; } M = m; events = (await (await fetch(`/recordings/${rec}/events.json`)).text()).trim().split("\n").filter(Boolean).map(l => JSON.parse(l)).sort((a, b) => a.t - b.t);
-  const lines = async f => { const r = await fetch(`/recordings/${rec}/${f}`); return r.ok ? (await r.text()).trim().split("\n").filter(Boolean).map(l => JSON.parse(l)).sort((a, b) => a.t - b.t) : []; };
-  mind.load(await lines("minds.json")); mind.setLore(await lines("lore.json")); $("minds").textContent = M.minds ? `Minds: ${M.minds}` : "Simple rules, no thoughts"; $("thoughts").hidden = !M.minds; document.querySelector("[data-tab=talk]").hidden = !M.minds;
-  M.byId = Object.fromEntries(M.people.map(p => [p.id, p])); M.fields ||= map.fields; drawTicks(); panel(true);
+  if (M && m.chunks === saved.n && m.upto === M.upto && m.complete === M.complete && !m.waiting === !M.waiting && !m.stopped === !M.stopped) return; if (M && (m.chunks < saved.n || m.seed !== M.seed)) return location.reload();
+  const lines = async f => { const r = await fetch(`/recordings/${rec}/${f}.json`); return r.ok ? (await r.text()).trim().split("\n").filter(Boolean).map(l => JSON.parse(l)) : []; }, NAMES = ["events", "minds", "lore"];
+  if (scene || m.chunks !== saved.n) { const got = await Promise.all(NAMES.map(lines)); NAMES.forEach((k, i) => saved.logs[k] = got[i]); }
+  const now = !scene && m.upto != null ? await json(`/recordings/${rec}/now.json`).catch(() => null) : null, more = now?.n === m.chunks ? now : null;
+  if (scene) { const c = await json(`/recordings/${rec}/chunk_00000.json`); chunks.set(0, c); S = { n: -1 }; } else if (saved.n >= 0 && saved.n < m.chunks) { chunks.delete(saved.n); S = { n: -1 }; }
+  saved.n = m.chunks; if (more) { chunks.set(m.chunks, more.chunk); if (S.n === m.chunks) S = { n: -1 }; m.chunks++; m.end = more.upto; }
+  const all = k => [...saved.logs[k], ...more?.logs[k] || []].sort((a, b) => a.t - b.t);
+  m.fields ||= map.fields; M = m; events = all("events"); mind.load(all("minds")); mind.setLore(all("lore")); $("minds").textContent = M.minds ? `Minds: ${M.minds}` : "Simple rules, no thoughts"; $("thoughts").hidden = !M.minds; document.querySelector("[data-tab=talk]").hidden = !M.minds;
+  M.byId = Object.fromEntries(M.people.map(p => [p.id, p])); drawTicks(); panel(true);
 }
 async function readStory() { const r = await fetch(`/recordings/${rec}/story.json`), s = r.ok ? await r.json() : null; if (s?.upto !== mind.story?.upto) { mind.setStory(s); panel(true); } }
 function chunkAt(time) {
@@ -44,7 +49,7 @@ function at(id, time, c) {
   const f = Math.min(1, (time - t0) / Math.max(1e-6, t1 - t0)); let d = f * len;
   for (let i = 0; i < segs.length; i++) { if (d <= segs[i] || i === segs.length - 1) { const k = segs[i] ? Math.min(1, d / segs[i]) : 0, j = i * 2, dx = p[j + 2] - p[j], dy = p[j + 3] - p[j + 1]; return { x: p[j] + dx * k, y: p[j + 1] + dy * k, act: f >= 1 ? "stand" : "walk", why, dx, dy, dist: f * len, leg: a, L }; } d -= segs[i]; }
 }
-const clock = h => `${String(Math.floor(h % 24)).padStart(2, "0")}:${String(Math.floor(h % 1 * 60)).padStart(2, "0")}`;
+const hourOf = h => nightless(h) ? `hour ${Math.floor(h % 24) + 1}` : clock(h), clock = h => `${String(Math.floor(h % 24)).padStart(2, "0")}:${String(Math.floor(h % 1 * 60)).padStart(2, "0")}`;
 const nightless = time => M.nightless != null && time >= M.nightless * DAY; // from this day on, a day only counts the weather and the seasons
 const season = time => Math.floor(time / DAY) % M.yearDays / 24 | 0;
 const dateOf = time => { const d = Math.floor(time / DAY); return `Day ${d % 24 + 1} of ${SEASONS[season(time)]}, year ${Math.floor(d / M.yearDays) + 1}`; };
@@ -84,8 +89,8 @@ const WORK = new Set(["farm", "forage", "chop", "build", "craft", "cook", "hunt"
 
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now; if (!M || !map) return;
-  const talk = !live && linger && speed <= 10 && inFocus(); if (live) { t = live.step(dt, t); const a = live.me && live.where(); if (a) { const k = Math.min(1, dt * 7); cam.x += (a.x - cam.x) * k; cam.y += (a.y - .8 - cam.y) * k; } } else if (playing && !stalled) { t += talk ? dt * speed / Math.min(speed, 1) * readRate(talk) : dt * speed * HOURS_PER_SEC; if (t >= M.end - .01) { t = M.end - .01; if (M.complete) setPlay(false); } }
-  if (scene && M.upto != null) t = Math.min(t, M.upto); const s = world(t); stalled = !s; if (!s) { $("status").textContent = "Loading"; return; }
+  const talk = !live && linger && speed <= 10 && !fighting() && inFocus(); if (live) { t = live.step(dt, t); const a = live.me && live.where(); if (a) { const k = Math.min(1, dt * 7); cam.x += (a.x - cam.x) * k; cam.y += (a.y - .8 - cam.y) * k; } } else if (playing && !stalled) { t += talk ? dt * speed / Math.min(speed, 1) * readRate(talk) : dt * speed * HOURS_PER_SEC; if (t >= M.end - .01) { t = M.end - .01; if (M.complete) setPlay(false); } }
+  if (scene && M.upto != null) t = Math.min(t, M.upto); t = Math.max(t, 0); const s = world(t); stalled = !s; if (!s) { $("status").textContent = "Loading"; return; }
   if (follow && sel?.p) { const a = at(sel.p, t, s.c); if (a) { cam.x += (a.x - cam.x) * Math.min(1, dt * 6); cam.y += (a.y - .8 - cam.y) * Math.min(1, dt * 6); } }
   render(s, dt); ui(s);
 }
@@ -337,11 +342,11 @@ function weather(d) { // in the small picture, so drops and flakes are as chunky
 let uiAt = 0, lastKey = "";
 function ui(s) {
   $("head").style.left = t / M.end * 100 + "%"; const n = performance.now(); if (n - uiAt < 200) return; uiAt = n;
-  $("date").textContent = nightless(t) ? dateOf(t) : `${dateOf(t)}, ${clock(t)}`; $("weather").textContent = `${s.day.sky}, ${s.day.temp}°`; $("status").textContent = M.waiting ? `Waiting for ${M.waiting.for}` : M.complete ? (M.end / DAY > M.yearDays ? `Year ${Math.floor(t / DAY / M.yearDays) + 1} of ${Math.ceil(M.end / DAY / M.yearDays)}` : `Day ${Math.floor(t / DAY) + 1} of ${+(M.end / DAY).toFixed(1)}`) : M.stopped ? `Stopped at day ${+(M.end / DAY).toFixed(1)}` : `Still recording: day ${+(M.end / DAY).toFixed(1)}`; panel(false, s);
+  $("date").textContent = nightless(t) ? dateOf(t) + (live ? "" : `, hour ${Math.floor(t % DAY) + 1}`) : `${dateOf(t)}, ${clock(t)}`; $("weather").textContent = `${s.day.sky}, ${s.day.temp}°`; $("status").textContent = M.waiting ? `Waiting for ${M.waiting.for}` : M.complete ? (M.end / DAY > M.yearDays ? `Year ${Math.floor(t / DAY / M.yearDays) + 1} of ${Math.ceil(M.end / DAY / M.yearDays)}` : `Day ${Math.floor(t / DAY) + 1} of ${+(M.end / DAY).toFixed(1)}`) : M.broken ? `Broke off at day ${+(M.end / DAY).toFixed(1)}: a mistake in the program` : M.stopped ? `Stopped at day ${+(M.end / DAY).toFixed(1)}` : `Still recording: day ${+(M.end / DAY).toFixed(1)}`; panel(false, s);
 }
-const evHtml = e => `<button class="ev ${e.w > 2 ? "big" : ""} ${e.t > t ? "later" : ""}" data-t="${e.t}" ${e.at ? `data-x="${e.at[0]}" data-y="${e.at[1]}"` : ""} ${e.who?.[0] ? `data-p="${e.who[0]}"` : ""}><small>${dateOf(e.t)}</small>${esc(e.text)}</button>`;
+const evHtml = e => `<button class="ev ${e.w > 2 ? "big" : ""} ${e.t > t ? "later" : ""}" data-t="${e.t}" ${e.at ? `data-x="${e.at[0]}" data-y="${e.at[1]}"` : ""} ${e.who?.[0] ? `data-p="${e.who[0]}"` : ""}><small>${dateOf(e.t)}, ${hourOf(e.t)}</small>${esc(e.text)}</button>`;
 const listOf = a => a.length < 3 ? a.join(" and ") : a.slice(0, -1).join(", ") + " and " + a.at(-1);
-const talkRow = (k, pre = "") => `<button class="ev ${k.t > t ? "later" : ""} ${t >= k.t && t < k.t1 ? "now" : ""}" data-k="${k.t}"><small>${dateOf(k.t)}, ${clock(k.t)}${k.kind === "gathering" ? ", gathering" : ""}</small>${pre}${listOf(k.who.map(i => esc(M.byId[i]?.name)))}<span class="quote">${esc(k.lines[0].say)}</span></button>`;
+const talkRow = (k, pre = "") => `<button class="ev ${k.t > t ? "later" : ""} ${t >= k.t && t < k.t1 ? "now" : ""}" data-k="${k.t}"><small>${dateOf(k.t)}, ${hourOf(k.t)}${k.kind === "gathering" ? ", gathering" : ""}</small>${pre}${listOf(k.who.map(i => esc(M.byId[i]?.name)))}<span class="quote">${esc(k.lines[0].say)}</span></button>`;
 const cap = s => s[0].toUpperCase() + s.slice(1), alive0 = p => isAlive(p, t), jump = (at, xy) => `data-t="${at}"${xy ? ` data-x="${xy[0]}" data-y="${xy[1]}"` : ""}`;
 const meter = (l, v, low) => `<div>${l}</div><div class="meter ${low ? "low" : ""}" role="img" aria-label="${l} ${v} out of 100"><i style="width:${v}%"></i></div>`;
 // The storyteller is started from here, and the page follows how far it has got.
@@ -466,7 +471,7 @@ const watch = k => { t = Math.max(0, k.t - .015); cam.x = k.at[0]; cam.y = k.at[
 function goto(e) { t = Math.max(0, e.t - .6); follow = false; if (e.at) { cam.x = e.at[0]; cam.y = e.at[1] - 1; cam.z = Math.max(cam.z, 26); } if (speed > 3) setSpeed(1); setPlay(true); panel(true); }
 
 // ---- controls ------------------------------------------------------------------------------------------
-function drawTicks() { const c = $("ticks"), r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight, g = c.getContext("2d"); c.width = w * r; c.height = h * r; g.scale(r, r); const n = M.end / DAY; for (let d = 0; d < n; d += 24) { g.fillStyle = ["#4f6b39", "#7b8338", "#8d5f2f", "#73828c"][d / 24 % 4]; g.fillRect(d / n * w, 0, 24 / n * w + 1, h); } for (const k of mind.talks) { g.fillStyle = "#a9d3ee"; g.fillRect(k.t / M.end * w, h * .82, 1.5, h * .18); } for (const e of events) if (e.w > 1) { g.fillStyle = e.w > 2 ? "#fff1c4" : "#fff1c466"; g.fillRect(e.t / M.end * w, e.w > 2 ? 0 : h * .55, e.w > 2 ? 2 : 1, h); } }
+function drawTicks() { const c = $("ticks"), r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight, g = c.getContext("2d"); c.width = w * r; c.height = h * r; g.scale(r, r); const n = M.end / DAY; for (let d = 0; d < n; d += 24) { g.fillStyle = ["#4f6b39", "#7b8338", "#8d5f2f", "#73828c"][d / 24 % 4]; g.fillRect(d / n * w, 0, 24 / n * w + 1, h); } for (const k of mind.talks) { g.fillStyle = "#a9d3ee"; g.fillRect(k.t / M.end * w, h * .82, 1.5, h * .18); } for (const e of events) if (e.w > 1) { g.fillStyle = e.w > 2 ? "#fff1c4" : "#fff1c466"; g.fillRect(e.t / M.end * w, e.w > 2 ? 0 : h * .55, e.w > 2 ? 2 : 1, h); } if (!scene) for (const k of fights()) { g.fillStyle = "#e2574c"; g.fillRect(k.t / M.end * w, 0, Math.max(2, (k.end - k.t) / M.end * w), h * .28); } }
 const setPlay = v => { playing = v; $("play").textContent = v ? "Pause" : "Play"; }, setSpeed = v => { speed = v; $("speed").value = v; };
 $("speed").innerHTML = SPEEDS.map(([v, l]) => `<option value="${v}">${l}</option>`).join(""); $("speed").onchange = e => speed = +e.target.value;
 $("play").onclick = () => { if (!playing && t >= M.end - .02) t = 0; setPlay(!playing); };
@@ -480,12 +485,21 @@ cv.onpointerdown = e => { drag = { x: e.offsetX, y: e.offsetY, cx: cam.x, cy: ca
 cv.onpointerleave = () => point = null;
 cv.onpointermove = e => { point = drag ? null : [e.offsetX, e.offsetY]; if (!drag) { hover = personAt(e.offsetX, e.offsetY)?.[0].id ?? null; cv.style.cursor = hover ? "pointer" : ""; return; } const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.hypot(dx, dy) > 4) { drag.moved = true; follow = false; cv.classList.add("drag"); } if (drag.moved) { cam.x = Math.max(0, Math.min(map.w, drag.cx - dx / cam.z)); cam.y = Math.max(0, Math.min(map.h, drag.cy - dy / cam.z)); } };
 cv.onpointerup = e => { cv.classList.remove("drag"); if (live && drag && !drag.moved) { live.tap(personAt(e.offsetX, e.offsetY)?.[0].id, wx(e.offsetX), wy(e.offsetY)); drag = null; return; } if (drag && !drag.moved) { const h = personAt(e.offsetX, e.offsetY), X = wx(e.offsetX), Y = wy(e.offsetY), b = M.buildings.find(b => !(b.from > t) && X > b.x && X < b.x + b.w && Y > b.y - 1 && Y < b.y + b.d); sel = h ? { p: h[0].id } : b ? { b: b.id } : null; follow = !!h && !scene; if (scene && h && !["told", "mind"].includes(part)) part = "told"; panel(true); } drag = null; };
-$("zoomin").onclick = () => zoomAt(1.4); $("zoomout").onclick = () => zoomAt(1 / 1.4); $("home").onclick = () => { follow = false; cam.x = map.village[0]; cam.y = map.village[1]; cam.z = 16; };
+$("zoomin").onclick = () => zoomAt(1.4); $("zoomout").onclick = () => zoomAt(1 / 1.4); $("home").onclick = () => { follow = false; toFolk(); cam.z = 16; };
 $("thoughts").onclick = () => { showThoughts = !showThoughts; $("thoughts").textContent = `Thoughts: ${showThoughts ? "shown" : "hidden"}`; panel(true); };
+// Where most people are at this moment. On a floor that is seldom the middle of the map.
+function toFolk() { const c = chunkAt(t)?.[1], l = c ? M.people.filter(p => isFolk(p) && isAlive(p, t)).map(p => at(p.id, t, c)).filter(Boolean) : [], mid = k => l.map(a => a[k]).sort((a, b) => a - b)[l.length >> 1]; cam.x = l.length ? mid("x") : map.village[0]; cam.y = l.length ? mid("y") : map.village[1]; return l.length; }
+let fought = { n: -1, l: [] };
+const fights = () => fought.n === events.length ? fought.l : (fought = { n: events.length, l: fightsIn(events) }).l;
+const fighting = () => fights().some(k => t > k.t - .1 && t < k.end + .1); // a fight always runs at the speed that was picked
+const fightsIn = events => events.filter(e => e.at && / (hits|wounds|kills|shoots) /.test(e.text)).reduce((l, e) => { const q = l.at(-1); if (q && e.t - q.end < .6) q.end = e.t; else l.push({ t: e.t, end: e.t, at: e.at }); return l; }, []);
+$("nextfight").onclick = () => { const k = fights().find(k => k.t > t + .1); if (k) { sel = null; follow = false; watch({ t: k.t - .08, at: k.at }); } else $("nextfight").textContent = "No more fights"; setTimeout(() => $("nextfight").textContent = "Next fight", 2500); };
+const paintSlow = () => { $("slowtalk").textContent = `Slow for talk: ${linger ? "on" : "off"}`; $("slowtalk").setAttribute("aria-pressed", linger); };
+$("slowtalk").onclick = () => { linger = !linger; localStorage.setItem("slowtalk", linger ? "on" : "off"); paintSlow(); };
 $("nexttalk").onclick = () => { const k = mind.talks.find(k => k.t > t + .001); if (k) { sel = { k }; follow = false; watch(k); } };
 $("rec").onchange = e => { location.search = "?run=" + encodeURIComponent(e.target.value); };
 $("roofs").onclick = () => { roofMode = { auto: "on", on: "off", off: "auto" }[roofMode]; $("roofs").textContent = "Roofs: " + roofMode; };
-addEventListener("keydown", e => { if (/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName) || !$("art").hidden || live && !"+-=".includes(e.key)) return; const m = 60 / cam.z; if (e.key === " ") { e.preventDefault(); $("play").click(); } else if (e.key === "ArrowLeft") cam.x -= m; else if (e.key === "ArrowRight") cam.x += m; else if (e.key === "ArrowUp") cam.y -= m; else if (e.key === "ArrowDown") cam.y += m; else if (e.key === "+" || e.key === "=") zoomAt(1.2); else if (e.key === "-") zoomAt(1 / 1.2); });
+addEventListener("keydown", e => { if (/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName) || !$("art").hidden || live && !"+-=".includes(e.key)) return; const m = 60 / cam.z; if (e.key === " ") { e.preventDefault(); $("play").click(); } else if (!live && ",.".includes(e.key)) { t = Math.max(0, Math.min(M.end - .01, t + (e.key === "," ? -.25 : .25))); panel(true); } else if (e.key === "ArrowLeft") cam.x -= m; else if (e.key === "ArrowRight") cam.x += m; else if (e.key === "ArrowUp") cam.y -= m; else if (e.key === "ArrowDown") cam.y += m; else if (e.key === "+" || e.key === "=") zoomAt(1.2); else if (e.key === "-") zoomAt(1 / 1.2); });
 addEventListener("resize", resize);
 
 // ---- every drawing, side by side -----------------------------------------------------------------------------
@@ -506,6 +520,8 @@ $("artopen").onclick = () => { $("art").hidden = false; setPlay(false); artView(
   if (live) { document.body.classList.add("live"); resize(); setSpeed(1); const h = await live.start({ $, esc, json, at, isAlive, isFolk, ageOf, jobOf, clock, dateOf, mind, view: s => { const a = live.where(); return mind.view(a.x, a.y, mind.rangeAt(nightless(t) ? 12 : t, s.day.sky, season(t) === 3), map, s.wall, S.v); }, screen: (x, y) => [sx(x), sy(y)], size: () => [W, H], state: () => S, now: () => t, set: m => { m.byId = Object.fromEntries(m.people.map(p => [p.id, p])); M = m; }, events: l => { events = l; }, eyes: v => { if (v !== undefined) eyes = v; return eyes; }, all: v => { showThoughts = v; }, panel, select: id => { tab = "people"; sel = { p: id }; panel(true); }, cam, tall: () => map?.h ?? 0, follow: id => { sel = { p: id }; follow = true; panel(true); }, free: all => { follow = false; if (all) sel = null; if (all) panel(true); } }); map = h.map; t = h.now; cam.x = map.village[0]; cam.y = map.village[1]; cam.z = 40; resize(); requestAnimationFrame(frame); return; }
   if (scene) document.body.classList.add("scene"); resize(); setSpeed(1); const runs = await json("/api/recordings"); const asked = rec; if (!runs.includes(rec) && !scene) { rec = runs[0]; if (params.get("run") && rec) { const n = $("status"), say = document.createElement("div"); say.textContent = `"${asked}" hasn't saved its first days yet. Showing "${rec}" for now; reload in a few minutes.`; say.className = "muted"; n.before(say); setTimeout(() => say.remove(), 20000); } } $("rec").innerHTML = runs.filter(r => r === rec || !r.startsWith("test-case-")).map(r => `<option ${r === rec ? "selected" : ""}>${esc(r)}</option>`).join(""); if (!rec) { $("date").textContent = "No recording yet. Run: python3 sim/run.py"; return; }
   map = await json(`/recordings/${rec}/map.json`); await refresh(); t = +(params.get("t") ?? 7.2); resize(); if (params.has("sees")) { const n = {}; for (const r of mind.acts) if (r.t <= t) n[r.who] = (n[r.who] || 0) + (r.thought ? 100 : 1); const who = Object.keys(n).sort((x, y) => n[y] - n[x])[0]; if (who) { sel = { p: who }; part = "told"; follow = true; playing = false; } } fitScene(); requestAnimationFrame(frame);
+  if (!live && !scene) for (let n = 0; n < 40 && !chunks.get(Math.floor(t / M.chunkHours)); n++) { chunkAt(t); await new Promise(r => setTimeout(r, 100)); } if (!live && !scene && M.floor) toFolk();
+  if (!live && !scene) { linger = localStorage.getItem("slowtalk") === "on"; paintSlow(); }
   askTeller(); setInterval(() => readStory().catch(() => { }), 8000);
   setInterval(() => { if (!M.complete) refresh().catch(() => { }); }, scene ? 800 : 3000);
   Object.assign(window, { dbg: { cam, set: v => t = v, get t() { return t; }, get M() { return M; }, setPlay, setSpeed, linger: v => linger = v, select: id => { sel = { p: id }; follow = true; panel(true); },

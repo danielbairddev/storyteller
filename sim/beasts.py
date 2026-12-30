@@ -1,7 +1,7 @@
 """Monsters. BEASTS is the one list of them, and MOVES the one list of what they can do.
 
 They don't think with the language model. Like the goblins they follow a few rules, in stalk(). What makes a fight with one something to be good at:
-- every move is announced. People see what it is getting ready for, at whom, and have longer than they need to make up their mind before it comes
+- every move is announced. People see what it is getting ready for and at whom, about a second before it comes. Their bodies step aside by themselves (fight.py), and a player has time to do it by hand
 - it is aimed at a spot, not at a person. Whoever has left that spot by then is not hit, however they did it
 - after a big move the animal is spent for a while. It can't dodge then, and blows go deeper
 Nobody is told how to fight them. They are told what can be seen, and remember what happened."""
@@ -16,29 +16,29 @@ BEASTS = {
              "about": "Boars live wild in the forest. They are fast and heavy, and an angry one can kill a person. Their meat is good to eat."},
     "wolf": {"brawn": 1.0, "hide": .7, "haste": 1.5, "near": 7, "far": 18, "flees": 25, "roam": 12, "moves": ("lunge",), "leaves": {"meat": 2.0}, "calm": "Sniffing the ground", "looks": "grey black white thin yellow-eyed limping old scarred shaggy pale".split(),
              "about": "Wolves are quicker than people, and one bite can take somebody off their feet. A hurt wolf usually runs away."},
-    "giant": {"brawn": 1.0, "hide": .018, "haste": 1.0, "near": 13, "far": 24, "flees": 0, "roam": 3, "stays": 16.5, "size": .9, "open": 2.4, "picks": True, "fury": .7, "moves": ("slam", "stampede", "sweep", "howl"), "leaves": {"iron": 6.0}, "calm": "Standing guard", "looks": ["horned"],
+    "giant": {"brawn": 1.0, "hide": .03, "haste": 1.0, "near": 13, "far": 24, "flees": 0, "roam": 3, "stays": 16.5, "size": .9, "open": 2.4, "picks": True, "fury": .7, "moves": ("slam", "stampede", "sweep", "howl"), "leaves": {"iron": 6.0}, "calm": "Standing guard", "looks": ["horned"],
               "about": "The horned giant is three times as tall as a person, and its club is as long as a tree. Its skin is so thick that most blows hardly scratch it."},
 }
-# lo, hi: from how far away. wind: how much longer than one decision takes people see it coming. wide: how far to each side it hits. past: how far it runs on. spent: hours it is out of breath afterwards
+# lo, hi: from how far away. wind: how long people see it coming, times TELL. wide: how far to each side it hits. past: how far it runs on. spent: hours it is out of breath afterwards
 # stays: it doesn't leave its place. reach: how far it hits from there, 0 for all around it. below: only once its health is under this. once: a single time. calls: who comes to help it
 MOVES = {
-    "charge": {"lo": 2.6, "hi": 15, "wind": 2.0, "wide": 1.25, "past": 4, "speed": 3.4, "hurt": 34, "spent": .45, "tell": "lowers its head and scrapes the ground, facing {who}", "next": "It is about to run straight at the spot where {who} {is} standing now",
+    "charge": {"lo": 2.6, "hi": 15, "wind": 2.0, "wide": 1.25, "past": 4, "speed": 3.4, "hurt": 34, "spent": .12, "tell": "lowers its head and scrapes the ground, facing {who}", "next": "It is about to run straight at the spot where {who} {is} standing now",
                "spot": "run in a straight line {way}, {far} steps far, {wide} steps wide and faster than a person can", "ready": "Getting ready to charge at {who}", "does": "Charging", "you": "runs you down", "seen": "run down", "missed": "ran past", "after": "stands there out of breath"},
-    "gore": {"lo": 0, "hi": 2.6, "wind": 1.5, "wide": 1.5, "past": .4, "speed": 2.5, "hurt": 17, "spent": .32, "tell": "drops its head and turns its tusks towards {who}", "next": "It is about to strike at the spot where {who} {is} standing now",
+    "gore": {"lo": 0, "hi": 2.6, "wind": 1.5, "wide": 1.5, "past": .4, "speed": 2.5, "hurt": 17, "spent": 0.11, "tell": "drops its head and turns its tusks towards {who}", "next": "It is about to strike at the spot where {who} {is} standing now",
              "spot": "strike {way}", "ready": "Facing {who}", "does": "Striking with its tusks", "you": "tears into you with its tusks", "seen": "tear into", "missed": "struck at nothing", "after": "is gathering itself again"},
-    "lunge": {"lo": 0, "hi": 4.5, "wind": 1.4, "wide": 1.1, "past": 1.5, "speed": 3.6, "hurt": 13, "spent": .24, "tell": "crouches and bares its teeth at {who}", "next": "It is about to leap at the spot where {who} {is} standing now",
+    "lunge": {"lo": 0, "hi": 4.5, "wind": 1.4, "wide": 1.1, "past": 1.5, "speed": 3.6, "hurt": 13, "spent": 0.09, "tell": "crouches and bares its teeth at {who}", "next": "It is about to leap at the spot where {who} {is} standing now",
               "spot": "leap {way}, {far} steps far", "ready": "Crouching in front of {who}", "does": "Leaping", "you": "bites you", "seen": "bite", "missed": "leapt past", "after": "turns around, panting"},
-    "slam": {"lo": 0, "hi": 4, "wind": 2.0, "wide": 3.8, "stays": True, "reach": 0, "hurt": 36, "spent": .3, "tell": "lifts its club over its head with both hands, looking at {who}", "next": "It is about to smash it down, and the ground will shake all around it",
+    "slam": {"lo": 0, "hi": 4, "wind": 2.0, "wide": 3.8, "stays": True, "reach": 0, "hurt": 36, "spent": 0.13, "tell": "lifts its club over its head with both hands, looking at {who}", "next": "It is about to smash it down, and the ground will shake all around it",
              "spot": "smash the ground and hit everybody within {wide} steps of it, on every side", "ready": "Lifting its club over its head", "does": "Smashing the ground", "you": "smashes its club down and you are thrown to the ground", "seen": "smash its club down on", "missed": "smashed its club into the ground", "after": "has trouble pulling it out again"},
-    "stampede": {"lo": 4, "hi": 20, "wind": 2.2, "wide": 1.9, "past": 6, "speed": 2.8, "hurt": 40, "spent": .3, "tell": "lowers its horns and stamps the ground, facing {who}", "next": "It is about to run straight at the spot where {who} {is} standing now, and it can't turn while it runs",
+    "stampede": {"lo": 4, "hi": 20, "wind": 2.2, "wide": 1.9, "past": 6, "speed": 2.8, "hurt": 40, "spent": .14, "tell": "lowers its horns and stamps the ground, facing {who}", "next": "It is about to run straight at the spot where {who} {is} standing now, and it can't turn while it runs",
                  "spot": "run in a straight line {way}, {far} steps far, {wide} steps wide and faster than a person can", "ready": "Getting ready to charge at {who}", "does": "Charging", "you": "tramples you", "seen": "trample", "missed": "ran past", "after": "stands there out of breath"},
-    "sweep": {"lo": 0, "hi": 5.5, "wind": 1.6, "wide": 2.4, "stays": True, "reach": 4.6, "hurt": 28, "spent": .3, "below": .5, "tell": "swings its club far back, facing {who}", "next": "It is about to sweep everything in front of it off its feet",
+    "sweep": {"lo": 0, "hi": 5.5, "wind": 1.6, "wide": 2.4, "stays": True, "reach": 4.6, "hurt": 28, "spent": 0.11, "below": .5, "tell": "swings its club far back, facing {who}", "next": "It is about to sweep everything in front of it off its feet",
               "spot": "sweep its club across everything {way} of it, up to {reach} steps away. Behind it, it reaches nobody. It will swing", "ready": "Swinging its club back", "does": "Swinging its club", "you": "sweeps you off your feet with its club", "seen": "hit", "missed": "swung its club through the air", "after": "stumbles from its own swing"},
-    "howl": {"lo": 0, "hi": 24, "wind": 1.2, "wide": 0, "stays": True, "reach": 0, "hurt": 0, "spent": .4, "below": .7, "once": True, "calls": ("wolf", 2), "tell": "throws back its head and fills its lungs", "next": "It is about to call for help",
+    "howl": {"lo": 0, "hi": 24, "wind": 1.2, "wide": 0, "stays": True, "reach": 0, "hurt": 0, "spent": 0.14, "below": .7, "once": True, "calls": ("wolf", 2), "tell": "throws back its head and fills its lungs", "next": "It is about to call for help",
              "spot": "howl for others of the wilds to come", "ready": "Filling its lungs", "does": "Howling", "you": "", "seen": "", "missed": "howled, and wolves answered from close by. It", "after": "is out of breath"},
 }
 AGAIN = 3             # hours after which people notice an animal afresh
-DODGE = 'dodge: jump a few steps out of the way of what is coming. "what" is the direction you jump in. With null you take the quickest way out of its path'
+TELL = .035           # hours, about 0.7 seconds at normal speed
 
 
 def capital(text):
@@ -164,7 +164,7 @@ class Beasts:
         b = (p.x + (x - p.x) / d * far, p.y + (y - p.y) / d * far)
         if far > m["wide"] and m.get("stays"):  # what is behind it is safe
             a = (p.x + (x - p.x) / d * m["wide"], p.y + (y - p.y) / d * m["wide"])
-        until = t + self.wits() * m["wind"] + .06
+        until = t + TELL * m["wind"]
         p.move = {"do": name, "at": q.id, "from": a, "to": b, "until": until}
         self.log.append({"k": "move", "t": round(t, 3), "who": p.id, "do": name, "from": [round(c, 2) for c in a], "to": [round(c, 2) for c in b], "wide": m["wide"], "until": round(until, 3)})
         self.announce(p, q, m, t)
@@ -175,7 +175,7 @@ class Beasts:
             self.beast_comes(p, m["calls"][0], q, i)
         if not p.alive:
             return
-        rest = max(m["spent"], self.wits() * m["spent"] * 5) * (1.6 if wall else 1) * (BEASTS[p.beast].get("fury", 1) if p.health < 50 else 1)  # long enough for people to use it, however fast time runs
+        rest = m["spent"] * (1.6 if wall else 1) * (BEASTS[p.beast].get("fury", 1) if p.health < 50 else 1)  # long enough for people to use it, however fast time runs
         p.spent = p.t + rest
         for w, x, y, _ in self.near(p.x, p.y, p.t, 20, (p.id,)):
             if not w.wild and w.id not in hit:
@@ -195,9 +195,8 @@ class Beasts:
             p.saw[w.id] = t
             you = {"who": "you", "is": "are"} if w is q else {"who": q.name, "is": "is"}
             also = w is not q and self.in_way(p, x, y)
-            if (w is q or also) and self.lives and (M := self.lives.get(w.id)) and M.doing in ("hit", "shoot", "guard"):  # they see it in the middle of the fight
-                M.quick = False
             self.strike(w, t, f"{p.name}, {self.there(w, x, y, p.x, p.y)}, {m['tell'].format(**you)}. {m['next'].format(**you)}.{' You are standing in its way too.' if also else ''}", w is q or also)
+            self.step_aside(w, p, t)
 
     def in_way(self, p, x, y):
         return bool(p.move) and off_line(x, y, p.move["from"], p.move["to"]) < MOVES[p.move["do"]]["wide"]
@@ -293,15 +292,6 @@ class Beasts:
         x, y, _ = self.at(p, t)
         return bool(q.mood == "angry" or q.move or q.spent > t or math.hypot(q.x - x, q.y - y) < 10)
 
-    def beast_choices(self, p, t):
-        return ["dodge"] if p.age >= 9 and any(b.move and MOVES[b.move["do"]]["hurt"] and math.hypot(b.x - p.x, b.y - p.y) < 24 for b in self.beasts()) else []
-
-    def unread_move(self, p):
-        """Whether something is coming at them that they didn't know of when they were asked."""
-        t = self.host.now if self.host else p.t
-        x, y, _ = self.at(p, t)
-        return any(b.move and b.move["until"] > t and self.in_way(b, x, y) and b.move["until"] != self.lives[p.id].warned for b in self.beasts())
-
     def beast_news(self, p, t, sees):
         """What is about to happen, and which animal can't defend itself now."""
         out = []
@@ -309,61 +299,16 @@ class Beasts:
             if not b.beast:
                 continue
             if b.move and b.move["until"] > t - .02:
-                if self.lives and p.id in self.lives and self.in_way(b, p.x, p.y):
-                    self.lives[p.id].warned = b.move["until"]
                 q, m = self.by_id(b.move["at"]), MOVES[b.move["do"]]
                 you = {"who": "you", "is": "are"} if q is p else {"who": q.name, "is": "is"}
                 a, c = b.move["from"], b.move["to"]
                 spot = f"It is about to {m['spot'].format(way=self.compass(a, c), far=round(math.dist(a, c)), wide=round(m['wide'] * (1 if m.get('stays') else 2)), reach=round(m.get('reach', 0) + m['wide']))}" + ("." if not m["hurt"] else f", and {'you are in its way where you stand' if self.in_way(b, p.x, p.y) else 'where you stand now it would miss you'}.")
-                out.append("COMING: " + capital(b.name) + f" {m['tell'].format(**you)}. {spot} There is still time for a few steps before it comes. Blows and arrows won't stop it, unless they kill it.")
+                out.append("COMING: " + capital(b.name) + f" {m['tell'].format(**you)}. {spot}")
             elif b.spent > t:
                 out.append(capital(b.name) + " is out of breath for a moment. It can't step aside, and blows go deeper than usual.")
-        if self.beast_choices(p, t):
-            out.append("You can also choose:\n- " + DODGE)
         return out
 
     @staticmethod
     def compass(a, b):
         from lay import way
         return way(b[0] - a[0], b[1] - a[1])
-
-    def act_dodge(self, p, L, c, who, end):
-        """A few quick steps. Which way is up to them. Without a word about it, the shortest way out."""
-        from lay import heading
-        L.quick, p.haste, words = True, 2.4, (c["what"] or "").lower()
-        moving = [b for b in self.beasts() if b.move and math.hypot(b.x - p.x, b.y - p.y) < 26]
-        b = who if who in moving else min(moving, key=lambda b: (not self.in_way(b, p.x, p.y), math.hypot(b.x - p.x, b.y - p.y)), default=None)
-        want = heading(words)
-        try:
-            if b:
-                (ax, ay), (bx, by) = b.move["from"], b.move["to"]
-                line = math.atan2(by - ay, bx - ax)
-                side = (bx - ax) * (p.y - ay) - (by - ay) * (p.x - ax)  # which side of the line they are on already
-                ways = [line + math.pi / 2, line - math.pi / 2] if side >= 0 else [line - math.pi / 2, line + math.pi / 2]
-                if MOVES[b.move["do"]].get("reach") == 0:  # it hits all around, so the way out is straight away from it
-                    line = math.atan2(p.y - ay, p.x - ax)
-                    ways = [line]
-                if want is None and (m := "left" in words or -("right" in words)):  # as they see it, facing the animal
-                    ways = [math.atan2(b.y - p.y, b.x - p.x) - m * math.pi / 2]
-            else:
-                ways = [random.Random(f"{p.id} {p.t:.3f}").uniform(0, math.tau)]
-            ways = [want] if want is not None else ways
-            was = (p.x, p.y)
-            if want is None and not words and b and not self.in_way(b, p.x, p.y):
-                yield from self.pause(p, max(.05, b.move["until"] + .05 - p.t), "stand", "Watching out")
-                return f"You were out of the way of {b.name} already, so you stayed where you were and watched it."
-            for a in [w + turn for turn in (0, .5, -.5, .9, -.9) for w in ways]:
-                x, y = p.x + math.cos(a) * 3.4, p.y + math.sin(a) * 3.4
-                if want is None and b and self.in_way(b, x, y):
-                    continue
-                if self.open_line(p.x, p.y, x, y) and self.cost[int(y)][int(x)]:
-                    yield from self.go(p, x, y, "Jumping out of the way")
-                    break
-            else:
-                yield from self.pause(p, .03, "stand", "Looking for a way out")
-                return "You wanted to jump aside, but there was something in the way."
-        finally:
-            p.haste, L.quick = 1, False
-        yield from self.pause(p, .03, "stand", "Watching out")
-        still = b and b.move and self.in_way(b, p.x, p.y) and (" That is the way it is about to run, so you are still in its path." if MOVES[b.move["do"]].get("past", 0) > 1 else " It can still reach you there.")
-        return f"You jumped {max(1, round(math.dist(was, (p.x, p.y))))} steps {self.compass(was, (p.x, p.y))}.{still or ''}"

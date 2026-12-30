@@ -68,6 +68,12 @@ def close_piece(v, out, n):
     v.changes, v.events, v.frames, v.log, v.lore_log, v.piece = [], [], [], [], [], None
 
 
+def glimpse(v, out, n, now):
+    """The piece that is still being worked out, up to `now`, so that it can be watched already. One file, so nobody ever reads half of it."""
+    write(os.path.join(out, "now.json"), {"n": n, "upto": now, "chunk": {**v.piece, "t1": (v.day + 1) * DAY, "legs": v.legs, "changes": sorted(v.changes, key=lambda c: c[0]), "days": [*v.frames, v.frame()]},
+                                          "logs": {name[:-5]: sorted(getattr(v, attr), key=lambda e: e["t"]) for name, attr in LOGS.items()}})
+
+
 def save(v, out, n, used, chunk, keep=False):
     """Everything needed to carry on from here. keep: also put a copy aside, so a new timeline can start from this moment later."""
     path, model, host = os.path.join(out, "save.pickle"), v.model, v.host
