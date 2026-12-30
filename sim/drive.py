@@ -24,7 +24,7 @@ from knowhow import SKILLS, TREE
 from design import Design
 from digest import MANY, Digest
 from eyes import Eyes
-from arms import Arms, listed
+from arms import RANGE, Arms, listed
 from fight import HOW, Fight
 from floors import Floors
 from beasts import BEASTS, Beasts, capital
@@ -39,6 +39,7 @@ from repute import Repute
 from peoples import RACES, TONGUES, hears
 
 PATIENCE = .9  # village hours somebody waits for the player to answer
+HEAD = .045  # hours somebody in a fight may be ahead of whoever is still thinking next to them. Less than the time between two blows, so nobody gets a second one in
 REACH = {"quiet": 2.2, "normal": 8, "shout": 32}
 HOW_FAR = re.compile(r" The [^.]{1,40} is \d+% done, [^.]*\.")
 WORK = {"farm": "working the fields", "forage": "gathering wild food", "fish": "fishing", "hunt": "hunting", "wood": "cutting wood", "build": "building", "craft": "working in the workshop", "mine": "breaking ore", "watch": "keeping watch", "explore": "exploring", "try": "trying something out"}
@@ -230,12 +231,12 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
                     yield min(t0 + 24, soon + .002)  # look again in a moment: an answer may have come in
                     continue
             mulling = [] if self.host else [i for i, L in self.lives.items() if L.mull]
-            wait = [(self.by_id(i).t + self.leeway(self.by_id(i)), self.by_id(i).t, i) for i in mulling]
             for i in mulling:
                 if self.lives[i].asked is None:
                     self.lives[i].asked = self.model.start(self.question(self.by_id(i), self.lives[i]))
-            if wait and (not self.line or self.line[0][0] > min(wait)[0]):
-                self.make_up_mind(self.by_id(min(wait)[2]))
+            step = self.may_go(mulling)
+            if mulling and not step:
+                self.make_up_mind(min(map(self.by_id, mulling), key=lambda p: (p.t, p.id)))
                 continue
             if not self.line:
                 waiting = [i for i, L in self.lives.items() if L.listen]
@@ -244,12 +245,16 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
                 for i in waiting:
                     self.wake(self.by_id(i), self.lives[i], self.by_id(i).t)
                 continue
-            when = self.line[0][0]
+            when, _, pid, token = step
             if not self.host:
-                yield when
-            if not self.line or self.line[0][0] != when:
+                yield self.line[0][0]
+            if step not in self.line:
                 continue
-            _, _, pid, token = heapq.heappop(self.line)
+            if step == self.line[0]:
+                heapq.heappop(self.line)
+            else:  # it is some other people's turn, who are far enough from whoever is still thinking
+                self.line.remove(step)
+                heapq.heapify(self.line)
             p, L = self.by_id(pid), self.lives.get(pid)
             if not L or L.token != token or not p.alive:
                 continue
@@ -370,9 +375,38 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
         except StopIteration as e:
             self.finish(p, L, e.value)
 
-    def leeway(self, p):
-        """How far the others may run ahead of p, who is thinking. Not at all while there is a fight nearby: whoever is about to be stopped or tied up mustn't get their next blows in first."""
-        return .01 if any((abs(p.t - q.struck) < 1 or q.tied and q.cell is None or q.grip or q.wild and (self.bothers(p, q, p.t) if q.beast else q.mood)) and math.hypot(q.x - p.x, q.y - p.y) < 40 for q in self.bodies() if q is not p) else self.window
+    def may_go(self, mulling):
+        """The earliest step that doesn't depend on what those who are still thinking will decide, or None if everybody has to wait for them."""
+        if not self.line:
+            return None
+        minds = [self.by_id(i) for i in mulling]
+        if not minds or self.line[0][0] <= min(p.t for p in minds) + .01:
+            return self.line[0]
+        behind = [(p, p.t) for p in minds]
+        for step in sorted(self.line):
+            t, _, i, token = step
+            if t > min(p.t for p in minds) + self.window:
+                return None
+            if i not in self.lives or self.lives[i].token != token:
+                continue
+            q = self.by_id(i)
+            if all(t <= at + self.leeway(p, q) for p, at in behind):
+                return step
+            behind.append((q, t))  # nobody next to them may overtake them either
+        return None
+
+    def leeway(self, p, q):
+        """How far q may run ahead of p, who is thinking. If one of them is in a fight, only for as long as they couldn't get at each other
+        anyway: whoever is about to be stopped or tied up mustn't get their next blows in first. A fight elsewhere holds nobody up."""
+        if not (self.fighting(p, p, p.t) or self.fighting(q, p, p.t)):
+            return self.window
+        far = math.hypot(q.x - p.x, q.y - p.y) - 4 - (RANGE if any("bow" in w.arms and w.arrows for w in (p, q)) else 0)
+        return min(self.window, max(HEAD, far / (110 if q.wild else 75)))  # steps an hour: a charging animal, and somebody running
+
+    def fighting(self, q, p, t):
+        """Whether q is in the middle of a fight, or held, as far as p is concerned."""
+        L = self.lives.get(q.id)
+        return bool(abs(t - q.struck) < 1 or abs(t - q.struck_at) < 1 or q.tied and q.cell is None or q.grip or L and L.manner or q.wild and (self.bothers(p, q, t) if q.beast else q.mood))
 
     @staticmethod
     def lasted(h):

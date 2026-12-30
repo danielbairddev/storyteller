@@ -18,7 +18,7 @@ Built or half built, and not proven yet.
 - **Build a castle, with one overseer** (Tests, #136): A long test case with one overseer who draws up the castle and hands out the work. With Qwen it reached 99% before time ran out. People lost many hours arguing over a block that was already in place, so now they can see for themselves.
 - **Get every test case green with Qwen** (Tests, #140): Each failed case is looked into, the simulation is improved, and the case is played again. Checks are not made easier.
 - **A second kind of world: climb the floors and beat the bosses** (World, #161): Inspired by Sword Art Online. Being built from the draft in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Death is final, but newcomers arrive now and then. People only know there is a gate in the north that nobody came back from. No levels or numbers on screen. Done so far: watching a world without being in it, the first monster, the boss in its hall, and the first floor as a world of its own. Next: let it run with Qwen and see whether people push north. After that, a second floor.
-- **A larger model for looking back and setting goals** (Minds, #179): In recordings the 9B condenses memories, sorts out goals and takes stock of people's lives, while the 4B decides every action. Live worlds stay on the 4B for this, because the larger model slows everybody down.
+- **A page with the speed of the models** (Minds, #186): Response times of both models and usable answers a second for each way of asking, at /viewer/speed.html. Still to be measured: both models at once, the answer forms on the same decisions, thinking first, and condensing memories with every slot busy.
 
 ## Known problems (13)
 
@@ -38,7 +38,7 @@ Good places to help.
 - **People think a building is finished too early** (Minds, #120): Better: whoever leads a job is told what is still missing when they call it done too early, and the test page shows both what they said and what really stands. People still say it to each other.
 - **"Call everyone together" proves little** (Tests, #126): It passes easily, so it says little about whether villagers can be won over. It needs a harder version.
 
-## Next (11)
+## Next (10)
 
 Agreed, not started.
 
@@ -51,8 +51,7 @@ Agreed, not started.
 - **Should the world live on while you're away?** (Player, #65): Today it stands still. It could run at full speed until you come back.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
 - **A second floor behind the gate** (World, #176): The gate opens when the giant dies, but nothing lies behind it yet.
-- **Record fights faster** (Recording, #184): While somebody decides in a fight, the whole world waits. Only the people near them would have to.
-- **Answers Qwen writes in the wrong form** (Decisions, #185): Now and then the small model leaves out a part of its answer, so it can't be read and has to be asked again. The fixed answer form would rule that out, but it isn't switched on yet.
+- **Keep more of Qwen's slots busy** (Recording, #188): A recording uses about a third of what Qwen could do. The next question could go out before somebody finishes what they are doing, and be asked again if something happens in between.
 
 ## Later (9)
 
@@ -78,7 +77,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (132)
+## Built (136)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -208,7 +207,11 @@ These work, and wait for the owner to try them or decide something.
 - **The first floor, beside Alderford on the start page** (World, #175)
 - **Fights at real speed** (Combat, #177)
 - **Recordings where people decide every blow** (Recording, #178)
+- **A larger model for looking back and setting goals** (Minds, #179)
 - **Messages that arrive while somebody is thinking** (Minds, #180)
 - **Crash when somebody took a carried tool by force** (Engine, #181)
 - **Every action needs a real target** (Decisions, #182)
 - **Two crashes in long runs** (Engine, #183)
+- **Record fights faster** (Recording, #184)
+- **Read Qwen's answers when only the punctuation is wrong** (Decisions, #185)
+- **No blow without a breather** (Combat, #187)

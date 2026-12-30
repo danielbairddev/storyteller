@@ -57,6 +57,8 @@ Status: approved. Stages 1 to 3 are built. Stage 3 is waiting for feedback; stag
 
 - A plan takes the 9B 30 to 39 seconds and the 4B 10 to 11. Both share one graphics card, so planning on the 9B more than halves the speed of everybody else. One model with the fixed form is the better setup for now.
 - Answers are checked. A bad answer is retried, then the person falls back to routine behaviour, and this is logged.
+- Answers with a missing comma or quotation mark, or split into several objects, are read anyway (`parse`). Nothing is guessed: if a field comes twice, they are asked again. In a real recording 1% of the answers had such mistakes, and 9 of the 10 can now be read.
+- http://localhost:8420/viewer/speed.html shows how long both models take and how many answers a second each way of asking gives (`viewer/speed.json`, numbers only).
 - If Qwen is unreachable, the simulation pauses, keeps checking, and carries on from the same moment.
 
 ## Watching without being there
@@ -176,7 +178,7 @@ The rules are in `sim/goods.py`.
 - **Calling something done too early.** The engine compares it with what the villager could see for themselves, and says so once: "You thought this was done: make a hoe for Edda. You still have the hoe with you." It stays on their list, and whoever calls it done again has it their way. This holds for everybody, not only in test cases, and only for what can be told for certain: having a thing, handing it over, killing somebody close by, and a whole building. For everything else their word counts (`still_open` in `sim/goals.py`).
 - In the answer the goal comes before the action. When it came at the end, the small model almost never set one.
 - Nothing is marked out unless a villager decided it (`drop_plots`, and no automatic houses in `kin.py`). The old cottage and barn plots pulled people away from what they were asked to do.
-- In test cases and seasons, people may be worked out up to half an hour ahead of somebody who is still thinking, but not while there is a fight nearby (`leeway`).
+- In test cases and recordings, people may be worked out up to half an hour ahead of somebody who is still thinking. If one of the two is in a fight, only as far ahead as the time it would take them to reach each other, and at least 0.045 hours, which is less than the time between two blows (`leeway`, `may_go`). Nobody overtakes somebody next to them who has to wait.
 - Whoever has no goal is told that they can set one, not that they must. The order to "decide on one now" made people invent building jobs in the middle of something else.
 - **A finished plan is forgotten.** "Your next step was going to be ..." used to stay in the prompt after it was done, so people went back and asked the same question again. The answer form now says "or null if there is none", and null clears it.
 - **Repeating yourself is pointed out.** Whoever says much the same thing again reads "You have said much the same 2 times before." It is a count, not a request to stop.
@@ -262,7 +264,8 @@ The rules are in `sim/ruins.py`. Villagers used to wonder about the humming for 
 - Looking back runs beside everything else, so nobody stops for it. Until it is done, the older things are still told word for word.
 - A long fight doesn't put looking back off for ever: it starts anyway after two dozen things, so that the oldest aren't lost.
 - Measured, one request at a time (middle value): a decision takes the 4B 1.2 s and the 9B 1.9 s, condensing memories 1.4 s and 2.0 s, planning with thinking 6.3 s and 10.6 s. With all 8 slots busy the 4B makes 2.25 decisions a second.
-- While somebody decides in a fight, everybody waits for them. A wild animal only counts as a fight when it is angry or close, so quiet hours are recorded with several people thinking at once. A quiet day takes about as long to record as to watch, a fight much longer.
+- While somebody decides in a fight, only those close enough to matter wait for them. Before, everybody within 40 steps did. With canned answers on a pretend clock, four recordings got between 15 and 50% more decisions a second, and Qwen's slots are now busy a third of the time instead of a quarter. Not measured in a real recording yet. A fight still takes much longer to record than to watch.
+- Every blow is followed by a breather, also when the person is interrupted or the other one is lying on the ground. Before, somebody could get in four blows in under two seconds.
 - Separate from this, people still keep single memories with a weight, and are told those that fit the moment.
 
 ## Reputations

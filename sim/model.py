@@ -318,13 +318,29 @@ def parse(text):
     a, b = text.find("{"), text.rfind("}")
     if a < 0 or b < a:
         return None
-    for t in (text[a:b + 1], re.sub(r'(": )(?!(?:true|false|null)\b)(?=[^\W\d_])', r'\1"', text[a:b + 1])):  # small models sometimes leave out the quotation mark a text begins with
-        try:
-            d = json.loads(t)
-            return d if isinstance(d, dict) else None
-        except ValueError:
-            pass
+    text = text[a:b + 1]
+    # Small models sometimes leave out the quotation mark a text begins with, or a comma between two fields
+    quoted = re.sub(r'(": )(?!(?:true|false|null)\b)(?=[^\W\d_])', r'\1"', text)
+    for t in (text, quoted, *(re.sub(r'(["\d\]}]|\bnull|\btrue|\bfalse)(\s+"\w+"\s*:)', r"\1,\2", t) for t in (text, quoted))):
+        d = pieces(t)
+        if d:
+            return d
     return None
+
+
+def pieces(text):
+    """The answer, also if its fields are spread over several objects in a row. Not if one of them comes twice, because then nobody knows which is meant."""
+    out, at, read = {}, 0, json.JSONDecoder(strict=False)
+    while at < len(text):
+        try:
+            d, at = read.raw_decode(text, at)
+        except ValueError:
+            return None
+        if not isinstance(d, dict) or out.keys() & d.keys():
+            return None
+        out.update(d)
+        at += len(text[at:]) - len(text[at:].lstrip(" \n\r\t,"))
+    return out
 
 
 class No(str):

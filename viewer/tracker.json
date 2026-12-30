@@ -1604,7 +1604,7 @@
   },
   {
    "id": 179,
-   "status": "now",
+   "status": "built",
    "area": "Minds",
    "title": "A larger model for looking back and setting goals",
    "note": "In recordings the 9B condenses memories, sorts out goals and takes stock of people's lives, while the 4B decides every action. Live worlds stay on the 4B for this, because the larger model slows everybody down.",
@@ -1649,19 +1649,46 @@
   },
   {
    "id": 184,
-   "status": "next",
+   "status": "built",
    "area": "Recording",
    "title": "Record fights faster",
-   "note": "While somebody decides in a fight, the whole world waits. Only the people near them would have to.",
+   "note": "While somebody decides in a fight, only the people close enough to matter wait for them. In four tests with canned replies, recordings got 15 to 50% more decisions a second. Not measured in a real recording yet.",
    "stage": 4,
    "updated": "2026-12-30"
   },
   {
    "id": 185,
-   "status": "next",
+   "status": "built",
    "area": "Decisions",
-   "title": "Answers Qwen writes in the wrong form",
-   "note": "Now and then the small model leaves out a part of its answer, so it can't be read and has to be asked again. The fixed answer form would rule that out, but it isn't switched on yet.",
+   "title": "Read Qwen's answers when only the punctuation is wrong",
+   "note": "Missing commas or quotation marks and answers in several pieces are read as they are. 9 of 10 such answers from a real recording can now be used. If it isn't clear what was meant, they are asked again.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 186,
+   "status": "now",
+   "area": "Minds",
+   "title": "A page with the speed of the models",
+   "note": "Response times of both models and usable answers a second for each way of asking, at /viewer/speed.html. Still to be measured: both models at once, the answer forms on the same decisions, thinking first, and condensing memories with every slot busy.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 187,
+   "status": "built",
+   "area": "Combat",
+   "title": "No blow without a breather",
+   "note": "Whoever was interrupted, or was hitting somebody on the ground, could strike four times in under two seconds. Now there is always a pause between two blows.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 188,
+   "status": "next",
+   "area": "Recording",
+   "title": "Keep more of Qwen's slots busy",
+   "note": "A recording uses about a third of what Qwen could do. The next question could go out before somebody finishes what they are doing, and be asked again if something happens in between.",
    "stage": 4,
    "updated": "2026-12-30"
   }

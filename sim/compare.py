@@ -120,7 +120,7 @@ def ask(url, name, think, tag, prompt, form="free"):
     if form != "free":
         body["response_format"] = model.act_shape(prompt, form == "short")
     if form == "short":
-        body["messages"][0]["content"] = re.sub(r"Reply with one JSON object and nothing else:.*", 'Reply with one JSON object and nothing else: {"do": one of your choices, "who": a name, "everyone" or null, "what": see above, or null, "loud": "quiet", "normal" or "shout"}', DRIVE, flags=re.S)
+        body["messages"][0]["content"] = re.sub(r"Reply with one JSON object and nothing else:.*", 'Reply with one JSON object and nothing else: {"do": one of your choices, "target": what you do it to: one from the list under TARGETS, word for word, or null, "what": see above, or null, "loud": "quiet", "normal" or "shout"}', DRIVE, flags=re.S)
     with model.seat():
         t = time.time()
         with urllib.request.urlopen(urllib.request.Request(url + "/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"}), timeout=180) as r:

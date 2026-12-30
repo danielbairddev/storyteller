@@ -173,7 +173,7 @@ class Fight:
                     return f"You couldn't get to {who.name}, because the gate is barred." if self.walled_off(p, who, p.t) else f"{who.name} got away from you."
                 if who.beast and who.move and MOVES[who.move["do"]]["hurt"] and L.manner != "all out":  # it has begun something in the meantime
                     continue
-            yield from self.pause(p, .02, "fight", f"Fighting with {who.name}")
+            yield from self.pause(p, max(.02, p.struck + MANNERS[L.manner]["gap"] - p.t), "fight", f"Fighting with {who.name}")  # an interruption doesn't make anybody's arm faster
             x, y, _ = self.at(who, p.t)
             if self.captive(p, p.t) or not who.alive:
                 break
