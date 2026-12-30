@@ -1618,6 +1618,36 @@ def force_rules():
     must("two more people hold on" in v.plight_seen(who, 1.6) and "can be" not in v.plight(who, 1.6), "nobody is told how many hands it takes to tie somebody up")
     v.slay(a, q, 1.6)
     must(not q.alive and any("kills" in e["text"] for e in v.events), "killing doesn't work")
+    # News comes faster in a fight than one try at anything takes, so whoever keeps choosing the same thing has to get there
+    v = LiveVillage(5, strangers=False)
+    v.drive, v.host, v.legs, v.sunrise = True, None, {p.id: [] for p in v.people}, 0.0
+    by = {p.name: p for p in v.people}
+    a, b, q = (by[n] for n in ("Garrick", "Edric", "Torvald"))
+    for n, p in enumerate((a, b, q)):
+        p.x, p.y, p.t = v.fire[0] + n, v.fire[1] + 2, 1.0
+    v.lives, v.line, v.order = {p.id: Life(False) for p in (a, b, q)}, [], 0
+    ended = []
+    v.finish = lambda p, L, said: ended.append(said) or setattr(L, "gen", None)
+    tries, real = [], v.wriggle
+    v.wriggle = lambda p, t: tries.append(t) or real(p, t)
+    def insist(p, c, stop):
+        """They choose this over and over, and something happens to them every minute and a half."""
+        L = v.lives[p.id]
+        for _ in range(12):
+            v.apply(p, L, {"what": "", "loud": "normal", "hours": .5, "thought": "", "aim": "", "remember": "", "feel": None, **c})
+            t = p.t + .02 if L.gen is None or not v.legs[p.id] else v.legs[p.id][-1][0] + .02
+            while L.gen is not None and p.t < t + 1e-6:
+                v.turn(p, L)
+            if stop() or L.gen is None:
+                break
+            v.hold(p, L, t)
+    q.bleed = 6.0
+    insist(a, {"do": "tend", "who": "Torvald"}, lambda: not q.bleed)
+    must(not q.bleed, "somebody who is interrupted all the time never gets a wound bound")
+    q.grip = {b.id: 9.0}
+    q.t = max(q.t, 1.0)
+    insist(q, {"do": "struggle", "who": None}, lambda: bool(tries))
+    must(tries, "somebody who is interrupted all the time never gets to struggle")
     return bad
 
 

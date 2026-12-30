@@ -52,7 +52,7 @@ Agreed, not started.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
 - **Seeing a dead friend changes how people feel** (Combat, #149): They notice and remember a body, and it is up to Qwen what they make of it. It does not yet change their mood or their health, and nobody gets ill from a body that is left lying.
 
-## Later (7)
+## Later (8)
 
 - **Hundreds of people or more** (Engine, #16): Shared routes, cheaper eyesight for routine work, and higher daily limits on talks.
 - **Let unrelated people run ahead separately** (Qwen, #17): Fills more slots than finishing each day together.
@@ -61,6 +61,7 @@ Agreed, not started.
 - **Missing pictures** (Art, #22): Later buildings (sheet 10), workshop furniture (sheet 17) and four ruins.
 - **Send positions, weather and animals to the TV** (TV viewer, #23): Offered to the TV viewer's Claude. You decide.
 - **Villagers write their own small routines** (Minds, #133): While thinking things over, a villager could write down a rule for themselves, such as what to do when raiders come, and follow it at once without thinking first. To be designed together.
+- **A second kind of world: climb the floors and beat the bosses** (World, #161): Inspired by Sword Art Online. Everyone starts at the edge of the map, pushes civilization further in, fights monsters and beats a boss on each floor. A mix of simple monsters, ones Qwen thinks for, and special ones whose AI can call set routines. Start with one basic floor and one boss, once combat is solid. Design it with the user first.
 
 ## Waiting for the owner (7)
 
@@ -74,7 +75,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (111)
+## Built (112)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -187,3 +188,4 @@ These work, and wait for the owner to try them or decide something.
 - **"The north wall" means the wall** (World, #158)
 - **Things on the dead stay there** (World, #159)
 - **Builders no longer wall themselves in** (World, #160)
+- **Binding wounds and breaking free work in a crowd** (Combat, #162)

@@ -184,6 +184,7 @@ The rules are in `sim/eyes.py`. They only add facts that anybody standing there 
 A rough first version. The rules are in `sim/arms.py`, the castle layout in `sim/castle.py`.
 - **Weapons:** sword, axe, spear, club, bow, shield and armour. Each has its own damage. They can be made in the workshop, given, taken and picked up from the ground. In a new village only the hunter has a bow and the fighter a spear and shield.
 - **Wounds:** blades and arrows make people bleed for hours unless somebody binds the wound (`tend`). People can bleed to death.
+- **Interrupted in a fight:** whoever chooses the same thing again (binding, struggling, tying, freeing, locking up) goes on with it instead of starting over (`AGAIN` in `sim/drive.py`).
 - **Bows** reach 23 steps and need a clear view. Whoever stands behind an arrow slit or wall is hard to hit.
 - **Arrows are counted.** A full quiver holds 24. Every shot uses one, and about two in three misses lie on the ground, where anybody can pick them up. The workshop makes 20 an hour, and a new bow comes with 10. Archers are told how many they have left.
 - **Gates** can be barred, opened and hacked down. More people with axes are faster.
@@ -327,3 +328,11 @@ Design goal for every stage:
 - Pace while you're in the world: normal speed whenever you are talking or something is happening near you. When your character is working through the orders you queued, time runs fast, and drops back to normal by itself if someone comes to speak to you, danger turns up, or an order goes wrong. People far from you think less often during the fast parts, so Qwen can keep up.
 - Step into anyone: take over a specific person's body, read their thoughts and memories, steer them or control them fully, then hand them back to Qwen. Open question: do they remember it as their own choice, or feel that something strange came over them?
 - Composable people and equipment: a plain body for each race, with clothes, armour and tools drawn on top as layers, matching what each person actually owns and wears. Hold off on the elf, dwarf and orc people sheets until then, since they would be redone as layers.
+
+## Later idea: a world of floors and bosses
+Inspired by Sword Art Online. To be designed with the user before anything is built.
+- Everyone starts at the edge of the map. The goal is to push further in, build out civilization on the way, fight monsters and beat the boss of each floor, up to the last one.
+- A mix of enemies: simple ones that don't think, ones Qwen thinks for, and special ones whose AI can call set routines.
+- Open question: whether it replaces the main world or is a second kind of world on the same engine. Suggestion: a second kind, since the goblins are already simple enemies to build on.
+- First version: a very basic map with one floor and one boss, with its own look. It needs good combat and more monsters first.
+- It should be fun to generate and to watch, not only to play.

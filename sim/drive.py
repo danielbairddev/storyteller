@@ -37,6 +37,7 @@ PATIENCE = .9  # village hours somebody waits for the player to answer
 REACH = {"quiet": 2.2, "normal": 8, "shout": 32}
 HOW_FAR = re.compile(r" The [^.]{1,40} is \d+% done, [^.]*\.")
 WORK = {"farm": "working the fields", "forage": "gathering wild food", "fish": "fishing", "hunt": "hunting", "wood": "cutting wood", "build": "building", "craft": "working in the workshop", "mine": "breaking ore", "watch": "keeping watch", "explore": "exploring", "try": "trying something out"}
+AGAIN = {"struggle", "tend", "tie", "free", "lock"}  # choosing one of these again goes on with it instead of starting over, since news comes faster in a fight than any of them takes
 LASTING = {*WORK, "rest", "join", "play"}  # what people go on with when a new day begins
 LOW = 5  # days of food in the granary below which people start to worry
 NEEDS_WHO = {"join", "give", "teach", "court", "hit", "stop", "run", "tie", "lock", "free", "kill", "shoot", "rob", "trade"}
@@ -500,7 +501,8 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         if not c:
             self.log.append({"k": "miss", "t": round(p.t, 2), "who": p.id})
             c = {"do": "on" if L.held else "rest", "hours": .5, "who": None, "what": "", "loud": "normal", "thought": "", "aim": "", "remember": "", "feel": None}
-        if c["do"] == "on" and L.held:
+        again = self.same_again(p, L, c)
+        if (c["do"] == "on" or again) and L.held:
             self.came_of(p, L, p.t, "carried on with what they were doing")
         elif L.held and c["do"] != "say":
             self.came_of(p, L, p.t, "left it unfinished")
@@ -508,9 +510,9 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         L.act = L.mark
         if c["do"] not in GRIPS:
             self.loosen_grip(p, p.t, self.named(c["who"]) if c["do"] == "free" else None)
-        if c["do"] == "on" and L.held:
+        if (c["do"] == "on" or again) and L.held:
             self.answered(p, p.t)
-            self.resume(p, L)
+            self.resume(p, L, again)
             return
         to = self.named(c["who"]) if c["do"] == "say" else None
         if to and not ((M := self.lives.get(to.id)) and M.listen and p.id in M.listen):  # they are off to talk to somebody else, so whoever spoke to them needn't stand waiting
@@ -525,6 +527,14 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             return
         L.doing, L.gen = c["do"], self.set_out(p, L, c)
         self.turn_at(p, L)
+
+    def same_again(self, p, L, c):
+        """Whether they chose the very thing they were just doing, to the same person, and nothing has moved them since."""
+        h = L.held
+        was = h and h.get("choice")
+        if not was or c["do"] not in AGAIN or was["do"] != c["do"] or (c["do"] != "struggle" and self.named(was["who"]) is not self.named(c["who"])):
+            return False
+        return bool(self.captive(p, p.t)) == (c["do"] == "struggle") and math.hypot(p.x - h["from"][0], p.y - h["from"][1]) <= 1.2
 
     @staticmethod
     def reason(h):
@@ -624,16 +634,16 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             p.x, p.y, p.t = x, y, t
         L.gen, L.job = None, ""
 
-    def resume(self, p, L):
+    def resume(self, p, L, again=False):
         """Go on with what was broken off, unless they have moved away from it."""
         h, L.held = L.held, None
-        if self.captive(p, p.t) or math.hypot(p.x - h["from"][0], p.y - h["from"][1]) > 1.2:
+        if self.captive(p, p.t) and not again or math.hypot(p.x - h["from"][0], p.y - h["from"][1]) > 1.2:
             h["gen"].close()
             self.mull(p, L)
             return
         for l in h["rest"]:
             l = list(l)
-            l[0], l[1] = round(p.t, 3), round(p.t + l[1] - l[0], 3) if l[2] == "walk" else round(max(p.t + .05, l[1]), 3)
+            l[0], l[1] = round(p.t, 3), round(p.t + l[1] - l[0], 3) if l[2] == "walk" or again else round(max(p.t + .05, l[1]), 3)
             self.legs[p.id].append(l)
             p.t = l[1]
         p.x, p.y = h["to"]

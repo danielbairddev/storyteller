@@ -1439,6 +1439,24 @@
    "note": "The castle's overseer was shut inside a corner tower for hours and nobody noticed. Builders now stand where they can still get away, and whoever is shut in climbs out. People are also told which walls are finished.",
    "stage": 3,
    "updated": "2026-12-29"
+  },
+  {
+   "id": 161,
+   "status": "later",
+   "area": "World",
+   "title": "A second kind of world: climb the floors and beat the bosses",
+   "note": "Inspired by Sword Art Online. Everyone starts at the edge of the map, pushes civilization further in, fights monsters and beats a boss on each floor. A mix of simple monsters, ones Qwen thinks for, and special ones whose AI can call set routines. Start with one basic floor and one boss, once combat is solid. Design it with the user first.",
+   "stage": 4,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 162,
+   "status": "built",
+   "area": "Combat",
+   "title": "Binding wounds and breaking free work in a crowd",
+   "note": "In a busy fight, something new happened before anybody could finish binding a wound or breaking free, and each try started from zero. In one siege somebody died that way while a friend kept trying. Choosing the same thing again now carries on with it.",
+   "stage": 3,
+   "updated": "2026-12-29"
   }
  ]
 }
