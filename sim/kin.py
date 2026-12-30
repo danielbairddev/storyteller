@@ -233,6 +233,8 @@ class Kin:
         ready = [b for b in self.buildings if b["kind"] in self.HOMES and b["p"] >= 1 and b["id"] not in lives]
         need = []
         for h, folk in lives.items():
+            if self.drive and self.buildings[h]["kind"] not in self.HOMES:  # settlers without a roof have to build one themselves
+                continue
             grown = [p for p in folk if not p.child]
             for p in grown:
                 q = self.by_id(p.partner) if p.partner else None
@@ -262,12 +264,13 @@ class Kin:
     def clear_ground(self, w, d, near, far, side=None, beside=None):
         """An open patch big enough to build or plant on, close to the village, with nothing solid in the way."""
         from world import GRASS, EARTH, FIELD
-        solid = {"oak", "birch", "pine", "dead tree", "rocky outcrop", "boulder", "standing stones", "fallen arch", "ruined wall"}
+        solid, lines = {"oak", "birch", "pine", "dead tree", "rocky outcrop", "boulder", "standing stones", "fallen arch", "ruined wall"}, {b["id"] for b in self.buildings if (b.get("plan") or {}).get("form") == "line"}
         fields = {(f["x"], f["y"]) for f in self.fields}
         def fits(x, y, fire=11):
             return (3 < x and x + w < 172 and 4 < y and y + d < 126
                     and not any(self.terrain[j][i] not in (GRASS, EARTH) or (i, j) in fields for j in range(y - 1, y + d + 2) for i in range(x - 1, x + w + 1))
-                    and not any(b["x"] - 3 < x + w and x < b["x"] + b["w"] + 3 and b["y"] - 4 < y + d and y < b["y"] + b["d"] + 4 for b in self.buildings)
+                    and not (lines and any(not self.cost[j][i] for j in range(y - 1, y + d + 2) for i in range(x - 1, x + w + 1)))
+                    and not any(b["id"] not in lines and b["x"] - 3 < x + w and x < b["x"] + b["w"] + 3 and b["y"] - 4 < y + d and y < b["y"] + b["d"] + 4 for b in self.buildings)
                     and math.hypot(x + w / 2 - self.fire[0], y + d / 2 - self.fire[1]) >= fire
                     and not any(self.objects[i]["k"] in solid and self.changed.get(i) != "tree stump" for j in range(y - 1, y + d + 2) for i in [n for c in range(x - 1, x + w + 1) for n in self.obj_at.get(j * 176 + c, ())])
                     and self.route((int(self.fire[0]), int(self.fire[1]) + 2), (x + w // 2, y + d + 1)) is not None)
@@ -309,6 +312,8 @@ class Kin:
 
     def more_fields(self, t):
         """Before each spring, new ground is marked for clearing if there are more mouths than the fields can feed."""
+        if self.drive and not self.fields:  # where there is no field at all, somebody has to think of it
+            return
         want = 8.7 * self.need() * (.9 if self.can("manure") else 1)
         while len(self.fields) < want and self.total_food() < 40 * self.need():
             at = self.clear_ground(8, 6, 16, 50, lambda x, y: x < self.world["river"][y] - 14)

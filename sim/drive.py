@@ -17,12 +17,14 @@ import time
 import goals
 from goals import Goals
 from knowhow import SKILLS, TREE
+from design import Design
 from digest import MANY, Digest
 from force import FORCE, GRIPS, Force, RULES as FORCE_RULES
+from labels import NEEDS, Labels
 from lay import DIRECTION, WAYS, Lay, way
 from mind import FEEL, OWN_SECRET, SEASONS, spoken, text
 from pack import ABOUT_FOOD
-from structures import NAMES, STRUCTURES
+from structures import NAMES, STRUCTURES, form_of
 from repute import Repute
 from peoples import RACES, TONGUES, hears
 
@@ -64,8 +66,8 @@ What the choices for "do" mean:
 - say: speak aloud. "who" is one name, or "everyone" for all in earshot. "what" is only the exact words, 1-2 short sentences. "loud" is quiet (only right beside you), normal, or shout (heard across the village)
 - join: stay with "who" and help with whatever they do. If you want them to come with you instead, say so to them
 - go: walk somewhere, or look for somebody. "what" is anything you can see or know the way to, or a direction and how far, such as "the forest to the north" or "30 steps east". "who" is the person you are looking for
-- farm, forage, fish, hunt, wood, craft, watch, explore: do that work. The food you forage, fish or hunt goes into what you carry, and the others only get to eat it if you put it in the granary or give it to them. With craft, "what" can be a basket or a backpack, which lets you carry more. try: follow up something odd you noticed
-- build: work on something that is being built, or start something new. "what" names it and where it goes, such as "a hall beside the granary" or "a bench by the well". You can build: @BUILD@. Anyone may start one, for any reason. Big ones need many hands, so get others to join
+- farm, forage, fish, hunt, wood, craft, watch, explore: do that work. "what" says exactly what you work on. Every tree, bush and plot has its own number: name the ones you want, in your order, with its kind and number, and for a plot what to do there. With null you take whatever is closest. The food you forage, fish or hunt goes into what you carry, and the others only get to eat it if you put it in the granary or give it to them. With craft, "what" can be a basket or a backpack, which lets you carry more. try: follow up something odd you noticed
+- build: work on something that is being built, or start something new. "what" says what it is and where it goes. It can be anything made of walls, floors and furniture, a room added to a building that stands, or one of these: @BUILD@. Whoever starts it decides its size, shape and materials, and is asked about that next. For something half done, "what" is its name and number. Every missing block has a number too: add the ones you want to put up, in your order, by part and number, or leave them out and take whatever comes next. Nobody says such numbers aloud. Anyone may start one, for any reason. Big ones need many hands, so get others to join
 - use: do something with a thing close to you, or one you name in "what". To write something down for others to read, put it after a colon: "notice board: meeting at the fire"
 - eat: sit down to a proper meal, for the company or because you are hungry. rest: sit or lie down where you are. play: have fun
 - give: hand "who" something you carry. take: load up from the granary to carry with you. put: leave what you carry in the granary. For these "what" says what and how much, such as "two days of food" or "firewood", and "at home" if you mean your own shelves. count: see how full the granary is. teach: teach "who"
@@ -79,6 +81,8 @@ Reply with one JSON object and nothing else:
 class Life:
     """What somebody is in the middle of today."""
     past = ()  # what is about to be boiled down
+    just = again = ()  # what the last question was about, and what has to be put to them once more because that answer came to nothing
+    unread, missed = False, 0  # something was said to them that they haven't thought about yet; answers in a row that made no sense
     def __init__(self, auto):
         self.auto = auto          # too small, too ill or too new here to decide for themselves
         self.gen = None           # the action being carried out
@@ -100,7 +104,7 @@ class Life:
         self.choice, self.until = None, 0.0  # what they chose to do, and until when
 
 
-class Drive(Goals, Force, Lay, Digest, Repute):
+class Drive(Goals, Force, Lay, Digest, Repute, Design, Labels):
     drive, lives, line, convs = False, None, None, None
     window = .5  # village hours the others may run ahead of someone who is still making up their mind
 
@@ -130,7 +134,7 @@ class Drive(Goals, Force, Lay, Digest, Repute):
             if i not in self.lives and self.by_id(i).alive:
                 self.lives[i] = L
         while True:
-            while self.line and self.line[0][3] != self.lives[self.line[0][2]].token:
+            while self.line and (self.line[0][2] not in self.lives or self.line[0][3] != self.lives[self.line[0][2]].token):  # whoever died before midnight may still be in there
                 heapq.heappop(self.line)
             self.let_dead_go()
             if self.host:
@@ -162,8 +166,8 @@ class Drive(Goals, Force, Lay, Digest, Repute):
             if not self.line or self.line[0][0] != when:
                 continue
             _, _, pid, token = heapq.heappop(self.line)
-            p, L = self.by_id(pid), self.lives[pid]
-            if L.token != token or not p.alive:
+            p, L = self.by_id(pid), self.lives.get(pid)
+            if not L or L.token != token or not p.alive:
                 continue
             self.close_talks(when)
             if L.listen and self.answering(L):  # they can see the player is about to say something
@@ -283,7 +287,7 @@ class Drive(Goals, Force, Lay, Digest, Repute):
             L.done = True
         elif L.aside:  # they are done before they have made up their mind, so now they stand there thinking
             L.aside = False
-        elif L.held and not L.urgent:
+        elif L.held and not L.urgent and not L.unread:
             self.resume(p, L)
         else:
             self.mull(p, L)
@@ -303,15 +307,28 @@ class Drive(Goals, Force, Lay, Digest, Repute):
         L.asks += 1
         self.host.spawn(self.ask_one, p, L, L.asks)
 
+    def at_once(self, p, c):
+        """Whether what they chose is over in a moment, so that whatever else has happened can wait for it."""
+        if not c or c["do"] not in ("say", *FORCE):
+            return False
+        who, t = self.named(c["who"]), self.host.now if self.host else p.t
+        return c["do"] != "say" or not who or math.dist(self.at(who, t)[:2], self.at(p, t)[:2]) < REACH["normal"]
+
+    def ask_again(self, p, L):
+        """Their answer is no use, so they are asked once more: about the same things, and about whatever has happened since."""
+        L.again, L.asked, L.late = L.just, None, None
+        if self.host:
+            self.wonder_what(p, L)
+
     def make_up_mind(self, p):
         """The world has gone as far as it can without p's answer. The others who are still thinking were asked in the meantime."""
         L = self.lives[p.id]
         got = self.model.collect(L.asked)
-        if L.late and not (got and got["do"] in ("say", *FORCE)):  # something else happened while they were thinking
+        if L.late and not self.at_once(p, got):  # something else happened while they were thinking
             if L.late > p.t + .005:
                 self.legs[p.id].append([round(p.t, 3), round(L.late, 3), "stand", [round(p.x, 2), round(p.y, 2)], "Making up their mind"])
                 p.t = L.late
-            L.asked, L.late = None, False
+            self.ask_again(p, L)
             return
         self.apply(p, L, got)
 
@@ -353,17 +370,15 @@ class Drive(Goals, Force, Lay, Digest, Repute):
         if self.host.now > p.t + .005:
             self.legs[p.id].append([round(p.t, 3), round(self.host.now, 3), "stand", [round(p.x, 2), round(p.y, 2)], "Making up their mind"])
             p.t = self.host.now
-        if L.late and not (got and got["do"] in ("say", *FORCE)):  # something else happened in the meantime
-            L.late = False
-            self.wonder_what(p, L)
+        if L.late and not self.at_once(p, got):  # something else happened in the meantime
+            self.ask_again(p, L)
             return
         self.apply(p, L, got)
 
     def apply_aside(self, p, L, c):
         """They made up their mind while they were busy. Either they carry on, or they break off now."""
-        if L.late and not (c and c["do"] in ("say", *FORCE)):
-            L.late = False
-            self.wonder_what(p, L)
+        if L.late and not self.at_once(p, c) or self.nonsense(L, c):
+            self.ask_again(p, L)
             return
         if c and c["do"] != "on":
             self.hold(p, L, self.host.now)
@@ -391,8 +406,16 @@ class Drive(Goals, Force, Lay, Digest, Repute):
         if f and self.named(f["who"]) and self.named(f["who"]) is not p and f["by"]:
             self.warm(p, self.named(f["who"]), f["by"], f["why"], t)
 
+    @staticmethod
+    def nonsense(L, c):
+        """No usable answer to something that has just happened. It is put to them again, but not for ever."""
+        L.missed = 0 if c else L.missed + 1
+        return bool(L.just) and 0 < L.missed < 3
+
     def apply(self, p, L, c):
         """They have made up their mind."""
+        if self.nonsense(L, c):
+            return self.ask_again(p, L)
         L.asked = None
         L.mull = L.urgent = L.late = L.aside = False
         if not c:
@@ -445,7 +468,7 @@ class Drive(Goals, Force, Lay, Digest, Repute):
         L.news.append(what)
         if not urgent or L.auto or not p.alive:
             return
-        L.urgent = True
+        L.urgent = L.unread = True
         if L.mull:
             if self.host or L.asked is not None:
                 L.late = max(L.late or 0, t)
@@ -635,7 +658,7 @@ class Drive(Goals, Force, Lay, Digest, Repute):
             do += ["forage", "fish", "wood", "take"]
             if self.pack(p):
                 do.append("put")
-            if self.wood > 6 and (self.site() or p.age >= 13):
+            if (self.wood > 6 or any(b.get("stock", 0) > 3 for b in self.buildings if b["p"] < 1)) and (self.site() or p.age >= 13):
                 do.append("build")
         if p.age >= 13:
             do += ["hunt", "craft", "watch", "explore", "count"]
@@ -657,7 +680,8 @@ class Drive(Goals, Force, Lay, Digest, Repute):
         sees = sorted(self.near(p.x, p.y, t, 24, (p.id,)), key=lambda q: math.hypot(q[1] - p.x, q[2] - p.y))
         for n in L.news:
             self.jot(L, t, n)
-        just, L.news = L.news, []
+        just = L.just = [*L.again, *L.news]
+        L.news, L.again, L.unread = [], (), False
         do = self.choices(p, L, t, sees)
         se, d, stages = self.season, self.day % 24 + 1, [f["stage"] for f in self.fields]
         doing = lambda q: self.short(next((l[4] for l in reversed(self.legs[q.id]) if l[0] <= t), "standing about")) if self.legs.get(q.id) else "standing about"
@@ -667,9 +691,11 @@ class Drive(Goals, Force, Lay, Digest, Repute):
         off = lambda b: math.hypot(b["x"] + b["w"] / 2 - p.x, b["y"] + b["d"] - p.y)
         sites = [b for b in self.buildings if b["p"] < 1 and (b["id"] == p.site or off(b) < 14)]
         if all(math.hypot(f["x"] - p.x, f["y"] - p.y) > 14 for f in self.fields):
-            land = []
-        building = "Being built: " + "; ".join(f"a {b['kind']}, {round(b['p'] * 100)}% done, {round(off(b))} steps from you" for b in sites) + "." if sites else ""
-        out.append(f"NOW: day {d} of 24 of {SEASONS[se]}. {self.weather['sky'].capitalize()}, {self.weather['temp']} degrees. {'The fields: ' + ', '.join(land) + '. ' if land else ''}Firewood and timber: {'almost none' if self.wood < 12 else 'some' if self.wood < 50 else 'plenty'}. {building}"
+            land = [] if self.fields or p.age < 13 else ["there are none yet. Somebody has to mark one out, which counts as building"]
+        elif self.fields:
+            land = self.plots_near(p)
+        building = "Being built: " + "; ".join(f"{b['kind']} {b['id']}{' (designed by ' + ('you' if b['by'] == p.id else self.by_id(b['by']).name) + ')' if b.get('plan') else ''}, {round(b['p'] * 100)}% done, {self.how_far(b)}, {f'timber for {int(b["stock"])} blocks lies there' if b.get('stock', 0) >= 1 else 'no timber there'}, {round(off(b))} steps from you" for b in sites) + "." if sites else ""
+        out.append(f"NOW: day {d} of 24 of {SEASONS[se]}. {self.weather['sky'].capitalize()}, {self.weather['temp']} degrees. {'The fields: ' + '; '.join(land) + '. ' if land else ''}Firewood and timber: {'almost none' if self.wood < 12 else 'some' if self.wood < 50 else 'plenty'}. {building}"
                    + (f" Food is running short: the granary was down to {p.stores[0]} days of it when you last heard." if p.stores and p.stores[0] < LOW else ""))
         fed = self.last_meal(p, t)
         out.append(f"You are {self.place_name(p.x, p.y)}{self.whereabouts(p)}. You feel {'ill' if p.ill else self.look_of(p)}{', and very hungry' if p.hunger > 45 else ', and hungry' if p.hunger > 15 else ''}.{fed} {self.carrying(p, True)}" + (f" Your next step was going to be: {p.aim}." if p.aim else ""))
@@ -680,7 +706,12 @@ class Drive(Goals, Force, Lay, Digest, Repute):
         near = self.close_by(p)
         if near:
             out.append("Close to you: " + "; ".join(f"{k} ({v})" for k, v in near.items()) + ".")
-        old = L.diary[:len(L.diary) - len(just)] if just else L.diary
+        old, new = [], list(just)
+        for a, w in reversed(L.diary):
+            if w in new:
+                new.remove(w)
+            else:
+                old.insert(0, (a, w))
         old = [*L.past[-MANY:], *old]
         if old:
             out.append("TODAY SO FAR:\n" + "\n".join(f"- ({self.back(t - a)}) {w}" for a, w in old))
@@ -825,16 +856,41 @@ class Drive(Goals, Force, Lay, Digest, Repute):
             L.job = ""
             yield from self.pause(p, .05, "stand", "Checking their load")
             return "You can't carry any more, so there is no point in gathering food. Put some of it in the granary, eat it or give it away first."
-        if job == "build" and not (why or "").startswith("helping "):
-            no = self.choose_site(p, (why or "").lower())
-            if no:
-                L.job = ""
-                yield from self.pause(p, .05, "stand", "Thinking about where to build")
-                return no
+        words, laid, p.did_what, p.part, p.only = (why or "").lower(), "", [], None, None
+        no = self.aim_at(p, job, words) if job in ("farm", "forage", "fish", "wood", "hunt") and not words.startswith("helping ") else ""
+        if job == "build" and not words.startswith("helping "):
+            no, new = self.plan_site(p, words)
+            old = None if no or new else self.buildings[p.site]
+            if new:
+                drawn = yield from self.draw_up(p, L, new["kind"], why, new["at"], new["form"])
+                no = self.start_site(p, new, drawn)
+                if not no and new["form"] != "field" and (changed := self.buildings[p.site].pop("changed", "")):
+                    laid = changed + " "
+                if not no and new["form"] == "field":  # what comes next is clearing it
+                    job, laid = "farm", f"You marked out a new field, {p.laid}. "
+                    L.job, p.aimed = job, {"at": (self.fields[-1]["x"], self.fields[-1]["y"]), "do": "clear"}
+            elif old:
+                if not old.get("by") and form_of(old["kind"]) == "house" and not old.get("placed") and p.age >= 13:  # it was only talked about so far, so the first builder decides what it will be like
+                    self.redraw(p, old, (yield from self.draw_up(p, L, old["kind"], why, None, "house")))
+                p.part, no = self.part_of(words), self.pick_blocks(p, self.buildings[p.site], words)
+        if no:
+            L.job = ""
+            yield from self.pause(p, .05, "stand", "Thinking about where to build" if job == "build" else "Looking around")
+            return no
+        end, t = max(end, p.t + 1) if job == "build" or laid else end, p.t
+        mine = getattr(p, "only", None) if job == "build" else (p.aimed or {}).get("only")
+        if mine:  # whatever they chose by number gets done, as long as it isn't more than half a day's work
+            end = max(end, p.t + min(6, .8 + len(mine) * {"build": .4, "wood": 3}.get(job, 1.2)))
         low = "that's what they decided on"
         while p.t < end - .2:
             stages = [f["stage"] for f in self.fields]
-            kind = ("harvest" if 3 in stages else "plant" if self.season == 0 and 0 in stages else "tend" if (1 in stages or 2 in stages) and self.season < 3 else "clear") if job == "farm" else job
+            kind = ("harvest" if 3 in stages else "plant" if self.season == 0 and 0 in stages else "clear" if self.season == 0 and 5 in stages else "tend" if (1 in stages or 2 in stages) and self.season < 3 else "clear") if job == "farm" else job
+            if job == "farm" and (p.aimed or {}).get("do"):
+                kind = p.aimed["do"]
+            if job == "farm" and (plots := self.plots_left(p)) is not None:
+                if not plots:
+                    break
+                kind = NEEDS[self.fields[plots[0]]["stage"]]
             before = p.t
             if kind == "try" and p.plan is None:
                 p.plan = {"do": "try", "who": None, "about": why or "", "until": self.day, "tries": 0}
@@ -846,20 +902,36 @@ class Drive(Goals, Force, Lay, Digest, Repute):
                 break
         if job == "try":
             p.plan = None
-        L.job = ""
+        L.job, p.aimed, did = "", None, self.what_was_done(p)
+        some = " ".join("You " + how + " " + self.listed(q) + "." for how, q in did.items())
+        if job == "build" and p.site is not None and p.site < len(self.buildings):
+            b = self.buildings[p.site]
+            some += f" The {b['kind']} is " + ("finished." if b["p"] >= 1 else f"{round(b['p'] * 100)}% done, {self.how_far(b)}.") + (f" {self.before_roof(b)}" if (p.part or [0])[0] == "roof" and self.before_roof(b) else "")
+        p.part = p.only = None
         if n:
-            return f"You spent about {max(1, round(p.t - t))} hour{'s' if round(p.t - t) > 1 else ''} {WORK[job]}." + (self.sew(p, why, p.t - t) if job == "craft" else self.brought(p) if job in ("forage", "fish", "hunt") else "")
+            return laid + f"You spent about {max(1, round(p.t - t))} hour{'s' if round(p.t - t) > 1 else ''} {WORK[job]}." + (" " + some.strip() if some else "") + (self.sew(p, why, p.t - t) if job == "craft" else self.brought(p) if job in ("forage", "fish", "hunt") else "")
         if p.t < t + .05:
             yield from self.pause(p, .1, "stand", "Looking for something to do")
         if job == "build" and self.wood < 8:
             return "There is no timber left to build with. Somebody has to cut wood first."
-        return f"You tried {WORK[job]}, but there was nothing you could do."
+        return laid + f"You tried {WORK[job]}, but there was nothing you could do."
+
+    @staticmethod
+    def listed(q):
+        """2 oaks and a birch"""
+        def some(k, n):
+            if n == 1:
+                return f"{'an' if k[0] in 'aeio' else 'a'} {k}"
+            head, of, rest = k.partition(" of ")
+            return f"{n} {head[:-1] + 'ie' if head.endswith('rry') else head}{'es' if head.endswith(('sh', 'ch')) else 's'}{of}{rest}"
+        w = [some(k, n) for k, n in sorted(q.items(), key=lambda q: -q[1])[:4]]
+        return " and ".join(([", ".join(w[:-1])] if w[:-1] else []) + w[-1:])
 
     def act_on(self, p, L, c, who, end):
         yield from self.pause(p, .1, "stand", "Standing about")
 
     def act_say(self, p, L, c, who, end):
-        L.quick, loud, far = True, c["loud"], REACH[c["loud"]]
+        loud, far = c["loud"], REACH[c["loud"]]
         if who is p:
             who = None
         if who and not who.alive:
@@ -874,6 +946,7 @@ class Drive(Goals, Force, Lay, Digest, Repute):
                 return f"You wanted to talk to {who.name} but couldn't find them."
             if how == "sleep" and loud != "shout":
                 return f"{who.name} is asleep."
+        L.quick = True  # nothing interrupts them while they speak, only on the way there
         long, how = .015 + .0004 * len(c["what"]), ("Shouting to " if loud == "shout" else "Talking with " if who else "Speaking to ") + (who.name if who else "everyone in earshot")
         now = min(long, self.beat() * .3) if self.host else long  # with somebody watching, the words are heard as soon as they start speaking
         yield from self.pause(p, now, "talk", how)
@@ -883,7 +956,7 @@ class Drive(Goals, Force, Lay, Digest, Repute):
             self.gave_word(p, q, c["what"], p.t, g)
         yield from self.pause(p, min(long - now, self.beat() * 4) if self.host else 0, "talk", how)
         waiting = {q.id for q in asked if self.yours_now(q) and (q is who or len(asked) == 1) or (M := self.lives.get(q.id)) and (M.mull or M.urgent)}
-        if waiting:
+        if waiting and not L.unread:  # there may be something waiting for them already
             L.listen = waiting
             yield
         return f'You said to {who.name if who else "everyone in earshot"}: "{c["what"]}"'
@@ -912,8 +985,8 @@ class Drive(Goals, Force, Lay, Digest, Repute):
             L = self.lives.get(q.id)
             tired = False
             if L and q in asked:
-                L.spoken = [s for s in L.spoken if t - s < 1.5] + [t]
-                tired = len(L.spoken) > 9  # nobody talks for ever
+                L.spoken = [s for s in L.spoken if t - s < 1.5] + ([] if self.yours_now(p) else [t])
+                tired = len(L.spoken) > 9 and not self.yours_now(p)  # nobody talks for ever, but the player is always heard
             self.strike(q, t, f'{p.name} {verb} to {"you" if q is who else who.name if who else "everyone"}: "{got[q.id]}"', q in asked and not tired, {"who": p.id, "to": who.id if who else None, "say": got[q.id], "loud": loud, "thought": thought, "in": tongue if got[q.id] != words else None}, stop=q is who)
             self.pick_up(q, tongue, .012, t)
             if level >= .7:
@@ -948,12 +1021,19 @@ class Drive(Goals, Force, Lay, Digest, Repute):
             self.log.append({"k": "talk", "t": round(c["lines"][0]["t"], 3), "t1": round(c["t1"], 3), "at": c["at"], "kind": "gathering" if len(c["who"]) > 3 else "talk", "about": "", "who": c["who"], "heard": sorted(c["heard"] - set(c["who"])), "lines": c["lines"], "after": []})
 
     def act_join(self, p, L, c, who, end):
+        M, long = self.lives.get(who.id), end - p.t
+        if M and M.job == "build" and who.site is not None and self.buildings[who.site]["p"] < 1 and p.age >= 8 and not any(q.grip for q in self.alive()):  # straight to the site, since builders walk to and fro
+            p.site, b = who.site, self.buildings[who.site]
+            L.job = "build"
+            got = yield from self.labour(p, L, "build", p.t + max(long, 1.5), f"helping {who.name}")
+            L.job = ""
+            return f"You helped {who.name} build the {b['kind']}. " + got.replace("You spent", "It took you", 1).replace(" building.", ".", 1)
         if not (yield from self.walk_up(p, who, 5, f"Going over to join {who.name}")):
             return f"You couldn't find {who.name}."
         held = next((q for q in self.alive() if q is not p and p.id not in q.grip and q.grip.get(who.id, 0) > p.t), None)
         if held and not self.captive(p, p.t):  # joining somebody who has hold of a person means lending a hand
             return (yield from self.act_stop(p, L, c, held, end))
-        t, helped = p.t, []
+        t, helped, end = p.t, [], max(end, p.t + min(1, long))  # the way there doesn't count
         while p.t < end and who.alive:
             if self.yours_now(who):
                 if not (yield from self.trot(p, who, 3.4, f"Going with {who.name}")):
@@ -976,7 +1056,8 @@ class Drive(Goals, Force, Lay, Digest, Repute):
             else:
                 yield from self.pause(p, .08, "stand", f"With {who.name}")
         M = self.lives.get(who.id)
-        idle = f". {who.name} wasn't working on anything" if M and not M.job and not self.yours_now(who) else ""
+        both = M and M.doing == "join" and M.choice and M.choice["who"] == p.name
+        idle = f". {who.name} had come along with you as well, so neither of you began anything" if both and not self.yours_now(who) else f". {who.name} wasn't working on anything" if M and not M.job and not self.yours_now(who) else ""
         return f"You went along with {who.name} for about {max(1, round(p.t - t))} hour{'s' if round(p.t - t) > 1 else ''}{', helping with ' + ' and '.join(helped) if helped else idle}. You are now {self.place_name(p.x, p.y)}."
 
     def find_place(self, p, name):

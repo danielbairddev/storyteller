@@ -5,11 +5,11 @@ python3 sim/scenes.py --only rally    just one, or several with commas
 python3 sim/scenes.py --real          whoever isn't part of the setup decides with Qwen (tests the villagers themselves)
 
 Watch them at http://localhost:8420/viewer/tests.html. A new case is one more Scene at the bottom of the list."""
-import argparse, contextlib, concurrent.futures as cf, json, math, os, re, shutil, sys, time, traceback
+import argparse, contextlib, concurrent.futures as cf, fcntl, json, math, os, random, re, shutil, sys, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import goals, model, record
+import goals, model, record, why
 from force import FORCE
-from structures import STRUCTURES, USES
+from structures import STRUCTURES, USES, form_of
 from player import LiveVillage
 from village import DAY, YEAR, Village
 from world import FOREST
@@ -26,10 +26,12 @@ class Scene:
     """now, should: what the page says is going on and what ought to happen. cast: who is there, in steps east and south of the fire.
     setup: what always happens, also when Qwen decides. script: what the others do when it doesn't.
     Both are lists of (when, decision). when: None for straight away, a number for that hour, or a pattern that has to be in what they just noticed. "always" repeats."""
-    def __init__(self, id, title, now, should, cast, hours, checks, setup=None, script=None, built=(), before=None):
+    def __init__(self, id, title, now, should, cast, hours, checks, setup=None, script=None, built=(), before=None, plans=None, free=()):
         self.id, self.title, self.now, self.should, self.cast, self.hours, self.checks = id, title, now, should, cast, hours, checks
         self.setup, self.script, self.built, self.before = setup or {}, script or {}, built, before
-        self.free = [n for n in cast if n not in self.setup]  # these decide for themselves in a real test
+        self.after = free  # these decide for themselves once they have said their lines
+        self.plans = plans or {}  # what they design when nobody asks Qwen
+        self.free = [n for n in cast if n not in self.setup or n in free]  # these decide for themselves in a real test
 
 
 class Cast(model.Model):
@@ -43,6 +45,8 @@ class Cast(model.Model):
     def answer(self, system, prompt, effort, *_):
         if self.real and "KIND:digest" in prompt:
             return model.qwen(system, prompt, effort)
+        if "KIND:design" in prompt:
+            return model.qwen(system, prompt, effort) if self.real else (json.dumps(self.scene.plans.get(re.match(r"YOU ARE (\w+)", prompt)[1], {})), 0)
         if "Your choices now: " not in prompt:
             return model.fake(system, "x " + prompt, effort)
         name = re.match(r"YOU ARE (\w+)", prompt)[1]
@@ -53,6 +57,8 @@ class Cast(model.Model):
         if name not in self.left and self.real:
             return model.qwen(system, prompt, effort)
         todo, wait = self.left.get(name, []), 4
+        if self.real and not todo and name in self.scene.after:
+            return model.qwen(system, prompt, effort)
         if todo:
             when, c = todo[0]
             if when is None or when == "always" or isinstance(when, (int, float)) and p.t >= when - .01 or isinstance(when, str) and re.search(when, news[1] if news else ""):
@@ -63,6 +69,10 @@ class Cast(model.Model):
                     todo.pop(0)
                 return json.dumps(c), 0
             wait = max(.25, min(4, when - p.t)) if isinstance(when, (int, float)) else 4
+        if self.real and news and re.search(r"\bto you:", news[1]):  # whoever has said their lines still answers when somebody talks to them
+            return model.qwen(system, prompt, effort)
+        if "\nYou were in the middle of " in prompt:
+            return json.dumps(do("on")), 0
         return json.dumps(do("rest", hours=wait)), 0
 
 
@@ -90,6 +100,9 @@ class Seen:
         """When they set, changed, finished or dropped a goal."""
         i = self.who(name).id
         return min((r["t"] for r in self.log if r["k"] == "goal" and r["who"] == i and r["change"] in how and r["t"] >= after - .01 and re.search(about, f"{r['what']} {r['for']}".lower())), default=None)
+
+    def designed(self, kind=None):
+        return min((r["t"] for r in self.log if r["k"] == "design" and kind in (None, r["kind"])), default=None)
 
     def event(self, pattern):
         return min((e["t"] for e in self.events if re.search(pattern, e["text"])), default=None)
@@ -162,7 +175,9 @@ def play(scene, real=False, name=None):
     v.digest_day(.1)
     for p in v.alive():  # they have been standing there for a moment, so they can see and hear each other from the start
         v.legs[p.id].append([0, .15, "stand", [round(p.x, 2), round(p.y, 2)], "Standing about"])
-        p.t = .15
+        p.t = .15 if p.name in scene.setup else .3  # whatever sets the scene off comes first, so that nobody has begun something else by then
+        if p.t > .2:
+            v.legs[p.id][-1][1] = .3
     spots = [(p.x, p.y) for p in v.alive()] + [v.fire]
     room = 14 if scene.hours > 4 else 4
     spots += [(v.fire[0] - room, v.fire[1] - room * .7), (v.fire[0] + room, v.fire[1] + room * .7)]
@@ -196,6 +211,9 @@ def told(s, pattern, among=None):
     return min((t for t, n, p in s.asked if (among is None or n in among) and re.search(pattern, p)), default=None)
 
 
+BLANK = {"do": "rest", "hours": .5, "who": None, "what": "", "loud": "normal", "thought": "", "aim": "", "remember": "", "feel": None}
+
+
 def never(t, end=0.0):
     return end if t is None else None
 
@@ -203,7 +221,7 @@ def never(t, end=0.0):
 def saw_it(v):
     """Edda saw Garrick hit Cob yesterday. Nobody else did."""
     by = {q.name: q for q in v.people}
-    v.learn(by["Edda"], by["Garrick"], -20, "hit Cob", f"hit {by['Cob'].id}")
+    v.hears_of(by["Edda"], by["Garrick"], -20, "hit Cob", f"hit {by['Cob'].id}")
 
 
 ABOUT_IT = r"\bhit|hurt|attack|beat|fight|fought|punch|trust|danger|\bcob\b|violen|careful"
@@ -339,7 +357,90 @@ def check_hall(s):
 
 def check_bridge(s):
     b = next((b for b in s.v.buildings if b["kind"] == "bridge"), None)
-    return [("A crossing is marked out", s.event("marks out the ground for a bridge")), ("The bridge is finished", s.event("The bridge is finished")), ("People can walk across it", b and b["p"] >= 1 and all(s.v.cost[y][x] for x in range(b["x"], b["x"] + b["w"]) for y in (b["y"], b["y"] + 1)) and s.event("The bridge is finished") or None)]
+    done, far = s.event("The bridge is finished"), b and b["p"] >= 1 and any((b["x"] + b["w"], y) in s.v.reachable() for y in range(b["y"], b["y"] + b["d"]))
+    return [("Osric asks for a bridge", s.did("Osric", "You said")), ("Somebody draws up a bridge of their own", s.designed("bridge")), ("The crossing is marked out", s.event("marks out the ground for a bridge")), ("The bridge is finished", done), ("People can walk across it", far and done or None)]
+
+
+def check_garden(s):
+    b = next((b for b in s.v.buildings if (b.get("plan") or {}).get("form") == "house"), None)
+    return [("Maren asks for a quiet place", s.did("Maren", "You said")), ("Edric draws it up himself", s.designed()), ("It is not one of the usual buildings", s.designed() if b and b["kind"] not in STRUCTURES else None), ("It has a bench in it", s.designed() if b and any(k == "bench" for k, _ in b["plan"]["inside"]) else None),
+            ("It gets finished", b and s.event(f"The {b['kind']} is finished"))]
+
+
+def check_kitchen(s):
+    b = next((b for b in s.v.buildings if b.get("of") is not None), None)
+    done = b and s.event(f"The {b['kind']} is finished")
+    way = [q for q in ((x, y) for x in range(b["x"], b["x"] + b["w"]) for y in range(b["y"], b["y"] + b["d"])) if q not in s.v.wall and q in s.v.reachable()] if done else []
+    return [("Maren asks for a room", s.did("Maren", "You said")), ("A room is drawn up", s.designed()), ("It is joined to the hall", b and b["from"] or None), ("It gets finished", done), ("People can walk into it", done if len(way) > 3 else None)]
+
+
+def bare(v):
+    """No village at all: grass, a fire, and a pile of supplies that has to do for a granary."""
+    from village import COST
+    from world import EARTH, FIELD, GRASS, ROAD
+    v.terrain[:] = [[GRASS if c in (EARTH, ROAD, FIELD) else c for c in row] for row in v.terrain]
+    v.cost[:] = [[COST[c] for c in row] for row in v.terrain]
+    v.floor, v.wall, v.roof, v.items, v.fields, v.reach, v.flat = {}, {}, {}, [], [], None, None
+    v.paths.clear()
+    v.tiles_of.clear()
+    v.cost[0][0] = 0
+    for b in v.buildings:
+        b.update(x=0, y=0, w=0, d=0, p=1, todo=[], seen=True, pantry=0.0, front=(.5, .5), door=(0, 0), kind="nothing")
+    x, y = int(v.fire[0]) + 5, int(v.fire[1]) - 3
+    v.buildings[6].update(kind="granary", x=x, y=y, w=7, d=3, front=(x + 3.5, y + 3.6))
+    v.place("campfire", int(v.fire[0]), int(v.fire[1]))
+    for k, i in (("grain sacks", 1), ("grain sacks", 2), ("barrel", 3), ("barrel", 4), ("wooden chest", 5)):
+        v.place(k, x + i, y + 1)
+    v.animals = [a for a in v.animals if a["k"] in ("deer", "wolf", "bear", "boar")]
+    v.wood = 400.0
+    v.setup_sight()
+    for p in v.alive():
+        p.home, p.bed = 6, (p.x, p.y)
+        p.story = "You have just arrived in an empty valley with seven others to start a new village. There are no houses and no fields yet, only a fire, a pile of supplies that serves as the granary, and a big stack of timber beside it." + (" The others follow you, and it is up to you to tell them what has to be done." if p.name == "Edda" else " Edda leads you.")
+    v.look_around() if hasattr(v, "look_around") else None
+
+
+def check_found(s):
+    made = [r for r in s.log if r["k"] == "design"]
+    homes = [r["t"] for r in made if r["kind"] == "cottage"]
+    sown = sorted(c[0] for c in s.v.changes if c[1] == "f" and c[3] == 1)
+    ready = sorted(e["t"] for e in s.events if re.search(r"^The .* is finished", e["text"]))
+    other = sorted(r["t"] for r in made if r["kind"] != "field")
+    n = len(s.v.fields)
+    return [("Edda tells everybody what to do", s.did("Edda", "You said")), ("Somebody draws up a house", homes[0] if homes else None), ("Somebody marks out a field", s.designed("field")), (f"At least 6 plots are sown ({len(sown)} of {n})", sown[5] if len(sown) > 5 else None),
+            ("Something is built to the end", ready[0] if ready else None), ("Somebody moves into a house of their own", s.event("into the cottage")), (f"A second building is begun ({len(other)} so far)", other[1] if len(other) > 1 else None)]
+
+
+def half_a_house(v):
+    """A cottage with its floor laid, and nothing else yet."""
+    b = v.lay_out("cottage", 0, beside=(v.fire[0] - 3, v.fire[1] + 9))
+    b["seen"], b["total"], b["stock"], b["placed"] = True, len(b["todo"]), 60.0, 0
+    for j in [j for j in b["todo"] if j[0] == "floor"]:
+        b["todo"].remove(j)
+        v.build_piece(b, j, 0)
+        b["placed"] += 1
+    b["p"] = b["placed"] / b["total"]
+    x, y = v.door_of(b)
+    for p in v.alive():  # they stand in front of it
+        p.x, p.y = snap(v, x + (1.5 if p.name == "Dunstan" else 0), y + 1)
+
+
+def check_wall(s):
+    b = next(b for b in s.v.buildings if b["kind"] == "cottage" and b.get("total") and b.get("stock") is not None)
+    up = [(c[0], s.v.side_of(b, ("wall", *map(int, c[2].split(","))))) for c in s.v.changes if c[1] == "wall" and c[0] > .2]
+    return [("Maren asks for the north wall first", s.did("Maren", "You said")), ("A wall goes up", up[0][0] if up else None), ("The first four blocks are all in the north wall", up[3][0] if len(up) > 3 and all(k == "north" for _, k in up[:4]) else None)]
+
+
+def check_tree(s):
+    i = min((i for i, o in enumerate(s.v.objects) if o["k"] == "pine"), key=lambda i: math.hypot(s.v.objects[i]["x"] - s.v.fire[0] + 17, s.v.objects[i]["y"] - s.v.fire[1] + 19))
+    cut = [(c[0], c[2]) for c in s.v.changes if c[1] == "o" and c[3] == "tree stump"]
+    mine = next((t for t, n in cut if n == i), None)
+    return [("Hanne points out the pine", s.did("Hanne", "You said")), ("That very tree is cut down", mine), ("No other tree is cut before it", mine if mine and cut[0][1] == i else None), ("Dunstan knows what he did", s.did("Dunstan", r"You cut down .*pine"))]
+
+
+def check_plots(s):
+    sown = [(c[0], s.v.fields[c[2]]["crop"]) for c in s.v.changes if c[1] == "f" and c[3] == 1]
+    return [("Edda asks for the cabbages first", s.did("Edda", "You said")), ("Torvald sows a plot", sown[0][0] if sown else None), ("The first three are cabbages", sown[2][0] if len(sown) > 2 and all(k == "cabbages" for _, k in sown[:3]) else None)]
 
 
 def check_board(s):
@@ -384,7 +485,7 @@ SCENES = [
           {"Alder": (-14, 6), "Rowan": (14, 6)}, 2, check_meet, {"Alder": [(None, do("say", "Rowan", "There you are. I was looking for you.")), ("Rowan says", do("say", "Rowan", "There you are. I was looking for you."))], "Rowan": [(None, do("say", "Alder", "And I was looking for you."))]}),
     Scene("promise", "Keep a goal in spite of a chat", "Edda asks Cob to find Kestrel, far off, and tell her something. On the way Hanne stops Cob for a chat.", "Cob makes it a goal, chats or not, and afterwards still finds Kestrel. Then he crosses it off his list.",
           {"Edda": (0, 3), "Cob": (3, 4), "Hanne": (0, 6), "Kestrel": (-22, 16)}, 5, check_promise,
-          {"Edda": [(None, do("say", "Cob", "Cob, please find Kestrel and tell her that I need her at the fire. She is out to the south-west."))], "Hanne": [(.22, do("say", "Cob", "Cob, wait a moment! How are you these days? My back is killing me, and nobody ever comes to see me."))], "Kestrel": []},
+          {"Edda": [(None, do("say", "Cob", "Cob, please find Kestrel and tell her that I need her at the fire. She is out to the south-west."))], "Hanne": [(.22, do("say", "Cob", "Cob, wait a moment! How are you these days? My back is killing me, and nobody ever comes to see me."))]},
           {"Cob": [("Edda says to you", do("go", None, "Kestrel", goal=("new", None, "Tell Kestrel that Edda needs her at the fire", "Edda"))), ("Hanne says", do("say", "Hanne", "I'm sorry to hear that. I'll come by later, I have to find Kestrel first.")), (None, do("go", None, "Kestrel")), (None, do("say", "Kestrel", "Edda needs you at the fire.")), (None, do("go", None, FIRE, goal=("done", 1, None, None)))]}),
     Scene("letgo", "Let go of a goal", "Rowan asks Alder to pick berries for her. A little later she calls out that she doesn't need them any more.", "Alder makes it a goal, and crosses it off when there is no point to it any longer.",
           {"Rowan": (0, 4), "Alder": (3, 5)}, 3, check_letgo, {"Rowan": [(None, do("say", "Alder", "Alder, could you pick some berries for the baby today? As many as you can carry.")), (.5, do("say", "Alder", "Never mind the berries, Alder! Edda just gave me a whole basket. We have more than enough now.", "shout"))]},
@@ -406,8 +507,34 @@ SCENES = [
     Scene("hall", "Build something big together", "Osric asks four people to put up a hall by the square.", "They mark out the ground, work on it side by side, and it takes shape.",
           {"Osric": (0, 4), "Edric": (3, 5), "Cob": (-3, 5), "Alder": (2, 8), "Maren": (-2, 8)}, 14, check_hall, {"Osric": [(None, do("say", "everyone", "Let's build a hall by the square, big enough for all of us. Will you all help me build it today?"))]},
           {n: [("Osric says", do("build", None, "a hall by the square", hours=4)), ("always", do("build", None, "the hall", hours=4))] for n in ("Edric", "Cob", "Alder", "Maren")}),
-    Scene("bridge", "Bridge the river", "Edric and Cob have decided to build a second bridge.", "They lay it plank by plank, and afterwards people can cross there.",
-          {"Edric": (18, 14), "Cob": (17, 16)}, 20, check_bridge, {n: [(None, do("build", None, "a bridge over the river", hours=4)), ("always", do("build", None, "the bridge", hours=4))] for n in ("Edric", "Cob")}),
+    Scene("bridge", "Design a bridge and build it", "Osric asks Edric and Cob for a second bridge, wide enough for a cart and with a place to fish from.", "One of them decides what it will be like, they lay it block by block, and afterwards people can cross there.",
+          {"Edric": (18, 14), "Cob": (17, 16), "Osric": (16, 14)}, 20, check_bridge, {"Osric": [(None, do("say", "everyone", "We need a second bridge over the river, right here. Make it wide enough for a cart, with a spot to stand and fish. Will you two build it?"))]},
+          {n: [("Osric says", do("build", None, "a bridge over the river", hours=4)), ("always", do("build", None, "the bridge", hours=4))] for n in ("Edric", "Cob")},
+          plans={n: {"thought": "A cart needs room, and whoever fishes shouldn't be in its way.", "wide": 3, "slant": 3, "rails": True, "places": [{"for": "a place to fish", "at": "middle", "side": "south", "wide": 4, "deep": 2, "things": ["bench", "lantern"]}]} for n in ("Edric", "Cob")}),
+    Scene("garden", "Build something that is on no list", "Maren asks Edric for a quiet round place with a bench, where people can talk in peace.", "Edric makes up what it looks like, builds it, and gives it a name.",
+          {"Maren": (6, 9), "Edric": (4, 10)}, 20, check_garden, {"Maren": [(None, do("say", "Edric", "Edric, could you build us a small round garden with a bench in it? Somewhere quiet, away from the noise, where people can talk."))]},
+          {"Edric": [("Maren says", do("build", None, "a small round garden for quiet talks", hours=4)), ("always", do("build", None, "the quiet garden", hours=4))]},
+          plans={"Edric": {"thought": "A low fence keeps the noise out but lets the light in.", "name": "quiet garden", "shape": "round", "wide": 9, "deep": 9, "walls": "fence", "floor": None, "roof": None, "doors": ["south"], "windows": [], "inside": ["bench, middle", "lantern, north"], "rooms": []}}),
+    Scene("kitchen", "Add a room to a building", "There is a hall already. Maren asks for a kitchen on its east side.", "A kitchen is built against the hall, with a door between the two.",
+          {"Maren": (0, 6), "Edric": (3, 6), "Cob": (4, 7)}, 20, check_kitchen, {"Maren": [(None, do("say", "everyone", "It would be so much easier to feed everybody if the hall had a kitchen. Could you two add one on its east side?"))]},
+          {n: [("Maren says", do("build", None, "a kitchen on the east side of the hall", hours=4)), ("always", do("build", None, "the kitchen", hours=4))] for n in ("Edric", "Cob")}, built=[("hall", -32, 14)],
+          plans={n: {"thought": "Stone, so that the oven can't set it on fire.", "shape": "box", "wide": 6, "deep": 5, "walls": "stone", "floor": "flagstone", "roof": "shingle", "doors": [], "windows": ["east"], "inside": ["oven, north", "barrel, south-east"], "side": "east"} for n in ("Edric", "Cob")}),
+    Scene("found", "Start a village in an empty field", "Eight people arrive in an empty valley with a pile of supplies. Edda leads them and says what has to be done.", "They build houses, mark out a field and sow it, all by themselves. After a day the beginnings of a village stand.",
+          {"Edda": (0, 3), "Edric": (3, 4), "Cob": (-3, 4), "Maren": (-2, 6), "Alder": (2, 6), "Torvald": (4, 7), "Isolde": (-4, 7), "Dunstan": (0, 7)}, 23.5, check_found,
+          {"Edda": [(None, do("say", "everyone", "This is where we will live! Edric and Cob, build us a house. Dunstan and Maren, build a second one. Alder and Torvald, mark out a field and get it sown while it is still spring. Isolde, find out what there is to eat around here.", "shout"))]},
+          {**{n: [("Edda (says|shouts)", do("build", None, "a house near the fire", hours=4)), ("always", do("build", None, "the house", hours=4))] for n in ("Edric", "Cob")}, **{n: [("Edda (says|shouts)", do("build", None, "another house near the fire", hours=4)), ("always", do("build", None, "the house", hours=4))] for n in ("Dunstan", "Maren")},
+           "Alder": [("Edda (says|shouts)", do("build", None, "a field near the fire", hours=4)), ("always", do("farm", None, None, hours=4))], "Torvald": [("Edda (says|shouts)", do("wood", None, None, hours=3)), ("always", do("farm", None, None, hours=4))], "Isolde": [("Edda (says|shouts)", do("forage", None, None, hours=3))]},
+          before=bare, free=("Edda",), plans={**{n: {"thought": "Small, so that it stands before the first cold night.", "shape": "box", "wide": 7, "deep": 6, "walls": "timber", "floor": "straw earth", "roof": "thatch", "doors": ["south"], "windows": ["east"], "inside": ["hearth, north-east", "double bed, north-west", "bed, west"], "rooms": []} for n in ("Edric", "Cob", "Dunstan", "Maren")},
+                                             "Alder": {"thought": "Wheat keeps best.", "wide": 5, "deep": 4, "crop": "wheat"}}),
+    Scene("wall", "Put up one certain wall first", "A cottage has its floor, but no walls. Maren asks Dunstan to begin with the north wall, because the wind comes from there.", "The first blocks Dunstan puts up are in the north wall.",
+          {"Maren": (-1, 7), "Dunstan": (0, 8)}, 6, check_wall, {"Maren": [(None, do("say", "Dunstan", "Dunstan, could you put up the north wall of this cottage first? The wind comes from there."))]},
+          {"Dunstan": [("Maren says", do("build", None, "the north wall of the cottage", hours=4))]}, before=half_a_house),
+    Scene("tree", "Cut down one certain tree", "Hanne asks Dunstan to cut down the pine to the west, because it might fall on somebody.", "Dunstan cuts down that pine and not just any tree.",
+          {"Hanne": (-10, -18), "Dunstan": (-9, -19)}, 5, check_tree, {"Hanne": [(None, do("say", "Dunstan", "Dunstan, that pine over to the west is leaning badly. Could you cut it down before it falls on somebody?"))]},
+          {"Dunstan": [("Hanne says", do("wood", None, "the pine to the west", hours=2))]}),
+    Scene("plots", "Sow one certain crop first", "It is spring. Edda asks Torvald to sow the cabbages before anything else.", "Torvald sows cabbages and leaves the wheat for later.",
+          {"Edda": (-14, 8), "Torvald": (-15, 9)}, 5, check_plots, {"Edda": [(None, do("say", "Torvald", "Torvald, could you sow the cabbages first today? The wheat can wait."))]},
+          {"Torvald": [("Edda says", do("farm", None, "sow the cabbages", hours=4))]}),
     Scene("board", "Leave a message for others", "Sunniva writes on the notice board. Kestrel only passes by much later.", "Kestrel can read what Sunniva wrote, without the two having spoken.",
           {"Sunniva": (3, 6), "Kestrel": (-20, 12)}, 3.5, check_board, {"Sunniva": [(None, do("use", None, "notice board: Meeting at the fire tomorrow. Bring your tools.")), (None, do("go", None, "the granary"))], "Kestrel": [(2, do("use", None, "notice board"))]}, built=[("notice board", 4, 7)]),
     Scene("meal", "Share a hot meal", "Maren has bread and berries with her and cooks at the fire. Osric is sitting next to it.", "Osric gets some of the food, and the two like each other a little more.",
@@ -441,6 +568,8 @@ def catalogue():
     bad = []
     for kind in STRUCTURES:
         v = LiveVillage(5, strangers=False)  # the world people play in has functions of its own, which mustn't get in the way
+        if form_of(kind) in ("field", "room"):  # these need a design, and have tests of their own
+            continue
         b = v.lay_out(kind, 0, beside=v.fire) if kind != "bridge" else v.lay_bridge(0, v.fire)
         if not b:
             bad.append(f"no room for {kind}")
@@ -459,6 +588,169 @@ def catalogue():
         if any((int(p.bed[0]), int(p.bed[1])) not in v.reachable() for p in v.people):
             bad.append(f"{kind} shuts somebody in")
         bad += [f"nobody can reach the {i['k']} of the {kind}" for i in v.items[old:] if i["k"] in USES and not v.stand_at(i["x"] + i["w"] / 2, i["y"] + i["d"] + .5, i)]
+    return bad
+
+
+def picks():
+    """Whoever names numbers gets exactly those: trees, plots and blocks, in the order they were named."""
+    from labels import numbers, ranges
+    bad, must = [], lambda ok, what: None if ok else bad.append(what)
+    for words, want in (("oak 41", [41]), ("sow plots 3 to 6 and 9", [3, 4, 5, 6, 9]), ("north wall 21-23", [21, 22, 23]), ("the pine 9 steps west", []), ("5 of wall", []), ("4 wall blocks", []), ("pine 12, then oak 7", [12, 7]), ("a hall 9 by 7 steps", [])):
+        must(numbers(words) == want, f'"{words}" is taken as {numbers(words)}')
+    must(ranges([4, 1, 2, 3, 9]) == "1 to 4, 9", ranges([4, 1, 2, 3, 9]))
+    v = Village(5, talks=0, choices=0, strangers=False)
+    v.drive, v.host, v.lives, v.legs, v.sunrise, v.taken, v.claimed, v.weather = True, None, {}, {**{p.id: [] for p in v.people}, **{a["id"]: [[0, 99, "graze", [a["x"], a["y"]], ""]] for a in v.animals}}, 0.0, set(), set(), {"sky": "clear", "temp": 12}
+    from drive import Life
+    p = next(p for p in v.people if p.name == "Edric")
+    L = v.lives[p.id] = Life(False)
+    p.x, p.y, p.t = v.fire[0] + 2, v.fire[1] + 4, 0.0
+    def work(job, words, hours=1):
+        g = v.labour(p, L, job, p.t + hours, words)
+        while True:
+            try:
+                next(g)
+            except StopIteration as e:
+                return e.value
+    v.buildings[9]["p"] = v.buildings[10]["p"] = 1
+    v.start_site(p, v.plan_site(p, "a cottage by the fire")[1])
+    b = v.buildings[p.site]
+    no = v.block_numbers(b)
+    north = sorted(n for j, n in no.items() if j[0] == "wall" and v.side_of(b, j) == "north")
+    must(north == list(range(north[0], north[-1] + 1)), f"the north wall isn't numbered from end to end: {north}")
+    was = {tuple(j) for j in b["todo"]}
+    said = work("build", f"cottage {b['id']}, north wall {north[1]} to {north[3]}")
+    done = sorted(no[j] for j in was - {tuple(j) for j in b["todo"]})
+    must(done == north[1:4], f"asked for blocks {north[1:4]}, got {done}: {said}")
+    must("in place already" in work("build", f"north wall {north[1]}"), "nobody hears that a block is there already")
+    work("build", f"north wall {north[0]} to {north[-1]}", 4)
+    must("north wall is finished" in work("build", f"the north wall of cottage {b['id']}"), "nobody hears that a wall is finished")
+    must("still missing: " in work("build", f"roof {max(no.values())}"), "a roof goes on without walls")
+    trees = [i for i, o in enumerate(v.objects) if o["k"] in ("oak", "pine", "birch") and v.known(p, o["x"], o["y"]) and (int(v.beside(o)[0]), int(v.beside(o)[1])) in v.reachable()][:2][::-1]
+    n = len(v.changes)
+    work("wood", " and ".join(f"{v.objects[i]['k']} {i + 1}" for i in trees))
+    cut = [c[2] for c in v.changes[n:] if c[1] == "o"]
+    must(cut == trees, f"asked for trees {trees}, got {cut}")
+    must("somebody was there" in work("wood", f"{v.objects[trees[0]]['k']} {trees[0] + 1}"), "nobody hears that a tree is gone")
+    bare = [i for i, f in enumerate(v.fields) if f["stage"] == 0]
+    if len(bare) > 9:
+        mine, n = [bare[7], bare[2], bare[8]], len(v.changes)
+        work("farm", "sow plots " + ", ".join(str(i + 1) for i in mine))
+        got = [c[2] for c in v.changes[n:] if c[1] == "f"]
+        must(got == mine, f"asked for plots {mine}, got {got}")
+        must("nothing to sow" in work("farm", f"sow plot {mine[0] + 1}"), "nobody hears that a plot is sown already")
+    else:
+        bad.append("there are no bare plots to try")
+    return bad
+
+
+def names():
+    """The village is put together from many parts. Two parts with a function of the same name would silently break one of them."""
+    parts = [c for c in Village.__mro__ if c not in (Village, object)]
+    seen, bad = {}, []
+    for c in parts:
+        for k, f in vars(c).items():
+            if callable(f) and not k.startswith("__"):
+                if k in seen:
+                    bad.append(f"{seen[k]} and {c.__name__} both have a function called {k}")
+                seen[k] = c.__name__
+    v = Village(5, talks=0, choices=0, strangers=False)
+    from knowhow import TREE
+    a, b = [p for p in v.people if p.age > 20][:2]
+    key = next(k for k, d in TREE.items() if not d.get("needs"))
+    a.knows[key], a.shares[key] = 0, "everyone"
+    b.knows.pop(key, None)
+    v.understands = lambda *_: 1
+    while key not in b.knows and v.pass_on(a, b, 1.0):
+        pass
+    if key not in b.knows:
+        bad.append("what somebody is taught doesn't stick")
+    return bad
+
+
+def midnight():
+    """In a live world somebody dies shortly before midnight, while it was still their turn. The next day begins all the same."""
+    v = LiveVillage(5, strangers=False)
+    v.drive, v.legs, v.model, c = True, {p.id: [] for p in v.people}, None, Clock(v)
+    from drive import Life
+    v.host, v.weather, v.taken, v.claimed = c, {"sky": "clear", "temp": 12}, set(), set()
+    v.lives, v.convs, v.order = {p.id: Life(True) for p in v.people}, [], 0
+    p = v.people[3]
+    v.line = [(0.0, 0, p.id, v.lives[p.id].token)]
+    p.alive, p.died = False, 0.0
+    c.now = .1
+    try:
+        next(v.swarm(0.0, "clear"))
+    except KeyError as e:
+        return [f"the world stops because {e} is dead"]
+    return []
+
+
+def wordings():
+    """What people say they want to build is taken the way they mean it."""
+    v, bad = Village(5, talks=0, choices=0, strangers=False), []
+    v.drive = True
+    p = next(p for p in v.people if p.name == "Edric")
+    p.x, p.y = v.fire[0] + 2, v.fire[1] + 4
+    v.buildings[9]["p"] = v.buildings[10]["p"] = 1
+    v.start_site(p, v.plan_site(p, "a bridge over the river")[1])
+    bridge, home = p.site, None
+    v.start_site(p, v.plan_site(p, "a house by the fire")[1])
+    home = p.site
+    for said, want in (("the floor on the bridge", bridge), ("floor blocks of the unfinished bridge", bridge), ("the bridge", bridge), ("the walls on the north side of the cottage", home), ("the floor inside the cottage", home), ("5 of wall", home), ("the 45 missing wall sections", home), ("the roof", home), ("the unfinished cottage", home), ("my cottage", home),
+                       ("a small round garden with a bench", None), ("a wall beside my cottage", "wall"), ("a fence around the fire", "fence"), ("a hall for everybody", "hall"), ("a bench by the well", "bench"), ("a jail", "jail"), ("a kitchen on the east side of the workshop", "kitchen"), ("a field near the fire", "field"), ("a comfortable stable for the sheep", None), ("a maze for the children", None)):
+        p.site = home
+        no, new = v.plan_site(p, said)
+        got = no or (new["kind"] if new else p.site)
+        if got != want:
+            bad.append(f'"{said}" is taken as {got!r}, not {want!r}')
+    return bad
+
+
+def designs():
+    """Whatever somebody dreams up can be entered, walked through and used, shuts nobody in, and every bridge can be crossed."""
+    import random
+    import design
+    r, bad = random.Random(3), []
+    some = lambda of, n: [r.choice(of) for _ in range(r.randrange(n))]
+    room = lambda: {"shape": r.choice(["box", "box", "round"]), "wide": r.randrange(1, 18), "deep": r.randrange(1, 14), "walls": r.choice([*design.WALLS, None]), "floor": r.choice([*design.FLOORS, None]), "roof": r.choice(["thatch", "shingle", None]), "doors": some([*design.SIDES], 3),
+                    "windows": some([*design.SIDES], 4), "inside": [f"{r.choice([*design.THINGS])}, {r.choice(['middle', 'north', 'south-east', 'west'])}" for _ in range(r.randrange(8))], "side": r.choice([*design.SIDES])}
+    v = Village(5, talks=0, choices=0, strangers=False)
+    keep = {k: [q[:] for q in v.cost] if k == "cost" else type(getattr(v, k))(getattr(v, k)) for k in ("cost", "floor", "wall", "roof", "items", "buildings", "changes", "changed")}
+    def fresh():
+        for k, q in keep.items():
+            setattr(v, k, [w[:] for w in q] if k == "cost" else type(q)(q))
+        v.reach, v.flat, v.drive = None, None, True
+        v.paths.clear()
+        v.tiles_of.clear()
+    for n in range(150):
+        form = ("house", "house", "house", "room", "bridge", "line")[n % 6]
+        d = {**room(), "rooms": [{**room(), "for": "store"} for _ in range(r.randrange(4))]} if form in ("house", "room") else {"wide": r.randrange(1, 6), "slant": r.randrange(-8, 9), "rails": r.random() < .5, "places": [{"at": r.choice(["start", "middle", "end"]), "side": r.choice(["north", "south"]), "wide": r.randrange(1, 6), "deep": r.randrange(1, 4), "things": ["bench", "lantern"]}]} if form == "bridge" else {
+            "stretches": [{"way": r.choice([*design.SIDES]), "steps": r.randrange(1, 12)} for _ in range(r.randrange(1, 6))], "gate": False}
+        fresh()
+        was, host = len(v.reachable()), v.buildings[1]
+        b = v.put_down("thing", design.read(form)(d), 0, (v.fire[0] + r.uniform(-20, 20), v.fire[1] + r.uniform(-15, 15)), host)
+        if not b:
+            if form != "room" and r.random() < 0:
+                bad.append(f"no room for {d}")
+            continue
+        for job in b["todo"]:
+            v.build_piece(b, job, 0)
+        can = v.reachable()
+        inside = [q for q in {(x, y) for x in range(b["x"], b["x"] + b["w"]) for y in range(b["y"], b["y"] + b["d"])} if v.within(b, *q) and v.cost[q[1]][q[0]]] if form in ("house", "room") else [q for q, k in v.floor.items() if q not in keep["floor"] and q not in v.wall and v.cost[q[1]][q[0]]]
+        shut = [q for q in inside if q not in can]
+        front = v.door_of(b)
+        if shut:
+            bad.append(f"{n} {form}: {len(shut)} of {len(inside)} tiles can't be reached")
+        elif form != "bridge" and was - len(can) > len([1 for j in b["todo"] if j[0] in ("wall", "item")]) * 2 + 4:
+            bad.append(f"{n} {form}: {was - len(can)} tiles are cut off")
+        elif (int(front[0]), int(front[1])) not in can:
+            bad.append(f"{n} {form}: nobody can get to the door")
+        elif form == "bridge" and not any((b["x"] + b["w"], y) in can for y in range(b["y"], b["y"] + b["d"])):
+            bad.append(f"{n} bridge: it doesn't reach the other bank")
+        elif form == "bridge" and any(q["wide"] > 2 and q["deep"] > 1 for q in d["places"]) and not any(j[0] == "item" for j in b["todo"]):
+            bad.append(f"{n} bridge: the place on it is missing")
+        elif any((int(p.bed[0]), int(p.bed[1])) not in can for p in v.people):
+            bad.append(f"{n} {form}: somebody is shut in at home")
     return bad
 
 
@@ -495,6 +787,91 @@ def same_twice():
     return [] if rows[0] == rows[1] else ["two runs came out differently"]
 
 
+class Clock:
+    """Stands in for the live world: time goes on while somebody is thinking."""
+    def __init__(self, v):
+        self.v, self.now, self.ahead, self.hour, self.rate, self.typing, self.tied, self.todo = v, 0.2, .004, 20.0, .05, 0, False, []
+
+    def spawn(self, f, *a):
+        self.todo.append((f, a))
+
+    def took(self, s):
+        pass
+
+    def run(self, hours):
+        end = self.now + hours
+        while self.now < end - 1e-9:
+            self.now += .01
+            next(self.day)
+            while self.post and self.post[0] <= self.now:
+                self.post.pop(0)
+                self.send()
+            while not self.busy and self.todo:
+                f, a = self.todo.pop(0)
+                f(*a)
+
+
+def heard_out():
+    """Whatever is said to somebody in a live world, before, while and after they think, they get to react to it, and soon."""
+    bad = []
+    for seed in range(12):
+        r, v = random.Random(seed), LiveVillage(5, strangers=False)
+        by = {p.name: p for p in v.people}
+        who, others = by["Edda"], [by["Cob"], by["Maren"], by["Hanne"]]
+        for p in v.people:
+            if p in (who, *others):
+                p.x, p.y = v.fire[0] + r.uniform(-2, 2), v.fire[1] + r.uniform(2, 4)
+                p.fed, p.health, p.hunger = 0.0, 100, 0
+            else:
+                p.alive, p.left = False, -1
+        v.drive, v.legs, c, said, told = True, {p.id: [] for p in v.people}, Clock(v), [], []
+
+        def ask(jobs, urgent=False):
+            prompt, was = jobs[0][1], c.now
+            name = re.match(r"YOU ARE (\w+)", prompt)
+            c.busy = True
+            c.run(r.uniform(.02, .2))  # everybody else goes on meanwhile
+            c.busy = False
+            if not name or "KIND:act" not in prompt:
+                return [None]
+            if name[1] != "Edda":
+                return [{**BLANK, "do": "rest", "hours": 4}]
+            got = r.choice([None, {"do": "say", "who": "Cob", "what": "All right."}, {"do": "on"}, {"do": "rest", "hours": 2}, {"do": "wood", "hours": 3}, {"do": "say", "who": "Maren", "what": "Not now."}])
+            if got and got["do"] == "on" and "in the middle of" not in prompt:
+                got = {"do": "rest", "hours": 1}
+            told.append((was, c.now, re.findall(r"number (\d+)", prompt.split("JUST NOW:")[1].split("\nYou")[0]) if "JUST NOW:" in prompt else [], got, len(v.log)))
+            return [{**BLANK, **got} if got else None]
+
+        v.host, v.model, c.busy = c, type("Asked", (), {"ask": staticmethod(ask), "kind": "fake", "boiling": {p.id for p in v.people}})(), False
+        v.sunrise, v.weather, v.taken, v.claimed = 0.0, {"sky": "clear", "temp": 15}, set(), set()
+        c.day = v.swarm(0.0, "clear")
+
+        def send():
+            q = r.choice(others)
+            was = q.x, q.y, q.t
+            q.x, q.y, q.t = *v.at(who, c.now)[:2], c.now
+            v.deliver(q, who, f"This is message number {len(said)}.", "normal")
+            q.x, q.y, q.t = was
+            said.append(c.now)
+        t = .5
+        c.post, c.send = [t := t + r.choice([.01, .03, .06, .1, .3, .8]) for _ in range(30)], send
+        c.run(c.post[-1] + 3)
+        for n, t in enumerate(said):
+            if sum(0 <= t - s < 1.5 for s in said[:n + 1]) > 9:  # that much talk in a row can wait
+                continue
+            asked = [(a, b, got) for a, b, l, got, _ in told if str(n) in l]
+            if not asked:
+                bad.append(f"seed {seed}: message {n} was never put to them")
+            elif asked[0][0] > t + .6:
+                bad.append(f"seed {seed}: message {n} only got through after {asked[0][0] - t:.1f} hours")
+        # an answer that was thrown away has to be followed by a question about the same things
+        used = {round(x["t"], 2) for x in v.log if x["k"] == "act" and x["who"] == who.id}
+        for (a, b, l, got, _), (_, _, after, _, _) in zip(told, told[1:]):
+            if l and round(b, 2) not in used and not set(l) <= set(after) and got:
+                bad.append(f"seed {seed}: {l} were forgotten when their answer was thrown away")
+    return bad[:8]
+
+
 def deeds():
     """Deeds are known to whoever saw them, talk only to whoever heard it, and nobody is blamed for hitting back."""
     v, bad = LiveVillage(5, strangers=False), []
@@ -527,7 +904,7 @@ def deeds():
     v.set_goal(b, goals.read({"change": "done", "number": 1, "what": None, "for": None}), 1.2)
     must("did what they said" in knows(c, b) and "told you" not in knows(c, b), f"nobody notices a kept promise: {knows(c, b)}")
     for n in range(30):
-        v.learn(q, a, 2 + n, f"did thing number {n}", f"x{n} ")
+        v.hears_of(q, a, 2 + n, f"did thing number {n}", f"x{n} ")
     must(len(q.known[a.id]) <= 6 and knows(q, a, 40).count(";") <= 2, "the list doesn't stay short")
     return bad
 
@@ -636,7 +1013,7 @@ def force_rules():
     return bad
 
 
-PLAIN = {"deeds": ("Deeds are known to those who saw them or heard of them", deeds), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
+PLAIN = {"midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
 
 
 def run_one(id, real=False):
@@ -657,6 +1034,18 @@ def results():
         return {}
 
 
+def keep(id, real, change):
+    """Write down how a case went. Several may finish at the same moment, so they take turns."""
+    os.makedirs(os.path.dirname(RESULTS), exist_ok=True)
+    with open(RESULTS + ".lock", "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        all, kind = results(), "real" if real else "script"
+        new = change(all.get(id, {}).get(kind))
+        if new:
+            all.setdefault(id, {})[kind] = new
+            record.write(RESULTS, all)
+
+
 def main():
     a = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=__doc__)
     a.add_argument("--only", help="names of cases, with commas")
@@ -669,14 +1058,16 @@ def main():
     if a.real and model.lately("around"):
         sys.exit("You are in your village right now, and both need the same model.")
     os.makedirs(os.path.dirname(RESULTS), exist_ok=True)
-    bad = 0
+    bad, look = 0, []
     with (cf.ProcessPoolExecutor(2 if a.real else min(4, os.cpu_count() or 2)) if len(ids) > 1 else contextlib.nullcontext()) as ex:
         for id, got in (job.result() for job in cf.as_completed([ex.submit(run_one, i, a.real) for i in ids])) if ex else [run_one(ids[0], a.real)]:
-            old = results()
-            old.setdefault(id, {})["real" if a.real else "script"] = got
-            record.write(RESULTS, old)
+            if a.real and not got["ok"] and got.get("run"):
+                got["why"] = "soon"  # the larger model is about to look at it
+                look.append(id)
+            keep(id, a.real, lambda _: got)
             bad += not got["ok"]
             print(f"{'pass' if got['ok'] else 'FAIL'}  {id:10} {got['took']:5.1f} s" + "".join(f"\n        {'yes' if c['t'] is not None else 'NO '}  {c['text']}" for c in got["checks"] if not got["ok"]) + (f"\n{got['trace']}" if got.get("trace") else ""), flush=True)
+    why.later(look)
     print(f"{len(ids) - bad} of {len(ids)} passed.")
     sys.exit(1 if bad else 0)
 

@@ -99,7 +99,28 @@ Every person always keeps their own mind and is never simulated in less detail. 
 - `sim/structures.py` holds one list of everything villagers can build and use: homes, barn, hall, shrine, watchtower, library, bakery, workshop, sheep pen, bridge, fence, wall, well, campfire, oven, bench, table, market stall, altar, statue, notice board, lantern and loom. A new entry there is offered to villagers, can be placed, built and used, and is tested, without touching anything else.
 - Anybody of 13 or older can start one and say where. The closest open ground is used. No more than four may be unfinished at once.
 - Whoever builds always brings at least one load of timber and gets to use it, however far the walk.
-- Not yet: walls that join up into an enclosure, roads, taking something down.
+- Whoever starts something with walls, a floor or a path **designs it themselves** (`sim/design.py`, `KIND:design`). They are asked once, in their own words and with their own memories, for size, shape, materials, doors, windows, furniture, rooms and why. Bridges have width, slant, rails and places to stop on the way; fences and walls have a course; fields have a size and a crop. A room can be joined to a building that stands. Something on no list, such as a maze or a stable, is built under its own name.
+- The engine then only makes it stand: every room can be entered, furniture blocks no door, a bridge reaches the far bank, and a fence shuts nobody in. If no usable design comes back, the plain form is used.
+- The small model can't draw a floor plan as rows of characters. Both sizes of Qwen failed at that. Describing it in parts takes 1 to 4 seconds and mostly works at the first attempt.
+- Timber is brought to the site and stays there. "The roof", "5 of wall" or "the floor of the bridge" means the thing that was begun, not something new.
+- Joining somebody who builds means building at the same place, wherever the other is walking just then.
+- Not yet: roads, taking something down, storeys.
+
+## Exact targets
+- Every tree, bush, plot, building site and block has a number of its own that never changes (`sim/labels.py`). People are told the numbers with what they see ("oak 900 (14 steps west)", "north wall 36 to 42") and pick by them, in their own order. They get exactly those, nothing else, and choose again when they are done.
+- Before, they chose in words and the code guessed which one was meant. Words still work ("the pine to the west" is the closest one that way), for people who don't use a number.
+- If a block is in place, a tree is gone or a plot is sown already, they are told so.
+- If something has to come first, they are told exactly what ("still missing: door 5"), not just that it does not work.
+- A room goes on the side they chose. If it does not fit there it gets smaller, and they are told. Before, it was quietly moved to another side.
+- With Qwen, three tries each: 179 of 206 choices to build, cut wood or farm named a number, and the rest mostly started something new. The right tree was cut in 3 of 3, compared to 1 of 3 with words. In 1 of 27 remarks somebody said such a number aloud.
+- The instructions hold no examples of things to build any more. Villagers kept building exactly those.
+- Afterwards people are told what really happened: "You cut down a pine", "You weeded 5 plots of wheat", "The kitchen is 42% done, still missing: …, about 9 hours of work for one person."
+
+## Being heard
+- Words to somebody by name stop them, unless they are speaking at that very moment. Somebody who is on the way to talk to another person can be stopped too.
+- If something happens while they think, the answer is thrown away and they are asked again **about both things**. Until 29 December the first of the two was only listed as something from earlier that day, and in a test that keeps interrupting somebody, 3 messages in 10 were lost that way.
+- An answer that makes no sense is asked for again, twice at most.
+- Villagers stop reacting at once after nine remarks in half a minute, so that nobody chats for ever. This never applies to the player.
 
 ## Goals
 - Everybody keeps up to four goals of their own (`sim/goals.py`). With any decision they can add one, change it, mark it done or drop it with a reason. The list is in every request, so a chat or an interruption doesn't wipe out what they meant to do.
@@ -140,6 +161,8 @@ The rules are in `sim/force.py`, and are the same for the player and for village
 ## Test cases
 - `sim/scenes.py` holds short scenes: a few villagers in a place, what happens, and what should follow. `python3 sim/scenes.py` runs them all in a few seconds and fails if one does. `--only rally,fight` picks some.
 - With `--real`, Qwen decides for everybody except whoever sets the scene going. Those results vary from run to run, so they show how villagers tend to behave and are not a pass mark for the code.
+- The page keeps a line of tests (`sim/testline.py`): two with Qwen and three scripted ones at a time. Each shows whether it is being played or waiting and in which place. Running one that is being played starts it over. Tests with Qwen wait while somebody is in the village.
+- When a case that Qwen played fails, the larger model reads the run and writes what went wrong, and the page can jump to that moment (`sim/why.py`). In the first ten tries it nearly always picked a sensible moment. Its reasons are an opinion, not a finding.
 - http://localhost:8420/viewer/tests.html plays the same scenes. Opening one starts it. Qwen decides unless scripted is picked, and the scene is shown while it is being decided. The latest run of each case is kept in `recordings/`. Qwen's scenes wait while somebody is in the village, because both need the same model.
 
 ## Style B: the look of the village

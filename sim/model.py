@@ -197,6 +197,13 @@ def qwen_small(system, prompt, effort, spare=0, way=None, limit=300):
     return post(PLAN, body, plan_seat(), 120) if "plans" in way and fits else post(QWEN, body, seat(spare), 120)
 
 
+def qwen_plan(system, prompt):
+    """The larger model at /plan/v1, for work that nobody in the village is waiting for."""
+    body = {"model": "qwen", "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}], "stream": False, "temperature": .3,
+            "max_tokens": 1800, "thinking_budget_tokens": 1000, "chat_template_kwargs": {"enable_thinking": True}}
+    return post(PLAN, body, plan_seat(), 180)
+
+
 def qwen(system, prompt, effort, spare=0):
     if WAY:
         return qwen_small(system, prompt, effort, spare)

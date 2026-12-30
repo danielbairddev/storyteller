@@ -125,8 +125,8 @@ function world2d(s, dt, Z) { // Z is the zoom on screen, z the size of a tile in
   for (let y = Math.max(0, y0 | 0); y < Math.min(map.h, y1); y++) for (let x = Math.max(0, x0 | 0); x < Math.min(map.w, x1); x++) if (map.terrain[y].charCodeAt(x) === 75) ctx.drawImage(block("planks", "floor", x % 3), sx(x), sy(y));
   // which roofs are lifted
   const auto = Z >= 24, B = M.buildings, focus = live?.me ? live.where() : sel?.p ? at(sel.p, t, s.c) : null, unseen = live?.me && eyes ? live.unseen(s, focus) : null;
-  for (const b of B) { const inside = p => p && p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.d, want = roofMode === "off" || roofMode === "auto" && (auto || sel?.b === b.id || inside(focus)) ? 1 : 0; b.open = buildingsOpen[b.id] = (buildingsOpen[b.id] ?? want) + (want - (buildingsOpen[b.id] ?? want)) * Math.min(1, dt * 7); if (Math.abs(b.open - want) < .01) b.open = buildingsOpen[b.id] = want; }
-  const inB = (x, y) => B.find(b => x > b.x + .2 && x < b.x + b.w - .2 && y > b.y + .2 && y < b.y + b.d), list = [];
+  for (const b of B) { const inside = p => p && within(b, p.x, p.y), want = roofMode === "off" || roofMode === "auto" && (auto || sel?.b === b.id || inside(focus)) ? 1 : 0; b.open = buildingsOpen[b.id] = (buildingsOpen[b.id] ?? want) + (want - (buildingsOpen[b.id] ?? want)) * Math.min(1, dt * 7); if (Math.abs(b.open - want) < .01) b.open = buildingsOpen[b.id] = want; }
+  const inB = (x, y) => B.find(b => within(b, x, y, .2)), list = [];
   const seen = (x, y, m = 0) => x > x0 - m && x < x1 + m && y > y0 && y < y1 + m;
   for (const k in s.floor) { const [x, y] = k.split(",").map(Number); if (seen(x, y)) ctx.drawImage(block(s.floor[k], "floor", (x * 7 + y * 3) % 5), sx(x), sy(y)); }
   for (let i = map.fields.length; i < M.fields.length; i++) { const f = M.fields[i]; if (s.f[i] === undefined || !seen(f.x, f.y)) continue; const X = sx(f.x), Y = sy(f.y); if (s.f[i] === 5) { ctx.fillStyle = "#7a553040"; ctx.fillRect(X, Y, z, z); continue; } ctx.fillStyle = "#9a6a42"; ctx.fillRect(X, Y, z, z); ctx.fillStyle = "#7a4f3a"; for (let k = 4; k < z; k += 5) ctx.fillRect(X, Y + k, z, 1); ctx.fillStyle = "#b08050"; for (let k = 0; k < z; k += 5) ctx.fillRect(X, Y + k, z, 1); }
@@ -140,24 +140,24 @@ function world2d(s, dt, Z) { // Z is the zoom on screen, z the size of a tile in
   for (const it of M.items) { if (it.from > t || !seen(it.x, it.y, 2)) continue; const b = inB(it.x + .5, it.y + .5); list.push([it.y + (table[it.k] ?? it.d - .12), () => { if (b && b.open < .05 && b.roofed) return; shadow(it.x + it.w / 2, it.y + it.d, shadowOf(it.k)); draw(ctx, it.k, sx(it.x + it.w / 2), sy(it.y + it.d - .04), z, { f: performance.now() / 170 + it.x | 0 }); if (it.k === "campfire" || /hearth/.test(it.k)) smoke(it.x + it.w / 2, it.y - (b ? 2 : .8)); }]); }
   // walls: the front of a house drops low when its roof is lifted, so you can see in
   for (const b of B) b.roofed = false;
-  for (const k in s.roof) { const [x, y] = k.split(",").map(Number), b = B.find(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.d); if (b) { b.roofed = true; } }
+  for (const k in s.roof) { const [x, y] = k.split(",").map(Number), b = B.find(b => within(b, x + .5, y + .5)); if (b) { b.roofed = true; } }
   for (const k in s.wall) {
-    const [x, y] = k.split(",").map(Number); if (!seen(x, y, 1)) continue; const [mat, kind] = s.wall[k].split(":"), b = B.find(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.d);
+    const [x, y] = k.split(",").map(Number); if (!seen(x, y, 1)) continue; const [mat, kind] = s.wall[k].split(":"), b = B.find(b => within(b, x + .5, y + .5)), low = (x, y) => b && (b.parts ? within(b, x + .5, y + .5) && (!within(b, x + .5, y + 1.5) || within(b, x + .5, y - .5) && !s.wall[`${x},${y - 1}`]) : y === b.y + b.d - 1);
     if (mat === "fence") { list.push([y + .8, () => fence(x, y, kind, s.wall)]); continue; }
     list.push([y + .98, () => {
-      const front = b && y === b.y + b.d - 1, open = b ? b.roofed ? b.open : 1 : 1, h = front ? WALL - (WALL - .12) * open : WALL, X = sx(x), base = sy(y + 1), v = (x * 5 + y) % 6, south = s.wall[`${x},${y + 1}`], hz = h * z;
+      const front = low(x, y), open = b ? b.roofed ? b.open : 1 : 1, h = front ? WALL - (WALL - .12) * open : WALL, X = sx(x), base = sy(y + 1), v = (x * 5 + y) % 6, south = s.wall[`${x},${y + 1}`], hz = h * z;
       const lone = (dx, dy) => !s.wall[`${x + dx},${y + dy}`], edge = (Y, h) => { ctx.fillStyle = INK; if (lone(-1, 0)) ctx.fillRect(X - 1, Y, 1, h); if (lone(1, 0)) ctx.fillRect(X + z, Y, 1, h); };
       if (kind === "door") { // an opening you can walk through
         if (open < .98) { const fh = Math.round(hz), c = doorPic(); if (fh) ctx.drawImage(c, 0, 0, z, fh, X, base - fh, z, fh); }
         else { ctx.fillStyle = "#b98f58"; ctx.fillRect(X + 2, base - z, z - 4, z); ctx.fillStyle = "#7a4a30"; ctx.fillRect(X, base - 5, 2, 5); ctx.fillRect(X + z - 2, base - 5, 2, 5); ctx.fillStyle = INK; ctx.fillRect(X, base, 2, 1); ctx.fillRect(X + z - 2, base, 2, 1); }
         return;
       }
-      const fh = Math.round(hz); if (fh && (!south || front || b && y === b.y + b.d - 2 && open > .02)) { ctx.drawImage(block(mat, "face", v), 0, 0, z, fh, X, base - fh, z, fh); edge(base - fh, fh); if (!south) { ctx.fillStyle = INK; ctx.fillRect(X, base, z, 1); } }
+      const fh = Math.round(hz); if (fh && (!south || front || low(x, y + 1) && open > .02)) { ctx.drawImage(block(mat, "face", v), 0, 0, z, fh, X, base - fh, z, fh); edge(base - fh, fh); if (!south) { ctx.fillStyle = INK; ctx.fillRect(X, base, z, 1); } }
       ctx.drawImage(block(mat, "top"), X, base - fh - z); edge(base - fh - z, z); if (lone(0, -1)) { ctx.fillStyle = INK; ctx.fillRect(X, base - fh - z - 1, z, 1); }
       if (kind === "window" && h > 1.6) ctx.drawImage(windowPic(), X + 2, base - fh + 6);
     }]);
   }
-  for (const b of B) if (b.roofed && seen(b.x + b.w / 2, b.y + b.d / 2, 9)) list.push([b.y + b.d + .02, () => roof(b, s)]);
+  for (const b of B) if (b.roofed && seen(b.x + b.w / 2, b.y + b.d / 2, 9)) for (const [i, [x, y, w, d]] of (b.parts || [[b.x, b.y, b.w, b.d]]).entries()) list.push([y + d + .02, () => roof({ x, y, w, d, id: `${b.id}.${i}`, open: b.open }, s)]);
   for (const a of M.animals) { if (a.died != null && t >= a.died || a.born && t < a.born) continue; const p = at(a.id, t, s.c); if (!p || !seen(p.x, p.y) || unseen?.(p)) continue; list.push([p.y, () => { shadow(p.x, p.y, shadowOf(a.k)); draw(ctx, a.k, sx(p.x), sy(p.y), z, { f: p.act === "walk" ? Math.floor(p.dist * 3.2) : 0, flip: p.dx !== undefined ? p.dx < 0 : hash(p.leg, a.id.length) > .5 }); }]); }
   const beds = [];
   for (const p of M.people) {
@@ -167,6 +167,8 @@ function world2d(s, dt, Z) { // Z is the zoom on screen, z the size of a tile in
   list.sort((a, b) => a[0] - b[0]); for (const [, f] of list) f();
   if (speed <= 10) weather(s.day);
 }
+// What people designed can have any shape, and nobody is inside a fence or a bridge.
+function within(b, x, y, m = 0) { return b.parts ? b.parts.some(([i, j, w, d]) => x > i + m && x < i + w - m && y > j + m && y < j + d) : x > b.x + m && x < b.x + b.w - m && y > b.y + m && y < b.y + b.d; }
 function shadow(x, y, r, alpha = 1) { if (!r) return; ctx.fillStyle = `rgba(38,24,54,${.24 * alpha})`; const X = Math.round(sx(x)), Y = Math.round(sy(y)), h = Math.max(1, Math.round(r / 4.5)); for (let j = -h; j <= h; j++) { const w = Math.round(r * Math.sqrt(1 - j * j / (h * h + h + .5))); ctx.fillRect(X - w, Y + j, w * 2, 1); } }
 function ring(x, y, r) { ctx.fillStyle = "#ffd98a"; const X = Math.round(sx(x)), Y = Math.round(sy(y)); for (let a = 0; a < 48; a++) ctx.fillRect(X + Math.round(Math.cos(a / 48 * 6.283) * r), Y + Math.round(Math.sin(a / 48 * 6.283) * r * .42), 1, 1); }
 // Debug: everybody's way to where they are heading, with what they mean to do there.
@@ -354,7 +356,7 @@ function panel(force, s = S) {
   } else if (sel?.b !== undefined && sel) {
     const b = M.buildings[sel.b], who = M.people.filter(p => isAlive(p, t) && homeOf(p, t) === b.id), its = M.items.filter(i => i.from <= t && i.x > b.x && i.x < b.x + b.w && i.y > b.y && i.y < b.y + b.d), n = {}; its.forEach(i => n[i.k] = (n[i.k] || 0) + 1);
     const count = o => Object.keys(o).filter(k => { const [x, y] = k.split(",").map(Number); return x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.d; }).length;
-    h = `<button data-back>Back</button><h2>${b.kind[0].toUpperCase() + b.kind.slice(1)}</h2><p class="soft">${b.w} by ${b.d} metres, ${count(s.wall)} wall blocks, ${count(s.floor)} floor blocks, ${count(s.roof)} roof blocks</p>`;
+    h = `<button data-back>Back</button><h2>${b.kind[0].toUpperCase() + b.kind.slice(1)}</h2><p class="soft">${b.w} by ${b.d} metres, ${count(s.wall)} wall blocks, ${count(s.floor)} floor blocks, ${count(s.roof)} roof blocks</p>`; if (b.text) h += `<h3>Designed by ${esc(M.byId[b.by]?.name ?? "someone")}</h3><p>${esc(b.text[0].toUpperCase() + b.text.slice(1))}.</p>${b.why ? `<p class="soft">“${esc(b.why)}”</p>` : ""}`;
     if (s.day.pantry[b.id] !== undefined && who.length) h += `<p>${s.day.pantry[b.id]} meals of food on the shelves</p>`; if (who.length) h += "<h3>Lives here</h3>" + who.map(p => `<button class="who" data-p="${p.id}"><span>${esc(p.name)}</span><span>${ageOf(p, t)}, ${raceOf(p) ? raceOf(p) + " " : ""}${jobOf(p, t)}</span></button>`).join(""); if (its.length) h += "<h3>Inside</h3><table>" + Object.entries(n).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join("") + "</table>";
   } else if (tab === "me") h = live.html(); else if (tab === "chronicle") h = events.map(evHtml).join("") || "<p>Nothing has happened yet.</p>";
   else if (tab === "story") h = storyHtml();

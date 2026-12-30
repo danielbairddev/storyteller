@@ -7,6 +7,7 @@ sys.path.insert(0, os.path.join(ROOT, "sim"))
 from drive import DRIVE
 import compare
 import scenes
+import testline
 KINDS = {b"\x89PNG": "png", b"\xff\xd8\xff": "jpeg", b"RIFF": "webp"}
 
 
@@ -65,27 +66,16 @@ def tester():
     return {"running": code is None, "error": TESTER[1]}
 
 
-CASES = []  # the test cases that are running, or the last ones, and what went wrong
+LINE = testline.Line()  # the test cases that are being played or waiting for their turn
 
 
 def cases():
-    """Every test case, how it went last time, and whether they are running now."""
-    code = CASES[0].poll() if CASES else 0
-    if code and not CASES[1]:
-        last = (CASES[0].stderr.read().strip().split("\n") or [""])[-1]
-        CASES[1] = last or "-"
+    """Every test case, how it went last time, and what is being played or waiting now."""
     done, code_at = scenes.results(), max(os.path.getmtime(os.path.join(ROOT, "sim", f)) for f in os.listdir(os.path.join(ROOT, "sim")) if f.endswith(".py"))
     for q in done.values():
         for r in q.values():
             r["stale"] = r.get("ts", 0) < code_at  # from before the last change to the simulation
-    now = CASES[2] if code is None else None
-    if now and now["only"]:  # it can be watched as soon as its first moments are written down
-        now["run"] = f"test-case-{now['only']}" + ("-real" if now["real"] else "")
-        try:
-            now["ready"] = os.path.getmtime(os.path.join(ROOT, "recordings", now["run"], "manifest.json")) >= now["began"]
-        except OSError:
-            now["ready"] = False
-    return {"running": now or False, "error": CASES[1].strip("-") if CASES else "", "cases": [{"id": s.id, "title": s.title, "now": s.now, "should": s.should, "hours": s.hours, "free": bool(s.free), **done.get(s.id, {})} for s in scenes.SCENES]
+    return {"line": LINE.state(), "error": LINE.error, "cases": [{"id": s.id, "title": s.title, "now": s.now, "should": s.should, "hours": s.hours, "free": bool(s.free), **done.get(s.id, {})} for s in scenes.SCENES]
             + [{"id": k, "title": t, **done.get(k, {})} for k, (t, _) in scenes.PLAIN.items()]}
 
 
@@ -148,13 +138,13 @@ class Handler(SimpleHTTPRequestHandler):
             only = str(d.get("only", ""))
             if only and only not in [s.id for s in scenes.SCENES] + list(scenes.PLAIN):
                 return self.reply({"error": "There is no such test case."}, 400)
-            busy, real = cases()["running"], bool(d.get("real"))
-            if busy and only and busy["only"] and (busy["only"], busy["real"]) != (only, real):  # they flipped on to another one
-                CASES[0].terminate()
-                CASES[0].wait(5)
-                busy = False
-            if not busy:
-                CASES[:] = [subprocess.Popen([sys.executable, os.path.join(ROOT, "sim", "scenes.py"), *(["--only", only] if only else []), *(["--real"] if d.get("real") else [])], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True), "", {"only": only, "real": real, "began": time.time()}]
+            real = lambda id: bool(d.get("real")) and any(s.id == id and s.free for s in scenes.SCENES)
+            if d.get("stop"):
+                LINE.stop()
+            elif only:
+                LINE.add([(only, real(only))], first=True, again=not d.get("opened"))
+            else:
+                LINE.add([(i, real(i)) for i in [s.id for s in scenes.SCENES] + list(scenes.PLAIN)])
             return self.reply(cases())
         if self.path == "/api/models":
             think, form, m = d.get("think", "none"), d.get("form", "free"), next((m for m in compare.available() if m["id"] == d.get("model")), None)

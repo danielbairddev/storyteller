@@ -28,6 +28,7 @@ A viewer on the desktop's TV shows the village live by reading our requests to Q
 - `sim/drive.py` lets villagers choose every action (`KIND:act`). `--rules` brings back the old routine in `run.py` and `live.py`.
 - `python3 sim/scenes.py` runs the test cases in a few seconds. Run it after every change to the engine, and add a scene for every new behaviour. `--real` lets Qwen decide; it refuses while somebody is playing.
 - `sim/structures.py` is the one list of what villagers can build and use. Add new things there and nowhere else.
+- `sim/design.py` asks whoever starts a building for its layout (`KIND:design`). `sim/labels.py` gives every tree, plot and block its number. Never guess from words what a number can say.
 - `sim/record.py` writes recordings for both `run.py` and `live.py`. After changing the engine, check that the same seed still gives the same recording.
 - A live world runs in real time: its clock must never wait for somebody to make up their mind. It only stops when the model is out of reach or nobody is there, and the page must say why.
 - There is no day and night and nobody sleeps, except with `--rules` and in recordings from before that change.

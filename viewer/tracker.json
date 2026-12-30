@@ -953,6 +953,96 @@
    "note": "They still show up if one fails, and a link at the bottom of the list brings them back.",
    "stage": 3,
    "updated": "2026-12-29"
+  },
+  {
+   "id": 107,
+   "status": "later",
+   "area": "Player",
+   "title": "Typing directs your character, /say speaks",
+   "note": "By default what you type is what your character should do. /say speaks exact words. An option keeps them from speaking on their own, so you direct the actions and choose the words yourself.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 108,
+   "status": "later",
+   "area": "Player",
+   "title": "Move the chat box to the side",
+   "note": "It sits in the bottom middle of the screen and covers a lot of the world.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 109,
+   "status": "built",
+   "area": "Tests",
+   "title": "The bigger Qwen explains failed tests",
+   "note": "When a case fails, the 9B model reads the run and writes what went wrong, within about a minute. \"Show that moment\" jumps there. It nearly always picks a sensible moment. Its reasons are an opinion.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 110,
+   "status": "now",
+   "area": "World",
+   "title": "Villagers design what they build, block by block",
+   "note": "Whoever starts something decides its size, shape, materials, rooms and furniture: bridges, houses, fences, fields, or something on no list. The engine only checks that it can stand, be entered and be crossed.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 111,
+   "status": "now",
+   "area": "Minds",
+   "title": "Villagers pick the exact tree, plot or part of a building",
+   "note": "\"The pine 9 steps west\", \"weed the cabbages\", \"the north wall of the hall\". Afterwards they are told what they really did.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 112,
+   "status": "now",
+   "area": "Tests",
+   "title": "Start a village in an empty field",
+   "note": "Eight people, a fire, a pile of supplies and a leader. Do they build houses and sow a field by themselves?",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 113,
+   "status": "built",
+   "area": "Tests",
+   "title": "Bystanders in test cases answer when spoken to",
+   "note": "Kestrel and others who only stood there were told to rest whatever happened, so they ignored people talking to them.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 114,
+   "status": "built",
+   "area": "Tests",
+   "title": "Show which tests are being rerun",
+   "note": "Each test shows whether it is being played, for how long, or its place in line. Rerun on one that is running starts it over. \"Run all\" puts everything in line, and Stop clears it. Tests with Qwen wait while you are in your village.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 115,
+   "status": "now",
+   "area": "Minds",
+   "title": "Villagers no longer miss what is said while they think",
+   "note": "If something happened while somebody was thinking, they were asked again, but the first message was then only listed as something from earlier. People on their way to talk to somebody else also ignored everyone. Both are fixed, and a test keeps interrupting somebody to check it.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 116,
+   "status": "now",
+   "area": "Minds",
+   "title": "Everything has its own number, and villagers pick by it",
+   "note": "\"Pine 412\", \"plot 7\", \"north wall, blocks 3 to 9\". Until now they chose in words and the code guessed which one they meant.",
+   "stage": 3,
+   "updated": "2026-12-29"
   }
  ]
 }

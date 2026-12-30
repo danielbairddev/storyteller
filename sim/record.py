@@ -20,7 +20,7 @@ def describe(v):
         "people": [{"id": p.id, "name": p.name, "sex": p.sex, "race": p.race, "dob": round(p.dob, 1), "came": p.came, "left": p.left, "player": p.player, "grown": RACES[p.race]["grown"], "old": RACES[p.race]["old"], "role": p.role, "home": p.home, "partner": p.partner, "parents": p.parents,
                     "bed": p.bed, "born": p.born, "died": p.died, "nature": p.nature, "secret": p.secret} for p in v.people],
         "animals": [{"id": x["id"], "k": x["k"], "died": x["died"], "born": x.get("born")} for x in v.animals],
-        "buildings": [{k: b.get(k) for k in ("id", "kind", "x", "y", "w", "d", "door", "from")} for b in v.buildings], "items": v.items, "homes": v.homes, "roles": v.roles, "unions": v.unions,
+        "buildings": [{**{k: b.get(k) for k in ("id", "kind", "x", "y", "w", "d", "door", "from")}, **({"by": b["by"], "text": b["text"], "why": b["plan"]["thought"], "parts": b["parts"], "form": b["plan"]["form"]} if b.get("plan") else {})} for b in v.buildings], "items": v.items, "homes": v.homes, "roles": v.roles, "unions": v.unions,
         "fields": [{k: f.get(k) for k in ("x", "y", "crop", "from")} for f in v.fields], "tongues": {k: t["name"] for k, t in TONGUES.items()}}
 
 

@@ -20,6 +20,8 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 #tell h2{font-size:20px;margin:0 0 6px}#tell p{margin:4px 0}#tell b{font-weight:600}
 #checks{list-style:none;margin:0;padding:0}#checks li{padding:2px 0 2px 24px;position:relative;color:var(--soft)}#checks li::before{content:"○";position:absolute;left:3px}
 #checks li.yes{color:var(--ink)}#checks li.yes::before{content:"✓";color:#8fcf6f}#checks li.wait{color:var(--accent)}#checks li.wait::before{content:"…"}#checks li.no{color:var(--ink)}#checks li.no::before{content:"✕";color:var(--bad)}
+#why{grid-column:1/-1;border-left:3px solid var(--accent);padding:2px 0 2px 12px}#why button{margin-left:8px}
+.dot.on{background:none!important;border:2px solid var(--accent);border-right-color:transparent;animation:turn .9s linear infinite}.dot.wait{background:none!important;border:2px dashed var(--soft)}@keyframes turn{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.dot.on{animation:none}}#cases small b{color:var(--accent);font-weight:600}#work{display:flex;gap:8px;align-items:center}#work span{flex:1}
 #stage{flex:1;border:0;width:100%;min-height:0;background:#1d211c}
 #none{flex:1;display:grid;place-content:center;color:var(--soft)}
 #ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:var(--panel);border-top:1px solid var(--line)}#ctl .grow{flex:1;min-width:60px;height:6px;background:#ffffff1c;border-radius:3px;overflow:hidden}#ctl .grow i{display:block;height:100%;width:0;background:var(--accent)}
@@ -29,12 +31,12 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 </head>
 <body>
 <nav id="list" aria-label="Test cases">
-  <h1>Test cases</h1><p><a href="/viewer/tracker.html">Tracker</a> &nbsp; <a href="/">The village</a></p><p id="sum" role="status">Loading</p>
+  <h1>Test cases</h1><p><a href="/viewer/tracker.html">Tracker</a> &nbsp; <a href="/">The village</a></p><p id="sum" role="status">Loading</p><p id="work" role="status" hidden><i class="dot on" aria-hidden="true"></i><span id="worktext"></span><button id="halt">Stop</button></p>
   <div id="cases"></div>
   <button id="plain" hidden></button>
 </nav>
 <main>
-  <section id="tell"><div><h2 id="title"></h2><p id="nowtext"></p><p id="should"></p></div><ul id="checks" aria-label="What is checked"></ul></section>
+  <section id="tell"><div><h2 id="title"></h2><p id="nowtext"></p><p id="should"></p></div><ul id="checks" aria-label="What is checked"></ul><p id="why" hidden></p></section>
   <iframe id="stage" title="The scene" hidden></iframe><div id="none"></div>
   <footer id="ctl">
     <button id="prev">Previous</button><button id="again">Start over</button><button id="pause">Pause</button><button id="next">Next</button>
@@ -51,13 +53,16 @@ let plain = false; try { plain = localStorage.testPlain === "on"; } catch { } //
 let data = { cases: [] }, id = location.hash.slice(1), shown = "", playing = true, over = false, asked = 0, refused = "", swap = false;
 // A few cases leave nothing to decide, so those always follow their script.
 const byQwen = c => $("who").value === "real" && !!c?.now && c.free !== false, now = () => data.cases.find(c => c.id === id), real = () => byQwen(now()), got = c => c?.[byQwen(c) ? "real" : "script"], scenes = () => data.cases.filter(c => c.now), eye = () => { try { return $("stage").contentWindow.dbg; } catch { return null; } };
-const mine = () => { const r = data.running; return r && r.only === id && r.real === real() ? r : null; };
+const inLine = c => (data.line || []).find(q => q.id === c?.id && q.real === byQwen(c)), mine = () => { const q = inLine(now()); return q?.on ? q : null; };
+const time = s => s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
+const doing = q => q.on ? `being played, ${time(q.for)}` : q.held ? "waiting until you leave the village" : q.place === 1 ? "waiting, next in line" : `waiting, number ${q.place} in line`;
 function list() {
   const every = data.cases.map(c => [c, got(c)]), dull = every.filter(([c, r]) => !c.now && (!r || r.ok)), l = plain ? every : every.filter(q => !dull.includes(q)), ran = l.filter(([, r]) => r), good = ran.filter(([, r]) => r.ok).length;
-  $("sum").textContent = data.running && !data.running.only ? "Running them all…" : ran.length ? `${good} of ${ran.length} passed${ran.length < l.length ? ", the rest hasn't run" : ""}` : "Open one to run it";
-  const html = l.map(([c, r]) => { const on = data.running && data.running.only === c.id && data.running.real === byQwen(c); return `<button data-id="${c.id}" class="${c.id === id ? "sel" : ""} ${c.now ? "" : "plain"}"><span class="dot ${r && !on ? r.ok ? "ok" : "bad" : ""}"></span><span>${esc(c.title)}<small>${on ? "being played now" : r ? (r.ok ? "passed" : "failed") + (r.stale && byQwen(c) ? ", with an older version" : "") : "not run yet"}${!c.now ? ", nothing to watch" : $("who").value === "real" && !byQwen(c) ? ", always scripted" : ""}${r?.ok || !r || c.now ? "" : ": " + esc(r.checks.map(q => q.text).join("; ") || r.error)}</small></span></button>`; }).join("");
+  const line = data.line || [], on = line.filter(q => q.on).length, wait = line.length - on, result = ran.length ? `${good} of ${ran.length} passed${ran.length < l.length ? ", the rest hasn't run" : ""}` : "Open one to run it";
+  $("sum").textContent = result; $("work").hidden = !line.length; $("worktext").textContent = `${on} being played${wait ? `, ${wait} waiting` : ""}${line.some(q => q.held) ? ". Qwen's go on once you leave the village" : ""}`;
+  const html = l.map(([c, r]) => { const q = inLine(c); return `<button data-id="${c.id}" class="${c.id === id ? "sel" : ""} ${c.now ? "" : "plain"}"><span class="dot ${q ? q.on ? "on" : "wait" : r ? r.ok ? "ok" : "bad" : ""}"></span><span>${esc(c.title)}<small>${q ? `<b>${doing(q)}</b>${r ? `, last time ${r.ok ? "passed" : "failed"}` : ""}` : r ? (r.ok ? "passed" : "failed") + (r.stale && byQwen(c) ? ", with an older version" : "") : "not run yet"}${!c.now ? ", nothing to watch" : $("who").value === "real" && !byQwen(c) ? ", always scripted" : ""}${q || r?.ok || !r || c.now ? "" : ": " + esc(r.checks.map(q => q.text).join("; ") || r.error)}</small></span></button>`; }).join("");
   $("plain").hidden = !dull.length; $("plain").textContent = plain ? "Hide checks with nothing to watch" : `Show ${dull.length} checks with nothing to watch`; $("plain").setAttribute("aria-pressed", plain);
-  if ($("cases").dataset.h !== html) { $("cases").innerHTML = html; $("cases").dataset.h = html; } $("run").disabled = $("all").disabled = !!data.running;
+  if ($("cases").dataset.h !== html) { $("cases").innerHTML = html; $("cases").dataset.h = html; } const q = inLine(now()); $("run").textContent = q?.on ? "Stop and run again" : q && q.place > 1 ? "Run this one next" : q ? "Next in line" : "Run this one again"; $("run").disabled = !!q && !q.on && q.place === 1; $("all").textContent = (data.line || []).length > 3 ? "Run all from the start" : "Run all";
 }
 function open(k) {
   id = k; history.replaceState(null, "", "#" + k); const c = now(); shown = ""; over = false; playing = true; swap = false; asked = 0; refused = ""; $("stage").removeAttribute("src"); $("stage").hidden = true; list(); if (!c) return;
@@ -67,28 +72,36 @@ function open(k) {
 function show() {
   const c = now(), r = got(c), on = mine(); if (!c) return;
   if (on?.ready && shown !== "live" + on.began) { shown = "live" + on.began; swap = true; over = false; stage(on.run); }
-  else if (!on && !data.running && swap) { swap = false; if (r) shown = key(r); }
+  else if (!on && !inLine(c) && swap) { swap = false; if (r) shown = key(r); }
   else if (!on && !swap && r?.run && !(r.stale && !real()) && shown !== key(r)) { shown = key(r); over = false; stage(r.run); }
-  else if (!on && !shown && (!r || r.stale && !real()) && Date.now() - asked > 4000 && !(data.running && !data.running.only)) run(id);
-  const say = shown ? "" : refused || (r?.error ? `This one broke: ${r.error}` : real() ? "Starting. Qwen is thinking about the first moves." : "Starting."); $("none").textContent = say; $("none").hidden = !!shown; $("stage").hidden = !shown;
+  else if (!on && !shown && (!r || r.stale && !real()) && Date.now() - asked > 4000 && !inLine(c)) run(id, true);
+  const q = inLine(c), say = shown ? "" : q && !q.on ? `This one is ${doing(q)}.` : refused || (r?.error ? `This one broke: ${r.error}` : real() ? "Starting. Qwen is thinking about the first moves." : "Starting."); $("none").textContent = say; $("none").hidden = !!shown; $("stage").hidden = !shown;
 }
 const key = r => `${r.run} ${r.ts}`, stage = run => { $("stage").src = `/viewer/index.html?scene&run=${encodeURIComponent(run)}&t=0&v=${Date.now()}`; };
 function ticks() {
   const c = now(), r = got(c), e = shown && eye(), live = swap || mine(), rows = live ? e?.M?.checks || [] : r?.checks || [], t = e ? e.t : 0, end = !live && (over || c && t >= c.hours), wait = live && e?.M?.upto != null && t >= e.M.upto - .002;
   const html = rows.map(q => { const yes = q.t !== null && (live ? t >= q.t && q.t > 0 : t >= q.t || end), no = q.t === null && end; return `<li class="${yes ? "yes" : no ? "no" : ""}">${esc(q.text)}${no ? " (did not happen)" : ""}</li>`; }).join("") + (wait ? `<li class="wait">Qwen is deciding what they do next</li>` : ""); if ($("checks").dataset.h !== html) { $("checks").innerHTML = html; $("checks").dataset.h = html; }
+  const w = !live && r && !r.ok && r.why, soon = w === "soon" && Date.now() / 1000 - r.ts < 900, note = soon ? "The larger Qwen is working out what went wrong. This takes about a minute." : w && w.what ? `<b>What went wrong, as the larger Qwen sees it:</b> ${esc(w.what)} ${esc(w.why)} <button id="there">Show that moment</button>` : "";
+  if ($("why").dataset.h !== note) { $("why").innerHTML = note; $("why").dataset.h = note; $("why").hidden = !note; }
   $("how").style.width = (c ? Math.min(100, 100 * t / c.hours) : 0) + "%"; $("pause").textContent = playing && !over ? "Pause" : "Play"; $("pause").disabled = over;
 }
 function tick() {
   const c = now(), e = shown && eye(); if (c && e?.M) { if (!over) { e.setSpeed(+$("speed").value); e.setPlay(playing); e.inner(debug); } if (!over && e.t >= c.hours) { over = true; e.setPlay(false); if ($("flow").checked) setTimeout(() => over && $("flow").checked && step(1), 2500); } } ticks();
 }
 const step = n => { const l = scenes(), i = l.findIndex(c => c.id === id); open(l[(i + n + l.length) % l.length].id); };
-async function load() { data = await (await fetch("/api/tests")).json(); if (!data.running && data.error && !shown) refused = data.error + (/village/.test(data.error) ? " It starts by itself once you leave." : ""); if (!scenes().some(c => c.id === id)) return open(scenes()[0].id); if (!$("title").textContent) return open(id); list(); show(); }
-async function run(only) { asked = Date.now(); const r = await (await fetch("/api/tests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ only, real: only ? byQwen(data.cases.find(c => c.id === only)) : $("who").value === "real" }) })).json(); if (r.cases) { data = r; list(); } else refused = r.error; setTimeout(() => load().catch(() => { }), 500); }
+async function load() {
+  const got = await (await fetch("/api/tests")).json();
+  if (!got.line && location.port !== "8420") return location.replace("http://localhost:8420" + location.pathname + location.hash); // a village that was opened by an older version
+  data = { line: [], ...got };
+  if (!data.line.length && data.error && !shown) refused = data.error + (/village/.test(data.error) ? " It starts by itself once you leave." : ""); if (!scenes().some(c => c.id === id)) return open(scenes()[0].id); if (!$("title").textContent) return open(id); list(); show(); }
+async function send(what) { const r = await (await fetch("/api/tests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(what) })).json(); if (r.cases) { data = r; list(); } else refused = r.error; setTimeout(() => load().catch(() => { }), 400); }
+async function run(only, opened) { asked = Date.now(); if (only && !opened) { shown = ""; swap = false; over = false; $("stage").removeAttribute("src"); $("stage").hidden = true; } await send({ only, opened, real: $("who").value === "real" }); show(); }
 $("cases").onclick = e => { const b = e.target.closest("button"); if (b && !b.classList.contains("plain")) open(b.dataset.id); };
+$("why").onclick = e => { const w = got(now())?.why; if (e.target.id !== "there" || !eye()) return; over = false; playing = false; eye().set(Math.max(0, w.t - .01)); eye().setPlay(false); eye().select(w.who); ticks(); };
 $("plain").onclick = () => { plain = !plain; try { localStorage.testPlain = plain ? "on" : "off"; } catch { } list(); };
 $("prev").onclick = () => step(-1); $("next").onclick = () => step(1); $("again").onclick = () => { eye()?.set(0); over = false; playing = true; ticks(); }; $("pause").onclick = () => { playing = !playing; tick(); };
 $("debug").onclick = () => { debug = !debug; try { localStorage.testDebug = debug ? "on" : "off"; } catch { } paint(); };
-$("run").onclick = () => run(id); $("all").onclick = () => run(""); $("who").onchange = () => open(id);
+$("run").onclick = () => run(id); $("all").onclick = () => run(""); $("halt").onclick = () => send({ stop: true }); $("who").onchange = () => open(id);
 let debug = true; try { debug = localStorage.testDebug !== "off"; } catch { }
 function paint() { $("debug").textContent = `Debug: ${debug ? "on" : "off"}`; $("debug").setAttribute("aria-pressed", debug); try { eye()?.inner(debug); } catch { } }
 paint(); load(); setInterval(() => load().catch(() => { }), 1200); setInterval(tick, 200);

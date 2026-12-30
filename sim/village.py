@@ -29,6 +29,7 @@ BEDS = {"single bed", "double bed", "baby's cradle", "straw sleeping mat"}
 
 class Person:
     moving = False
+    aimed = part = None  # the very tree, plot or part of a building they mean to work on
     haste, aim, ate = 1, "", -1  # when they decide for themselves: running, what they mean to do, and the last day they ate
     fed = going = None  # when they last ate, and what they were doing when the day ended
     pack = bag = None  # what they carry, and what they carry it in
@@ -219,6 +220,10 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
             self.cost[y][x] = 1
         elif kind == "wall":
             if v.endswith(":door"):
+                if not self.cost[y][x]:  # a door where there was a wall
+                    self.reach = None
+                    self.paths.clear()
+                    self.tiles_of.clear()
                 self.cost[y][x] = 1.2
             else:
                 self.block(x, y)
@@ -242,6 +247,8 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
 
     @staticmethod
     def door_of(b):
+        if b.get("front"):
+            return b["front"]
         return (b["door"][0] + .5, b["door"][1] + 1.6)
 
     def seat(self, b):
@@ -731,9 +738,11 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
         done = False
         while p.t < end - .3:
             free = [i for i, f in enumerate(self.fields) if f["stage"] == stage and i not in self.claimed]
+            if self.drive and (mine := self.plots_left(p)) is not None:  # only the plots they chose
+                free = [i for i in mine if i in free][:1]
             if not free:
                 break
-            i = min(free, key=lambda i: math.hypot(self.fields[i]["x"] - p.x, self.fields[i]["y"] - p.y))
+            i = self.next_plot(p, free) if self.drive else min(free, key=lambda i: math.hypot(self.fields[i]["x"] - p.x, self.fields[i]["y"] - p.y))
             f = self.fields[i]
             self.claimed.add(i)
             try:
@@ -744,6 +753,11 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
                 self.claimed.discard(i)
                 raise
             effect(i, f)
+            if self.drive and f["stage"] != stage:  # what was cleared can be sown next
+                self.claimed.discard(i)
+            if self.drive:
+                self.plot_done(p, i, stage)
+            self.worked(p, {0: "sowed", 3: "harvested", 5: "cleared"}.get(stage, "weeded"), "plot of " + f["crop"])
             done = True
         return done
 
@@ -766,17 +780,21 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
 
     def do_clear(self, p, end, low):
         def break_ground(i, f):
-            f["stage"] = 4
-            self.change(p.t, "f", i, 4)
+            f["stage"] = 0 if self.drive and self.season == 0 else 4  # in spring it can be sown straight away
+            self.change(p.t, "f", i, f["stage"])
         return (yield from self.tiles(p, end, 5, "farm", "Breaking new ground for a field, because there are more people to feed", 1.1, break_ground))
 
     def do_tend(self, p, end, low):
         def weed(i, f):
             f["grow"] += .3
         st = 2 if any(f["stage"] == 2 and i not in self.claimed for i, f in enumerate(self.fields)) else 1
+        if self.drive and (mine := self.plots_left(p)):
+            st = self.fields[mine[0]]["stage"]
         return (yield from self.tiles(p, end, st, "farm", "Weeding, so the crops grow well", .8, weed))
 
     def near_objects(self, p, kinds, n, limit=60, skip=("picked", "tree stump", "gone")):
+        if self.drive:
+            return self.closest(p, kinds, n)
         got = []
         for i, o in enumerate(self.objects):
             if o["k"] in kinds and p.notes.get(i) not in skip and i not in self.taken and p.seen >> (int(o["y"]) * W + int(o["x"])) & 1:
@@ -814,6 +832,7 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
             else:
                 more = .8 if self.season < 3 else .2
             got += more
+            self.worked(p, "gathered food from", {"mushrooms": "patch of mushrooms"}.get(o["k"], o["k"]))
             if self.drive and self.bring(p, "berries", more * self.bounty * self.eff(p, "forage")):  # nothing more fits
                 break
         if "snares" in p.knows:
@@ -828,7 +847,7 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
         return got > 0
 
     def do_fish(self, p, end, low):
-        y = int(self.fire[1] + self.r.uniform(-12, 22))
+        y = int(self.fire[1] + self.r.uniform(-12, 22)) if not self.drive else self.fishing_spot(p)
         bank = next((x for x in range(int(self.world["river"][y]) - 8, W - 1) if self.terrain[y][x + 1] == SHALLOW), None)
         if bank is None or p.t + 6 > end + 2.5 or not (yield from self.go(p, bank + .6, y + .6, f"Going fishing, because {low}")):
             return False
@@ -853,6 +872,13 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
                 return False
             (yield from self.stay(p, min(p.t + 2.6 / self.eff(p, "wood") * (.7 if self.can("tools") else 1), max(end, p.t + 1)), "chop", why))
             self.change(p.t, "o", i, "tree stump")
+            self.worked(p, "cut down", o["k"])
+            site = self.site_near(p) if self.drive else None
+            if site:
+                (yield from self.go(p, *self.door_of(site), f"Carrying wood to the {site['kind']}"))
+                self.worked(p, "took the timber to", f"{site['kind']} that is being built")
+                site["stock"] = site.get("stock", 0) + (15 if "yoke" in p.knows else 11)
+                return True
             (yield from self.go(p, *self.pile(), "Carrying wood home"))
             self.wood += 15 if "yoke" in p.knows else 11
             return True
@@ -863,6 +889,8 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
         return min((b for b in self.buildings if b["p"] < 1), key=lambda b: (b["kind"] not in HOMES, not b["seen"], b["id"]), default=None)
 
     def do_build(self, p, end, low):
+        if self.drive and p.site is not None and p.site < len(self.buildings) and self.buildings[p.site]["p"] >= 1:
+            return False  # what they came for is finished, and they decide for themselves what comes next
         b = next((b for b in self.buildings if b["id"] == p.site and b["p"] < 1), None) or self.site()  # whoever decides for themselves picks what to work on
         if not b:
             return False
@@ -873,8 +901,13 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
             self.event(p.t, f"{p.name} marks out the ground for a {name}.", 1, self.door_of(b), (p.id,))
         load = 0
         while b["todo"] and p.t < end - .3:
-            job = b["todo"][0]
-            need = {"wall": 1.0, "floor": .4, "roof": .5, "item": 3.0}[job[0]]
+            if self.drive and self.pick_piece(p, b) is None:  # everything they chose is in place
+                break
+            job = b["todo"][self.pick_piece(p, b) if self.drive else 0]
+            fence = self.drive and job[0] == "wall" and job[3].startswith("fence")  # a fence is lighter work than a wall
+            need = .5 if fence else {"wall": 1.0, "floor": .4, "roof": .5, "item": 3.0}[job[0]]
+            if self.drive and load < need and b.get("stock", 0) >= need:  # what others left lying there comes first
+                load, b["stock"] = load + min(14, b["stock"]), b["stock"] - min(14, b["stock"])
             if load < need:
                 trip = math.hypot(self.buildings[6]["x"] - b["x"], self.buildings[6]["y"] - b["y"]) * 1.3 / SPEED
                 if self.wood < 6 or p.t + trip * (1 if done else 2) > end and (done or not self.drive):
@@ -886,9 +919,12 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
                 (yield from self.stay(p, p.t + .1, "fetch", "Fetching timber"))
                 self.wood -= haul
                 load += haul
-            if not b["todo"]:
+            if not b["todo"] or self.drive and self.pick_piece(p, b) is None:
                 break
-            job = b["todo"].pop(0)  # several people may be building at once
+            job = b["todo"].pop(self.pick_piece(p, b) if self.drive else 0)  # several people may be building at once
+            if job[0] == "wall" and getattr(b, "get", None) and job[3].endswith(":door") and tuple(job[1:3]) in self.wall and any(j[0] == "wall" for j in b["todo"]):
+                b["todo"].append(job)  # the way through comes last
+                job = b["todo"].pop(next(i for i, j in enumerate(b["todo"]) if j[0] == "wall"))
             x, y = job[1:3] if job[0] != "item" else job[2:4]
             try:
                 for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, 1), (0, 0)):
@@ -896,21 +932,38 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
                         spot = self.door_of(b) if job[0] == "roof" and done else (x + dx + .5, y + dy + .6)
                         if self.cost[int(spot[1])][int(spot[0])] and (dx or dy or job[0] == "floor") and (yield from self.go(p, *spot, why)):
                             break
-                (yield from self.stay(p, p.t + {"wall": .38, "floor": .16, "roof": .12, "item": .8}[job[0]] / self.eff(p, "build") * (.8 if self.can("joints") else 1) * (.85 if self.can("tools") else 1), "build", why))
+                (yield from self.stay(p, p.t + {"wall": .19 if fence else .38, "floor": .16, "roof": .12, "item": .8}[job[0]] / self.eff(p, "build") * (.8 if self.can("joints") else 1) * (.85 if self.can("tools") else 1), "build", why))
             except GeneratorExit:  # called away: the piece and the timber stay for whoever comes next
                 b["todo"].insert(0, job)
-                self.wood += load
+                self.leave_timber(b, load)
                 raise
             load -= need
             self.build_piece(b, job, p.t)
+            self.worked(p, "put up" if job[0] != "floor" else "laid", {"wall": "wall block", "roof": "piece of roof", "floor": "floor block"}.get(job[0]) or job[1])
             done += 1
+            if self.drive and p.id not in b.setdefault("hands", []):
+                b["hands"].append(p.id)
             b["placed"] = b.get("placed", 0) + 1
             b["p"] = min(.99, b["placed"] / total)
-        self.wood += max(0, load)
+        self.leave_timber(b, max(0, load))
         if b["p"] < 1 and b.get("placed", 0) >= total:
             b["p"] = 1
             self.event(p.t, f"The {name} is finished.", 3, self.door_of(b), (p.id,))
+            self.settled(p, b)
         return done > 0
+
+    def leave_timber(self, b, n):
+        """What is left over stays where it is, for whoever goes on building."""
+        if self.drive and b["todo"]:
+            b["stock"] = b.get("stock", 0) + n
+        else:
+            self.wood += n
+
+    def site_near(self, p):
+        """The building site their timber should go to: the one they work on, or one that is closer than the woodpile."""
+        g, far = self.buildings[6], lambda b: math.hypot(self.door_of(b)[0] - p.x, self.door_of(b)[1] - p.y)
+        going = [b for b in self.buildings if b["p"] < 1 and b["seen"] and b["todo"] and b.get("stock", 0) < 30 and (b["id"] == p.site or far(b) < far(g))]
+        return min(going, key=lambda b: (b["id"] != p.site, far(b)), default=None)
 
     def pile(self):
         g = self.buildings[6]
@@ -964,7 +1017,8 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
                     return False
                 yield from self.stay(p, p.t + .8, "hunt", "Searching the woods for deer")
                 return True
-        a = min(herd, key=lambda a: math.hypot(self.where(a["id"], p.t)[0] - p.x, self.where(a["id"], p.t)[1] - p.y))
+        hx, hy = (p.aimed or {}).get("at") or (p.x, p.y)
+        a = min(herd, key=lambda a: math.hypot(self.where(a["id"], p.t)[0] - hx, self.where(a["id"], p.t)[1] - hy))
         x, y = self.where(a["id"], p.t)
         if self.cost[int(y)][min(W - 1, int(x + 1.5))]:
             yield from self.go(p, x + 1.5, y, why)

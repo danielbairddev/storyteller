@@ -511,6 +511,11 @@ class Page(Handler):
             self.send_header("Location", "/play")
             self.send_header("Content-Length", "0")
             return self.end_headers()
+        if path in ("/viewer/tests.html", "/viewer/tracker.html"):  # there is one line of tests, and serve.py keeps it
+            self.send_response(302)
+            self.send_header("Location", f"http://localhost:8420{path}")
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
         if path == "/play":
             self.path = "/viewer/index.html"
         super().do_GET()

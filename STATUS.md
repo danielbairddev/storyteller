@@ -2,7 +2,7 @@
 
 Made from `viewer/tracker.json` by `python3 status.py`, so change the tracker and not this file. "You" means whoever is playing.
 
-## Being worked on (10)
+## Being worked on (15)
 
 Built or half built, and not proven yet.
 
@@ -16,6 +16,11 @@ Built or half built, and not proven yet.
 - **Villagers see the real land around them** (Minds, #102): They are told what lies in each direction, which buildings, plants and animals they can see and how far away, and which places they know. They can walk to any of it. Try it in your world.
 - **Lasting memory: what happened and what they learned** (Minds, #103): When a dozen older things have piled up, Qwen boils them down to a few lines that stay with that person. Click somebody and open Mind to read them. In the test case, all three tries refused bread to somebody who had stolen it two days before.
 - **Reputations: what people say about each other** (Minds, #104): Everybody remembers what others did in front of them and what they were told about it, with who said it. In 3 of 4 tries with Qwen, somebody was turned away over something the other had only heard about. People rarely bring it up by themselves: 1 of 4 did when asked for news.
+- **Villagers design what they build, block by block** (World, #110): Whoever starts something decides its size, shape, materials, rooms and furniture: bridges, houses, fences, fields, or something on no list. The engine only checks that it can stand, be entered and be crossed.
+- **Villagers pick the exact tree, plot or part of a building** (Minds, #111): "The pine 9 steps west", "weed the cabbages", "the north wall of the hall". Afterwards they are told what they really did.
+- **Start a village in an empty field** (Tests, #112): Eight people, a fire, a pile of supplies and a leader. Do they build houses and sow a field by themselves?
+- **Villagers no longer miss what is said while they think** (Minds, #115): If something happened while somebody was thinking, they were asked again, but the first message was then only listed as something from earlier. People on their way to talk to somebody else also ignored everyone. Both are fixed, and a test keeps interrupting somebody to check it.
+- **Everything has its own number, and villagers pick by it** (Minds, #116): "Pine 412", "plot 7", "north wall, blocks 3 to 9". Until now they chose in words and the code guessed which one they meant.
 
 ## Known problems (12)
 
@@ -50,7 +55,7 @@ Agreed, not started.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
 - **Combat beyond fists** (World, #87): Today people can hit, hold each other back and run away. Missing: weapons, armour, blocking, wounds that heal slowly, and fighting side by side. Not yet tried with Qwen.
 
-## Later (6)
+## Later (8)
 
 - **Hundreds of people or more** (Engine, #16): Shared routes, cheaper eyesight for routine work, and higher daily limits on talks.
 - **Let unrelated people run ahead separately** (Qwen, #17): Fills more slots than finishing each day together.
@@ -58,6 +63,8 @@ Agreed, not started.
 - **Layered people and equipment** (Art, #21): Bodies, clothes, armour and tools drawn separately. Elf, dwarf and orc art waits for this; they are tinted humans until then.
 - **Missing pictures** (Art, #22): Later buildings (sheet 10), workshop furniture (sheet 17) and four ruins.
 - **Send positions, weather and animals to the TV** (TV viewer, #23): Offered to the TV viewer's Claude. You decide.
+- **Typing directs your character, /say speaks** (Player, #107): By default what you type is what your character should do. /say speaks exact words. An option keeps them from speaking on their own, so you direct the actions and choose the words yourself.
+- **Move the chat box to the side** (Player, #108): It sits in the bottom middle of the screen and covers a lot of the world.
 
 ## Waiting for the owner (7)
 
@@ -71,7 +78,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (60)
+## Built (63)
 
 - **People who see something react on the spot** (Minds, #59)
 - **Season with Qwen: alderford3** (Recording, #48)
@@ -133,3 +140,6 @@ These work, and wait for the owner to try them or decide something.
 - **Going to look for somebody led back to the square** (Minds, #100)
 - **Everybody was told about the bare fields** (Minds, #105)
 - **Test page hides checks with nothing to watch** (Tools, #106)
+- **The bigger Qwen explains failed tests** (Tests, #109)
+- **Bystanders in test cases answer when spoken to** (Tests, #113)
+- **Show which tests are being rerun** (Tests, #114)

@@ -10,10 +10,10 @@ from world import BRIDGE, DEEP, SHALLOW
 # inside: furniture as (what, column, row, width), counted from the back left corner. use: something the whole building is good for.
 STRUCTURES = {
     "cottage": dict(words=r"cottage|house|home|\bhut", size=(9, 7), made=("timber", "planks", "thatch")),
-    "barn": dict(words=r"barn|storehouse|shed", size=(11, 8), made=("timber", "straw earth", "shingle")),
+    "barn": dict(words=r"\bbarn|storehouse|\bshed", size=(11, 8), made=("timber", "straw earth", "shingle")),
     "hall": dict(words=r"\bhall|tavern|\binn\b|building", size=(11, 8), made=("timber", "flagstone", "shingle"),
                  inside=[("stone hearth with a fire", 0, 0, 2), ("large carved chair", 4, 0, 1), ("shelf with jars", 7, 0, 1), ("feasting table", 2, 3, 4), ("bench", 2, 4, 2), ("bench", 4, 4, 2)]),
-    "shrine": dict(words=r"shrine|temple|church|chapel", size=(7, 6), made=("timber", "flagstone", "shingle"),
+    "shrine": dict(words=r"\bshrine|\btemple|church|chapel", size=(7, 6), made=("timber", "flagstone", "shingle"),
                    inside=[("standing lantern", 0, 0, 1), ("stone altar", 1, 0, 2), ("standing lantern", 4, 0, 1), ("bench", 1, 2, 2)]),
     "watchtower": dict(words=r"tower", size=(5, 5), made=("timber", "planks", "shingle"), use="lookout"),
     "library": dict(words=r"library|school|archive", size=(8, 6), made=("timber", "planks", "shingle"), inside=[("bookshelf", 0, 0, 1), ("bookshelf", 1, 0, 1), ("writing desk", 3, 0, 1), ("stool", 3, 1, 1), ("bench", 0, 2, 2)]),
@@ -21,22 +21,25 @@ STRUCTURES = {
     "workshop": dict(words=r"workshop|forge|smithy", size=(8, 6), made=("timber", "packed earth", "shingle")),
     "jail": dict(words=r"jail|prison|gaol|lockup|dungeon", size=(6, 6), made=("stone", "flagstone", "shingle"), inside=[("bench", 0, 0, 2), ("barrel", 3, 0, 1)]),
     "sheep pen": dict(words=r"\bpen\b|fold", size=(9, 7), made=("fence", None, None)),
-    "bridge": dict(words=r"bridge", size=(0, 2), made=(None, "planks", None)),
-    "fence": dict(words=r"fence", size=(7, 1), made=("fence", None, None)),
-    "wall": dict(words=r"\bwall", size=(7, 1), made=("stone", None, None)),
+    "bridge": dict(words=r"bridge", size=(0, 2), made=(None, "planks", None), form="bridge"),
+    "fence": dict(words=r"fence", size=(7, 1), made=("fence", None, None), form="line"),
+    "wall": dict(words=r"\bwall", size=(7, 1), made=("stone", None, None), form="line"),
+    "field": dict(words=r"\bfields?\b|farmland|\bplots?\b", size=(6, 4), made=(None, None, None), form="field"),
+    "room": dict(words=r"\brooms?\b|annex|extension|\bwing\b|porch|kitchen|pantry", size=(6, 5), made=("timber", "planks", "thatch"), form="room"),
     "well": dict(words=r"\bwell\b", size=(2, 1), thing="stone well"),
     "campfire": dict(words=r"campfire|bonfire|fire pit", size=(1, 1), thing="campfire"),
     "oven": dict(words=r"\boven", size=(2, 1), thing="bread oven"),
     "bench": dict(words=r"bench|\bseat", size=(2, 1), thing="bench"),
-    "table": dict(words=r"table", size=(4, 1), thing="feasting table"),
-    "market stall": dict(words=r"stall|market|shop\b", size=(3, 1), thing="market stall"),
+    "table": dict(words=r"\btable", size=(4, 1), thing="feasting table"),
+    "market stall": dict(words=r"\bstall|\bmarket|\bshop\b", size=(3, 1), thing="market stall"),
     "altar": dict(words=r"altar", size=(2, 1), thing="stone altar"),
     "statue": dict(words=r"statue|monument|memorial|grave", size=(2, 1), thing="statue"),
     "notice board": dict(words=r"notice|\bboard\b|sign\b|signpost", size=(2, 1), thing="notice board"),
     "lantern": dict(words=r"lantern|lamp", size=(1, 1), thing="standing lantern"),
     "loom": dict(words=r"\bloom", size=(2, 1), thing="loom"),
 }
-SMALL = {k for k, q in STRUCTURES.items() if "thing" in q} | {"fence", "wall", "bridge"}
+# Whatever is on the list, people decide for themselves what it looks like (design.py). "form" says what they are asked about; the default is a building.
+SMALL = {k for k, q in STRUCTURES.items() if "thing" in q} | {"fence", "wall", "bridge", "field"}
 
 # What the things themselves are good for: how people call them, what they can do there (told to them), how it looks, and which use_ function it calls
 USES = {
@@ -52,6 +55,15 @@ USES = {
 }
 NAMES = ", ".join(STRUCTURES)
 
+# What can stand in a building: how people call it, the thing itself, and how many tiles it takes from west to east and from north to south
+THINGS = {
+    "hearth": (r"hearth|fireplace|stove", "stone hearth with a fire", 2, 1), "oven": (r"\boven", "bread oven", 2, 1), "forge": (r"\bforge", "smith's forge hearth", 2, 1), "anvil": (r"anvil", "anvil", 1, 1),
+    "long table": (r"long table|feast", "feasting table", 4, 1), "table": (r"table", "dining table", 2, 1), "workbench": (r"workbench|counter", "workbench with tools", 2, 1), "bench": (r"bench|\bseat", "bench", 2, 1), "stool": (r"stool", "stool", 1, 1), "chair": (r"chair|throne", "large carved chair", 1, 1),
+    "double bed": (r"double bed", "double bed", 2, 2), "bed": (r"\bbeds?\b|\bcot\b", "single bed", 1, 2), "chest": (r"chest|trunk", "wooden chest", 1, 1), "shelf": (r"\bshel|cupboard", "shelf with jars", 1, 1), "bookshelf": (r"book", "bookshelf", 1, 1), "writing desk": (r"desk", "writing desk", 1, 1),
+    "barrel": (r"barrel|\bkeg|trough", "barrel", 1, 1), "grain sacks": (r"sack|grain", "grain sacks", 1, 1), "loom": (r"\bloom", "loom", 2, 1), "altar": (r"altar", "stone altar", 2, 1), "statue": (r"statue", "statue", 2, 1),
+    "lantern": (r"lantern|lamp|torch", "standing lantern", 1, 1), "campfire": (r"campfire|fire pit|bonfire", "campfire", 1, 1), "notice board": (r"notice|board", "notice board", 2, 1), "market stall": (r"stall", "market stall", 3, 1),
+}
+
 
 def called(text):
     """Which structure somebody means, going by the first one they name. "building" only counts when nothing else is named."""
@@ -60,8 +72,19 @@ def called(text):
     return (plain or found or [(0, None)])[0][1]
 
 
+def form_of(kind):
+    """What somebody is asked about when they start one, or None for things that are simply put down."""
+    q = STRUCTURES.get(kind, {})
+    return None if "thing" in q else q.get("form", "house")
+
+
 def one(kind):
     return f"{'an' if kind[0] in 'aeio' else 'a'} {kind}"
+
+
+def heading_side(words):
+    m = re.search(r"\b(north|south|east|west)", words)
+    return m and m[1]
 
 
 class Structures:
@@ -108,36 +131,105 @@ class Structures:
                     return x, y
         return None
 
-    def choose_site(self, p, what):
+    def choose_site(self, p, what, plan=None):
         """Which structure somebody means to work on. They may mark out a new one. Returns what went wrong, if anything."""
-        thing, by, where = (re.split(r"\b(beside|next to|near|by|at|in|inside|on|behind|close to|across|outside|between|opposite)\b", what, maxsplit=1) + ["", ""])[:3]
-        kind, going = called(thing), [b for b in self.buildings if b["p"] < 1]
-        old = next((b for b in going if b["kind"] == kind or kind == "cottage" and b["kind"] in self.HOMES), None)
-        if old or not kind and going:
-            p.site = (old or self.site())["id"]
-            return ""
-        if not kind:
-            return f"{'Nobody knows how to build that' if thing.strip() else 'Nothing is being built'}. What people can build: {NAMES}."
+        no, new = self.plan_site(p, what)
+        return no or (self.start_site(p, new, plan) if new else "")
+
+    def plan_site(self, p, what):
+        """What is wrong with it, and what is needed to start something new. Neither means they go on with something that was already begun."""
+        thing, by, where = (re.split(r"\b(beside|next to|near|by|at|in|inside|on|behind|close to|across|outside|between|opposite|for)\b", what, maxsplit=1) + ["", ""])[:3]
+        b = self.site_named(what)
+        if b:
+            p.site = b["id"]
+            return "", None
+        thing = re.split(r"\bwith\b", thing)[0]  # a garden with a bench is a garden
+        kind, going, room = called(thing), [b for b in self.buildings if b["p"] < 1], None
+        fresh = re.match(r"\s*(?:start |build |make |put up )*(?:on )?(?:an?|another|one|new|some|my own)\b", thing)
+        bit = not fresh and (self.part_of(thing) or re.search(r"\d+ of\b|\bblocks?\b|\bpieces?\b|missing|section|\brest\b|remaining|unfinished|frame|foundation", thing))
+        if bit and going:  # part of something that was begun: the one they name, or else theirs, or else the closest
+            rest = re.sub("|".join(self.STAGE.values()) + r"|\bwall blocks?", " ", what)
+            calls = lambda b: re.search(STRUCTURES[b["kind"]]["words"], rest) if b["kind"] in STRUCTURES else b["kind"] in rest or b["kind"].split()[-1] in rest
+            far = lambda b: math.hypot(b["x"] + b["w"] / 2 - p.x, b["y"] + b["d"] / 2 - p.y)
+            named = [b for b in going if calls(b)]
+            mine = named or ([] if kind and re.search(STRUCTURES[kind]["words"], rest) else [b for b in going if b["id"] == p.site] or [b for b in going if far(b) < 30])
+            if mine:
+                p.site = min(mine, key=lambda b: (b["id"] != p.site, far(b)))["id"]
+                return "", None
+        old = next((b for b in going if b["kind"] == kind or kind == "cottage" and b["kind"] in self.HOMES or b["kind"] not in STRUCTURES and b["kind"] in what), None)
+        if old and not (form_of(kind) in ("line", "field") and re.search(r"\b(another|second|new|more)\b", thing)):
+            p.site = old["id"]
+            return "", None
+        up = re.match(r"\s*(?:on |finish |work on )?the (.+?)\s*$", thing)
+        if up and (kind in ("room", "fence", "wall") or not kind):  # one that stands already, not a new one
+            stands = next((b for b in reversed(self.buildings) if b["p"] >= 1 and b.get("plan") and re.search(rf"\b{re.escape(b['kind'])}\b", thing)), None)
+            if stands:
+                return f"The {stands['kind']} is finished already. If you want one more, say so: another {stands['kind']}.", None
+        own = not kind and re.match(r"\s*(?:start |build |make |put up )?(?:an?|another|my|our|one|new|some) (?!thing|building|structure|place|new one)(.+)", thing)
+        if own and re.search(r"timber|\bwood|\blogs?\b|frame|foundation|material|\bpile|\bstack|\bpiece|\bpart\b|\bsupport|roof|floor|\bdoor|window|start|\bbit\b|\bboat|\braft|\bplan\b|\bfew\b|village", own[1]):
+            own = None
+        if not kind and not own:
+            if going:
+                p.site = min(going, key=lambda b: (b["id"] != p.site, math.hypot(b["x"] + b["w"] / 2 - p.x, b["y"] + b["d"] / 2 - p.y)))["id"]
+                return "", None
+            return f"{'Nobody knows what you mean by that' if thing.strip() else 'Nothing is being built'}. Say what it is, such as one of these, or anything else made of walls, floors and furniture: {NAMES}.", None
         if p.age < 13:
-            return "The grown-ups decide what gets built."
+            return "The grown-ups decide what gets built.", None
         if len(going) >= 5:
-            return "Too many things are half done already: " + ", ".join(b["kind"] for b in going) + ". Finish one of those first."
-        at = self.find_place(p, where) if where.strip() else None
+            return "Too many things are half done already: " + ", ".join(b["kind"] for b in going) + ". Finish one of those first.", None
+        at = self.find_place(p, where) if where.strip() and by != "for" else self.find_place(p, m[1]) if (m := re.search(r"\b(?:beside|next to|near|by|behind|at|around|across) (.+)", where)) else None
         at = (at.x, at.y) if hasattr(at, "x") else at or (p.x, p.y)
+        form = form_of(kind)
         again = re.search(r"\b(another|second|third|new|more|bigger)\b", what)
-        done = next((b for b in self.buildings if b["p"] >= 1 and b["kind"] == kind and kind != "cottage" and (kind not in SMALL or kind == "bridge" or math.hypot(b["x"] - at[0], b["y"] - at[1]) < 14)), None)
+        done = next((b for b in self.buildings if b["p"] >= 1 and b["kind"] == kind and kind != "cottage" and form not in ("room", "line", "field") and (kind not in SMALL or kind == "bridge" or math.hypot(b["x"] - at[0], b["y"] - at[1]) < 14)), None)
         if done and not again:
-            return f"There is already {one(kind)} {'there' if kind in SMALL and kind != 'bridge' else 'in the village'}. If you want one more, say so: another {kind}."
-        w, d = STRUCTURES[kind]["size"]
-        room = self.inside_of(w, at) if by in ("in", "inside") and "thing" in STRUCTURES[kind] else None
-        if by in ("in", "inside") and "thing" in STRUCTURES[kind] and not room and re.search("|".join(q["words"] for k, q in STRUCTURES.items() if k not in SMALL), where):
-            return f"There is no room for {one(kind)} in there, or no such building yet."
-        b = self.lay_bridge(p.t, at) if kind == "bridge" else self.break_ground(kind, *room, w, d, p.t) if room else self.lay_out(kind, p.t, beside=at)
+            return f"There is already {one(kind)} {'there' if kind in SMALL and kind != 'bridge' else 'in the village'}. If you want one more, say so: another {kind}.", None
+        host = None
+        if form == "room":
+            kind = re.search(STRUCTURES["room"]["words"], thing)[0].replace("rooms", "room").replace("extension", "room")
+            up = [b for b in self.buildings if b["p"] >= 1 and b["kind"] not in SMALL and b.get("of") is None]
+            words = what.replace(kind, "", 1)
+            named = [b for b in up if re.search(STRUCTURES[b["kind"]]["words"] if b["kind"] in STRUCTURES else re.escape(b["kind"]), words)]
+            if re.search(r"\bmy\b|\bour\b|\bhome\b|\bhouse\b", words):
+                named = [self.buildings[p.home]] if self.buildings[p.home] in up else named
+            host = min(named or [b for b in up if math.hypot(b["x"] + b["w"] / 2 - p.x, b["y"] + b["d"] / 2 - p.y) < 14], key=lambda b: math.hypot(b["x"] + b["w"] / 2 - p.x, b["y"] + b["d"] / 2 - p.y), default=None)
+            if not host:
+                return "There is no finished building there to add it to.", None
+        if kind and "thing" in STRUCTURES.get(kind, ()):
+            w, d = STRUCTURES[kind]["size"]
+            room = self.inside_of(w, at) if by in ("in", "inside") else None
+            if by in ("in", "inside") and not room and re.search("|".join(q["words"] for k, q in STRUCTURES.items() if k not in SMALL), where):
+                return f"There is no room for {one(kind)} in there, or no such building yet.", None
+        return "", {"kind": kind, "form": form, "at": at, "room": room, "host": host, "words": what.strip()}
+
+    def start_site(self, p, new, plan=None):
+        """Mark it out, the way they drew it up or else the plain way."""
+        kind, form, at = new["kind"], new["form"], new["at"]
+        if not plan and form in ("room", "field"):
+            from design import read
+            plan = read(form)({"wide": STRUCTURES[form]["size"][0], "deep": STRUCTURES[form]["size"][1], "walls": "timber", "floor": "planks", "roof": "thatch", "side": heading_side(new["words"])})
+        if form == "field":
+            return self.lay_field(p, plan, p.t, at)
+        if not kind:
+            if not plan or not plan["name"]:
+                return "You couldn't work out how to build that."
+            kind = plan["name"]
+        if plan and kind == "jail":  # it has to hold somebody
+            plan = {**plan, "walls": plan["walls"] if plan["walls"] in ("stone", "timber") else "stone", "doors": plan["doors"][:1]}
+        b = self.put_down(kind, plan, p.t, at, new["host"]) if plan else None
+        if not b and kind in STRUCTURES and form not in ("room", "field"):
+            w, d = STRUCTURES[kind]["size"]
+            b = self.lay_bridge(p.t, at) if kind == "bridge" else self.break_ground(kind, *new["room"], w, d, p.t) if new["room"] else self.lay_out(kind, p.t, beside=at)
         if not b:
             return f"There is no good place for {one(kind)} there."
-        p.site, b["by"], b["seen"], b["total"] = b["id"], p.id, True, len(b["todo"])
-        self.event(p.t, f"{p.name} starts on {one(kind)}." if "thing" in STRUCTURES[kind] else f"{p.name} marks out the ground for {one(kind)}.", 2, self.door_of(b), (p.id,))
+        self.site_begun(p, b)
         return ""
+
+    def site_begun(self, p, b):
+        p.site, b["by"], b["seen"], b["total"] = b["id"], p.id, True, len(b["todo"])
+        if b.get("plan"):
+            self.log.append({"k": "design", "t": round(p.t, 3), "who": p.id, "b": b["id"], "kind": b["kind"], "why": b["plan"]["thought"], "text": b["text"]})
+        self.event(p.t, f"{p.name} starts on {one(b['kind'])}." if "thing" in STRUCTURES.get(b["kind"], ()) else f"{p.name} marks out the ground for {one(b['kind'])}{': ' + b['text'] if b.get('plan') else ''}.", 2, self.door_of(b), (p.id,))
 
     # ---- using them -------------------------------------------------------------------------------------------
     def usable(self):

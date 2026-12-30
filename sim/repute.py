@@ -15,7 +15,7 @@ WEIGHT = {"kill": 6, "jail": 4, "hit": 4, "tie": 3, "back": 2, "free": 3, "gift"
 
 
 class Repute:
-    def learn(self, p, about, t, what, key, by=None):
+    def hears_of(self, p, about, t, what, key, by=None):
         """p gets to know something about somebody. key: what makes two of them the same thing. by: who told them, or None if they saw it."""
         if about is p or p is None or p.infant:
             return
@@ -49,7 +49,7 @@ class Repute:
         if to and to.alive and to not in saw:
             saw.append(to)
         for w in saw:
-            self.learn(w, p, t, what, f"{kind} {to.id if to else ''}{'' if kind in ('hit', 'back') else f' {int(t // 24)}'}")
+            self.hears_of(w, p, t, what, f"{kind} {to.id if to else ''}{'' if kind in ('hit', 'back') else f' {int(t // 24)}'}")
 
     def goes_for(self, p, q, t):
         """p swings at q. Whether p started this fight, or q did."""
@@ -97,11 +97,11 @@ class Repute:
         for n, said in self.said_of(words, [k for k in names if k != p.name]).items():
             about = names[n]
             if about is not q:
-                self.learn(q, about, t, f'"{said}"', f"word {p.id} {said[:60]}", by=p.id)
+                self.hears_of(q, about, t, f'"{said}"', f"word {p.id} {said[:60]}", by=p.id)
 
     def gave_word(self, p, q, words, t, g):
         """p has just taken on something for q and told them so."""
-        self.learn(q, p, t, f'told you: "{words[:140]}"', f"said {g['id']}")
+        self.hears_of(q, p, t, f'told you: "{words[:140]}"', f"said {g['id']}")
 
     def kept_word(self, p, g, t):
         """What p promised is done. Whoever it was for only knows if they are there to see it."""
@@ -110,7 +110,7 @@ class Repute:
         if l and any(e["key"] == f"said {g['id']}" for e in l) and self.legs.get(p.id) and any(w is q for w, *_ in self.near(p.x, p.y, t, SIGHT, (p.id,))):
             was = next(e for e in l if e["key"] == f"said {g['id']}")
             q.known = {**q.known, p.id: [e for e in l if e is not was]}
-            self.learn(q, p, t, f"did what they said they would: {g['what'][:100]}", f"kept {g['id']}")
+            self.hears_of(q, p, t, f"did what they said they would: {g['what'][:100]}", f"kept {g['id']}")
 
     # ---- what they are told -----------------------------------------------------------------------------------
     def known_lines(self, p, t, sees, just):
