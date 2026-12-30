@@ -65,7 +65,7 @@ Agreed, not started.
 - **Villagers write their own small routines** (Minds, #133): While thinking things over, a villager could write down a rule for themselves, such as what to do when raiders come, and follow it at once without thinking first. To be designed together.
 - **Tidy rooms and good-looking towns lift people** (World, #167): The same system could reward homes and towns that look good, and not a heap of things in one room. First the game needs a way to measure that.
 
-## Waiting for the owner (7)
+## Waiting for the owner (8)
 
 These work, and wait for the owner to try them or decide something.
 
@@ -76,8 +76,9 @@ These work, and wait for the owner to try them or decide something.
 - **Possession: take over a villager** (Player, #20): Works: control them, read their thoughts and memories, ask what they would say, hand them back. Waiting for your feedback.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
+- **Should recordings go on while you are playing?** (Recording, #191): At the moment a recording stands still as long as somebody is in a live world, because the villagers there always need an answer from Qwen. It could go on slowly with two of the eight slots, but the live world would then get its answers a little later.
 
-## Built (138)
+## Built (139)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -217,3 +218,4 @@ These work, and wait for the owner to try them or decide something.
 - **No blow without a breather** (Combat, #187)
 - **Looking back on their life starts from what is really there** (Minds, #189)
 - **A recording that was stopped carries on exactly the same** (Recording, #190)
+- **Plain words when the model can't be reached** (Live world, #192)

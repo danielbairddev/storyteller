@@ -1,7 +1,7 @@
 """Where thoughts come from: Qwen, Haiku as a stand-in, or canned replies for testing. Every answer is saved, so nothing is ever asked twice."""
 import queue
 import goals
-import concurrent.futures as cf, contextlib, fcntl, hashlib, json, os, re, subprocess, tempfile, threading, time, urllib.error, urllib.request
+import concurrent.futures as cf, contextlib, fcntl, hashlib, http.client, json, os, re, socket, subprocess, tempfile, threading, time, urllib.error, urllib.request
 
 def address():
     """Where Qwen answers: QWEN_URL, or the first line of qwen.txt, which stays on this computer."""
@@ -33,6 +33,22 @@ PLAN = QWEN.removesuffix("/v1") + "/plan/v1"
 
 class Offline(Exception):
     pass
+
+
+def trouble(e):
+    """What went wrong with the connection, in words for the person looking at the page."""
+    if isinstance(e, urllib.error.HTTPError):
+        return "it is still starting up" if e.code == 503 else "its computer is on, but the model isn't running" if e.code in (502, 504) else "it has too much to do" if e.code == 429 else f"it reports error {e.code}"
+    e = e.reason if isinstance(e, urllib.error.URLError) and isinstance(e.reason, Exception) else e
+    if isinstance(e, socket.gaierror):
+        return "its computer can't be found on the network"
+    if isinstance(e, TimeoutError):
+        return "no answer came in time"
+    if isinstance(e, ConnectionRefusedError):
+        return "its computer is on, but the model isn't running"
+    if isinstance(e, (ConnectionError, http.client.HTTPException, ValueError)):
+        return "the connection broke off"
+    return "its computer can't be reached"
 
 
 class Enough(Exception):
@@ -170,7 +186,7 @@ def plan_seat():
                 with urllib.request.urlopen(PLAN.removesuffix("/v1") + "/slots", timeout=6) as r:
                     PLAN_SEATS.update(n=max(1, len(json.load(r))), at=time.time())
             except (OSError, ValueError, TypeError) as e:
-                raise Offline(str(e))
+                raise Offline(trouble(e))
         for i in range(PLAN_SEATS["n"]) if PLAYING["here"] or not lately("around") else ():
             f = open(os.path.join(folder, str(i)), "w")
             try:
@@ -253,11 +269,11 @@ def post(host, body, place, timeout):
     except urllib.error.HTTPError as e:
         SEATS["at"] = PLAN_SEATS["at"] = 0
         if e.code in (408, 429) or e.code >= 500:
-            raise Offline(f"error {e.code}")
+            raise Offline(trouble(e))
         raise RuntimeError(f"Qwen refused the request ({e.code}): {e.read()[:300]!r}")
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, http.client.HTTPException) as e:  # the last one: it hung up in the middle of an answer
         SEATS["at"] = PLAN_SEATS["at"] = 0
-        raise Offline(str(e))
+        raise Offline(trouble(e))
     c = d["choices"][0]
     return ("" if c.get("finish_reason") == "length" else c["message"].get("content") or ""), d.get("usage", {}).get("completion_tokens", 0)
 

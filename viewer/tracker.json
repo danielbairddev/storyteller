@@ -1709,6 +1709,24 @@
    "note": "Checked by stopping a test recording halfway: every file comes out the same as in one that ran through. On a floor, the first answers after carrying on used the words of the old village; that is fixed. Not yet tried with Qwen's own answers.",
    "stage": 4,
    "updated": "2026-12-30"
+  },
+  {
+   "id": 191,
+   "status": "you",
+   "area": "Recording",
+   "title": "Should recordings go on while you are playing?",
+   "note": "At the moment a recording stands still as long as somebody is in a live world, because the villagers there always need an answer from Qwen. It could go on slowly with two of the eight slots, but the live world would then get its answers a little later.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 192,
+   "status": "built",
+   "area": "Live world",
+   "title": "Plain words when the model can't be reached",
+   "note": "The banner says what is wrong, for example that the model isn't running or is still starting up, instead of a raw error text. If the connection breaks in the middle of an answer, the question is asked again. Before, that could have ended a recording.",
+   "stage": 4,
+   "updated": "2026-12-30"
   }
  ]
 }
