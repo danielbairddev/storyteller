@@ -152,6 +152,27 @@ class Labels:
         left = self.missing(b, "wall")
         return f"The roof can only go on once the walls stand, and these are still missing: {left}." if left else None
 
+    def seen_of(self, sites, lines):
+        """What somebody can see for themselves of a building that others talk about, at the end of the latest of these lines. Otherwise "the roof is done" makes its way round people who stand beside bare walls."""
+        out = list(lines)
+        for i in reversed(range(len(out))):
+            m = re.match(r'(?!You )[A-Z]\w+ (?:quietly )?(?:says|shouts) to [^"]*"(.*)"', out[i])
+            words = m[1].lower() if m else ""
+            about = [b for b in sites if b["kind"] != "bridge" and re.search(rf"\b(?:roof|walls?|{re.escape(b['kind'].split()[-1])})\b", words) and any(j[0] in ("wall", "roof") for j in b["todo"])]
+            b = self.site_named(words) if len(about) > 1 else None
+            b = b if b in about else about[0] if about else None
+            if b:
+                parts = []
+                for k, some, none in (("wall", "wall blocks", "none of its walls stand yet"), ("roof", "roof blocks", "there is no roof on it yet")):
+                    n, left = sum(j[0] == k for j in self.block_numbers(b)), sum(j[0] == k for j in b["todo"])
+                    if left:
+                        parts.append(none if left == n else f"{left} of its {n} {some} are still missing")
+                    elif n:
+                        parts.append(f"its {'walls stand' if k == 'wall' else 'roof is on'}")
+                out[i] += f" You can see {b['kind']} {b['id']} from here: {', and '.join(parts)}."
+                break
+        return out
+
     def missing(self, b, only=None):
         """The blocks that are still missing, by part and number."""
         no, parts = self.block_numbers(b), {}

@@ -123,6 +123,11 @@ class Goods:
                 out[k] = min(has[k], max(1, round(amount(w, has[k] if k == "iron" else 1))))
         return out
 
+    def have_it(self, p, words):
+        """Said to whoever looks for something with others that they carry themselves."""
+        *side, lack = self.bargain_of(p, words)
+        return f" You have {self.side_words(side)} with you yourself." if any(side) and not lack else ""
+
     def bargain_of(self, q, words):
         """What somebody's side of a swap is: (what is in their pack, weapons, arrows, the words for whatever they haven't got)."""
         from pack import BAGS, FOOD, amount, is_wood, kinds
@@ -367,7 +372,7 @@ class Goods:
         if lack or not any(theirs):
             has = self.belongings(who)
             self.strike(who, p.t, f"{p.name} asks whether you would swap {m[2].strip(' .')} for {self.side_words(mine)}, but you don't have that with you.")
-            return f"{who.name} doesn't have {' or '.join(lack) or 'that'} with them. What they have: {has}."
+            return f"{who.name} doesn't have {' or '.join(lack) or 'that'} with them. What they have: {has}.{self.have_it(p, m[2])}"
         if not M or self.captive(who, p.t):
             return f"{who.name} is in no state to answer."
         o = self.offered(p, p.t)

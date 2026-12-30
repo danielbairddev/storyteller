@@ -971,7 +971,7 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
         if old:
             out.append("TODAY SO FAR:\n" + "\n".join(self.once_each(old, t)))
         if just:
-            out.append("JUST NOW:\n" + "\n".join(f"- {w}" for w in said_before([w for _, w in old] + just)[len(old):]))
+            out.append("JUST NOW:\n" + "\n".join(f"- {w}" for w in self.seen_of(sites, said_before([w for _, w in old] + just)[len(old):])))
         if L.held:
             out.append(f"You were in the middle of {self.short(L.held['why'])}.{self.reason(L.held)}")
         if L.offer:

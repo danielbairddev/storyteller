@@ -366,7 +366,7 @@ class Pack(Goods):
         if not what or is_food(what) or is_wood(what) or tool_in(what) or re.search(r"\biron\b|suppl|provision|ration|\bload\b|days?\b|^(from )?(the |our )?(granary|stores?)$", what) or self.things_named(what, store):
             return ""
         near = next((q for q, *_ in self.near(p.x, p.y, p.t, 12, (p.id,)) if any(o is q for _, o in self.who_holds(p, q, what))), None)
-        return f"You found no {what[:40]} to take.{f' {near.name} has one.' if near else ''} {rule}"
+        return f"You found no {re.sub(r"^(the|a|an|my|some) ", "", what[:40])} to take.{self.have_it(p, what)}{f' {near.name} has one.' if near else ''} {rule}"
 
     def act_take(self, p, L, c, who, end):
         what, ref = (c["what"] or "").lower(), c.get("ref")
@@ -402,7 +402,7 @@ class Pack(Goods):
         *side, lack = self.bargain_of(who, what)
         if lack or not any(side):
             yield from self.pause(p, .02, "stand", "Looking for it")
-            return f"{who.name} doesn't have {' or '.join(lack) or 'that'} with them. What they have: {self.belongings(who)}."
+            return f"{who.name} doesn't have {' or '.join(lack) or 'that'} with them. What they have: {self.belongings(who)}.{self.have_it(p, what)}"
         if L:
             L.quick = True
         things, M = self.side_words(side), self.lives.get(who.id) if self.lives else None

@@ -1862,6 +1862,24 @@
    "note": "In the smith test, Dunstan made the hoe and held it out, and Edda wanted to take it, but \"take\" only offered the granary and home, so off to the granary it was. Now a person can be the target: you hold out your hand, and the owner decides whether you get it.",
    "stage": 4,
    "updated": "2026-12-30"
+  },
+  {
+   "id": 208,
+   "status": "built",
+   "area": "Minds",
+   "title": "People trust their eyes over what others shout",
+   "note": "In the test with the pile of supplies, somebody shouted that the roof was done, and people standing beside half a wall believed it. Now they read what they can see of the building right after such words. False claims fell from 10 in 40 answers to 3 in 39.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 209,
+   "status": "built",
+   "area": "Minds",
+   "title": "People know what they carry themselves",
+   "note": "Edda kept demanding a basket from Dunstan while carrying it, until the two came to blows. Whoever asks for something they already have is now told so.",
+   "stage": 4,
+   "updated": "2026-12-30"
   }
  ]
 }

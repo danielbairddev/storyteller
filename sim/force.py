@@ -502,9 +502,9 @@ class Force:
         whose = [w for i in ([p.id] if p.id in theirs else theirs) if (w := self.by_id(i))]  # taking back what was stolen isn't robbing
         if had == "nothing":
             return f"{q.name} has nothing on them that you could take."
-        words = words if any(self.asked_for(q, words)) else "" if words else "everything"
+        wanted, words = words, words if any(self.asked_for(q, words)) else "" if words else "everything"
         if not words:
-            return f"{q.name} doesn't have that. What {q.name} has: {had}."
+            return f"{q.name} doesn't have that. What {q.name} has: {had}.{self.have_it(p, wanted)}"
         free = not self.captive(q, t)
         self.goes_for(p, q, t)  # hitting back at a robber isn't starting a fight
         if free:
