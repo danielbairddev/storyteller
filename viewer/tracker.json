@@ -1880,6 +1880,24 @@
    "note": "Edda kept demanding a basket from Dunstan while carrying it, until the two came to blows. Whoever asks for something they already have is now told so.",
    "stage": 4,
    "updated": "2026-12-30"
+  },
+  {
+   "id": 210,
+   "status": "weak",
+   "area": "Decisions",
+   "title": "People join others who aren't doing anything",
+   "note": "Two thirds of all \"join\" choices pick somebody who is only standing about, resting or tagging along with somebody else. Then both do nothing, although the thought behind it is often about building. Showing what everybody is doing in the list of choices was measured and hardly helped.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 211,
+   "status": "built",
+   "area": "Tests",
+   "title": "A test goes on while somebody is still helping",
+   "note": "When the person a test is about gives up, it used to end 3 village hours later. In the smith test the new hoe was already being brought. Now it goes on, up to its time limit, as long as somebody else has a goal for that person. What counts as a pass hasn't changed.",
+   "stage": 4,
+   "updated": "2026-12-30"
   }
  ]
 }

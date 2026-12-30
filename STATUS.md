@@ -19,7 +19,7 @@ Built or half built, and not proven yet.
 - **Get every test case green with Qwen** (Tests, #140): Each failed case is looked into, the simulation is improved, and the case is played again. Checks are not made easier.
 - **A second kind of world: climb the floors and beat the bosses** (World, #161): Inspired by Sword Art Online. Being built from the draft in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Death is final, but newcomers arrive now and then. People only know there is a gate in the north that nobody came back from. No levels or numbers on screen. Done so far: watching a world without being in it, the first monster, the boss in its hall, and the first floor as a world of its own. Next: let it run with Qwen and see whether people push north. After that, a second floor.
 
-## Known problems (13)
+## Known problems (14)
 
 Good places to help.
 
@@ -36,6 +36,7 @@ Good places to help.
 - **People talk more than they do** (Minds, #78): Finished plans no longer stay in their prompt, and people are told when they repeat themselves. In six Qwen cases played before and after, talk went from 30% to about 24% of decisions, and sayings that repeat the speaker from 16% to about 10%. That is one run of each, so only a rough picture. In one case people repeated each other more than before.
 - **People think a building is finished too early** (Minds, #120): Better: whoever leads a job is told what is still missing when they call it done too early, and the test page shows both what they said and what really stands. People still say it to each other.
 - **"Call everyone together" proves little** (Tests, #126): It passes easily, so it says little about whether villagers can be won over. It needs a harder version.
+- **People join others who aren't doing anything** (Decisions, #210): Two thirds of all "join" choices pick somebody who is only standing about, resting or tagging along with somebody else. Then both do nothing, although the thought behind it is often about building. Showing what everybody is doing in the list of choices was measured and hardly helped.
 
 ## Next (10)
 
@@ -77,7 +78,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (157)
+## Built (158)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -236,3 +237,4 @@ These work, and wait for the owner to try them or decide something.
 - **Taking what somebody holds out** (Decisions, #207)
 - **People trust their eyes over what others shout** (Minds, #208)
 - **People know what they carry themselves** (Minds, #209)
+- **A test goes on while somebody is still helping** (Tests, #211)
