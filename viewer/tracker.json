@@ -1445,7 +1445,7 @@
    "status": "now",
    "area": "World",
    "title": "A second kind of world: climb the floors and beat the bosses",
-   "note": "Inspired by Sword Art Online. Being built from the draft in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Death is final, but newcomers arrive now and then. People only know there is a gate in the north that nobody came back from. No levels or numbers on screen.",
+   "note": "Inspired by Sword Art Online. Being built from the draft in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Death is final, but newcomers arrive now and then. People only know there is a gate in the north that nobody came back from. No levels or numbers on screen. Done so far: watching a world without being in it, and the first monster. Next: the boss in its hall.",
    "stage": 4,
    "updated": "2026-12-29"
   },
@@ -1505,10 +1505,10 @@
   },
   {
    "id": 168,
-   "status": "next",
+   "status": "built",
    "area": "Combat",
    "title": "Blows that can be seen coming and dodged",
-   "note": "Today a miss is pure luck. Monsters should announce their moves, and people should be able to step aside, learn a move and get better at fighting. The first step towards the floors and bosses.",
+   "note": "First with one animal, a boar. It announces what it is about to do, at whom and in which direction, and people have time for a few steps before it comes. Whoever has left the spot isn't hit. Afterwards it is out of breath and blows go deeper. Played with Qwen it is dodged in about half of the fights. In the others people shoot or strike instead and take the hit. Learning a move and getting better at fighting are still missing.",
    "stage": 3,
    "updated": "2026-12-29"
   },

@@ -51,7 +51,7 @@ const dateOf = time => { const d = Math.floor(time / DAY); return `Day ${d % 24 
 const latest = (rows, i, v, id, time, start) => { let out = start; for (const r of rows || []) if (r[i] === id && r[0] <= time) out = r[v]; return out; };
 const homeOf = (p, time) => { const moves = (M.homes || []).filter(r => r[1] === p.id); return moves.length ? latest(moves, 1, 2, p.id, time, p.home0 ?? moves[0][2]) : p.home; };
 const roleOf = (p, time) => latest(M.roles, 1, 2, p.id, time, (M.roles || []).some(r => r[1] === p.id) ? "child" : p.role), grownAt = p => p.grown ?? 13, jobOf = (p, time) => ageOf(p, time) < grownAt(p) ? "child" : roleOf(p, time);
-const raceOf = p => p.race && p.race !== "human" && p.race !== "goblin" ? p.race : "", mateOf = (p, time) => { let m = null; for (const [at, a, b] of M.unions || []) if (at <= time && (a === p.id || b === p.id)) m = a === p.id ? b : a; return m || (p.partner && !(M.unions || []).some(u => u.includes(p.id)) ? p.partner : null); };
+const isFolk = p => p.race !== "goblin" && p.race !== "beast", raceOf = p => p.race && p.race !== "human" && isFolk(p) ? p.race : "", mateOf = (p, time) => { let m = null; for (const [at, a, b] of M.unions || []) if (at <= time && (a === p.id || b === p.id)) m = a === p.id ? b : a; return m || (p.partner && !(M.unions || []).some(u => u.includes(p.id)) ? p.partner : null); };
 const ageOf = (p, time) => p.dob != null ? Math.floor((time - p.dob) / DAY / M.yearDays) : p.born != null ? Math.floor((time - p.born) / DAY / M.yearDays) : p.age0 + Math.floor(time / DAY / M.yearDays);
 const isAlive = (p, time) => (p.left == null || time < p.left) && (p.came == null || time >= p.came) && (p.born == null || time >= p.born) && (p.died == null || time < p.died);
 
@@ -168,9 +168,10 @@ function world2d(s, dt, Z) { // Z is the zoom on screen, z the size of a tile in
     if (p.died != null && t >= p.died) { const f = fallen(p, s.c); if (f && seen(f.x, f.y) && !unseen?.(f) && !indoors(f) && ageOf(p, p.died) >= 1) list.push([f.y + (f.how === "carried" ? .05 : -.1), () => body(p, f)]); continue; }
     const a = here.get(p.id); if (!a || !seen(a.x, a.y, 1) || unseen?.(a)) continue; const age = ageOf(p, t); if (indoors(a) || age < 1) continue;
     const b = moves.bodyOf(p.id, t), m = moves.pose(p.id, a, b, how), d = moves.step(p.id, a, m, how, dt);
-    list.push([a.y + d.y + (a.act === "sleep" ? 1 : m?.view === "lie" ? -.1 : 0), () => person(p, a, age, z, b, m, d)]);
+    list.push([a.y + d.y + (a.act === "sleep" ? 1 : m?.view === "lie" ? -.1 : 0), () => p.race === "beast" ? monster(p, a, b, m) : person(p, a, age, z, b, m, d)]);
   }
   if (Z > 9 && speed <= 60) blood(s, q => seen(q.x, q.y) && !unseen?.(q) && !indoors(q));
+  for (const r of mind.movesAt(t)) if (seen(...r.from) && !unseen?.({ x: r.from[0], y: r.from[1] })) threat(r);
   list.sort((a, b) => a[0] - b[0]); for (const [, f] of list) f(); for (const r of mind.shotsAt(t)) arrow(r); for (const f of over.splice(0)) f(); if (how.moving) smash();
   const put = []; for (const [X, y, b, h] of bars.splice(0).sort((a, b) => b[1] - a[1])) { let Y = y; for (let i = 0; i < 5 && put.some(q => Math.abs(q[0] - X) < 19 && Math.abs(q[1] - Y) < 5); i++) Y -= 5; put.push([X, Y]); h[2] -= (y - Y + 6) / Q; health(X, Y, b); } // bars in a crowd are stacked
   if (speed <= 10) weather(s.day);
@@ -226,6 +227,7 @@ function fallen(p, c) { // where a dead body is now: where they fell, where it w
 }
 function body(p, f) {
   if (f.how === "grave") return grave(p, f);
+  if (p.race === "beast") return monster(p, f, null, null, f.how ? 1 : Math.min(1, p.died + moves.LINGER - t));
   const age = ageOf(p, p.died), old = t - p.died, X = sx(f.x), Y = sy(f.y), left = f.how ? 1 : Math.min(1, p.died + moves.LINGER - t); // without word of it, it fades over the last hour
   if (f.how && old > 240) { draw(ctx, "fallen soldier", X, Y - (f.how === "carried" ? 24 : 0), cam.z, {}); hits.push([p, f, f.y - .9, { w: 1.6 }]); return; }
   const o = wearing(p, age, mind.packOf(p.id, t), f.bed, { hurt: f.slain ? 3 : 0, key: "dead" }); ctx.globalAlpha = left;
@@ -236,7 +238,7 @@ function body(p, f) {
   if (f.how && old > 24) for (let i = 0; i < 4; i++) { const k = performance.now() / 300 + i * 1.7; dab(X + Math.round(Math.cos(k * 1.3) * 9), Y - 12 + Math.round(Math.sin(k * 1.9 + i) * 5), 1, 1, INK); } // flies
 }
 function grave(p, f) { // a mound with a wooden marker. Goblins only get the mound
-  const X = Math.round(sx(f.x)), Y = Math.round(sy(f.y)), goblin = p.race === "goblin";
+  const X = Math.round(sx(f.x)), Y = Math.round(sy(f.y)), goblin = !isFolk(p);
   for (let j = 0; j < 9; j++) { const w = Math.round(15 * Math.sqrt(1 - ((j - 5) / 6.2) ** 2)); dab(X - w - 1, Y - 8 + j, w * 2 + 2, 1, INK); dab(X - w, Y - 8 + j, w * 2, 1, j < 3 ? "#a9794e" : j < 6 ? "#8a5d3b" : "#6d472e"); }
   for (let i = 0; i < 7; i++) dab(X - 11 + Math.floor(hash(i, p.id.length + 2) * 22), Y - 6 + Math.floor(hash(i, 5) * 5), 2, 1, i % 2 ? "#c2935f" : "#5a3a26");
   if (!goblin) { dab(X - 2, Y - 25, 5, 19, INK); dab(X - 7, Y - 21, 15, 5, INK); dab(X - 1, Y - 24, 3, 18, "#b98f58"); dab(X - 6, Y - 20, 13, 3, "#c98d52"); dab(X + 1, Y - 24, 1, 18, "#7a4a30"); }
@@ -260,6 +262,19 @@ const looked = new Map();
 function wearing(p, age, bag, asleep, x = {}) {
   const role = roleOf(p, t), wood = bag?.wood > 0, key = `${p.id}|${age}|${role}|${bag?.bag}|${wood}|${asleep}|${bag?.arms}|${bag?.side}|${x.hurt || 0}${x.tied ? "t" : ""}${x.bandage ? "b" : ""}${x.key || ""}`; let o = looked.get(key); if (o) return o; if (looked.size > 4000) looked.clear();
   o = looksOf({ id: p.id, kin: [root(p, 0), root(p, 1)], race: p.race || "human", sex: p.sex, age, grown: grownAt(p), old: p.old, role, bag: bag ? bag.bag : role === "trader" || role === "traveller" ? "backpack" : null, logs: wood, asleep, step: true, arms: bag?.arms, side: bag?.side, hurt: x.hurt, tied: x.tied, bandage: x.bandage }); looked.set(key, o); return o;
+}
+function monster(p, a, how, m, left = 1) { // a wild animal: on its feet, or on its back once it is down or dead
+  const ready = how && mind.movesAt(t).find(r => r.who === p.id && t < r.until), down = !how || m?.view === "lie" || a.act === "sleep", beat = performance.now(), run = a.act === "walk"; let x = a.x, flip = run && a.dx ? a.dx < 0 : hash(p.id.charCodeAt(1), 3) > .5;
+  if (ready) { flip = ready.to[0] < ready.from[0]; x += Math.round(Math.sin(beat / 30)) / Q; } else if (how && !run && !down) { const l = mind.lastMove(p.id, t); if (l) flip = l.to[0] < l.from[0]; }
+  if (m?.hit) x += Math.round(Math.sin(beat / 28) * 1.4) / Q; const c = thing(p.role, 0, run ? Math.floor(a.dist * 3.2) : ready ? Math.floor(beat / 130) % 2 : 0); if (!c) return; const X = Math.round(sx(x)), Y = Math.round(sy(a.y)), up = a.how === "carried" ? 20 : 0;
+  if (!up) shadow(x, a.y, c.wide * .38); if (sel?.p === p.id) ring(x, a.y, c.wide * .45); ctx.save(); ctx.globalAlpha = left; ctx.translate(X, Y - up); ctx.scale(flip ? -1 : 1, down ? -1 : 1); ctx.drawImage(c.c, -Math.round(c.ax), down ? 0 : -c.ay); ctx.restore();
+  if (ready) for (let i = 0; i < 4; i++) { const k = (beat / 420 + i * .25) % 1; dab(X + (flip ? 1 : -1) * (6 + k * 12), Y - k * 7 - hash(i, 2) * 3, 2, 1, "#cdbb93"); }
+  if (m?.hit && !m.hit.miss && m.hit.k < .7) { const k = m.hit.k / .7; over.push(() => burst(X, Y - 8, k)); }
+  const top = a.y - c.tall / Q, h = [p, { ...a, x }, top, { w: c.wide / Q }]; hits.push(h); if (how && moves.showsBar(p.id, how)) bars.push([X, sy(top) - 7, how, h]);
+}
+function threat(r) { // the ground a monster is about to run over or strike at
+  const [x0, y0] = r.from, [x1, y1] = r.to, d = Math.hypot(x1 - x0, y1 - y0) || 1, k = Math.min(1, (t - r.t) / Math.max(.01, r.until - r.t)), u = (x1 - x0) / d, v = (y1 - y0) / d, w = r.wide;
+  ctx.beginPath(); for (const [a, b] of [[0, -w], [d, -w], [d, w], [0, w]]) ctx.lineTo(sx(x0 + u * a - v * b), sy(y0 + v * a + u * b)); ctx.closePath(); ctx.fillStyle = `rgba(196,64,44,${.1 + .16 * k})`; ctx.fill(); ctx.strokeStyle = `rgba(120,30,30,${.25 + .3 * k})`; ctx.lineWidth = 1; ctx.stroke();
 }
 function person(p, a, age, z, how, m, d) {
   let view = "front", flip = false, y = a.y + d.y, f = 0, x = a.x + d.x, act = "", bad = moves.level(how); const beat = performance.now(), nods = Math.sin(beat / 170) > .3 ? 1 / Q : 0;
@@ -344,7 +359,7 @@ function storyHtml() {
   return tellHtml() + (live.length ? "<h3>Storylines</h3>" + live.map(row).join("") : "") + "<h3>What has happened</h3>" + (told.map(r => `<div class="recap ${r.kind}"><small>${dateOf(r.t0)} to ${dateOf(r.t1 - 1).replace(/^Day/, "day")}</small><h4>${esc(r.title)}</h4><p>${esc(r.text)}</p>${r.moments.map(m => `<button class="ev" ${jump(m.t, m.at)}>${esc(m.text)}</button>`).join("")}</div>`).join("") || "<p>Nothing told yet.</p>") + (done.length ? "<h3>Settled</h3>" + done.map(row).join("") : "") + `<p class="soft">Written by ${esc(S.by)}</p>`;
 }
 function knowHtml() {
-  const C = Object.values(mind.crafts(t)).reverse(), here = r => [...r.knows].filter(i => alive0(M.byId[i])), folk = M.people.filter(p => alive0(p) && p.race !== "goblin"), T = {}; for (const p of folk) for (const [k, v] of Object.entries(mind.learned(p.id, t).tongues)) if (v >= .6) (T[k] ||= []).push(p);
+  const C = Object.values(mind.crafts(t)).reverse(), here = r => [...r.knows].filter(i => alive0(M.byId[i])), folk = M.people.filter(p => alive0(p) && isFolk(p)), T = {}; for (const p of folk) for (const [k, v] of Object.entries(mind.learned(p.id, t).tongues)) if (v >= .6) (T[k] ||= []).push(p);
   const item = r => { const w = here(r); return `<div class="craft ${w.length ? "" : "lost"}"><h4>${esc(cap(r.name))}</h4><p>${esc(cap(r.desc))}</p><p class="soft">${r.brought ? `Brought by the ${r.brought === "elf" ? "elves" : r.brought === "dwarf" ? "dwarves" : r.brought + "s"}` : `Worked out by ${esc(M.byId[r.who]?.name)}`}, ${dateOf(r.t).toLowerCase()}. ${w.length ? `Known by ${w.length > 6 ? w.length + " people" : listOf(w.map(i => esc(M.byId[i].name)))}` : "Lost: nobody alive knows it"}.</p></div>`; };
   return `<h3>What people know how to do</h3>${C.map(item).join("") || "<p>Nothing new has been worked out yet.</p>"}<h3>Languages</h3><table>${Object.entries(T).sort((a, b) => b[1].length - a[1].length).map(([k, l]) => `<tr><td>${esc(M.tongues?.[k] || k)}</td><td>${l.length} speak it well</td></tr>`).join("")}</table>`;
 }
@@ -435,7 +450,7 @@ function panel(force, s = S) {
   else if (tab === "acts") { if (!force && ($("panel").scrollTop > 40 || openAsk) && $("actwho")) return; h = actsHtml(); }
   else if (tab === "know") h = knowHtml();
   else if (tab === "talk") h = mind.talks.map(k => talkRow(k)).join("") || "<p>Nobody has had a real talk yet.</p>";
-  else if (tab === "people") { const live = M.people.filter(p => isAlive(p, t) && p.race !== "goblin"), dead = M.people.filter(p => p.died != null && t >= p.died && p.race !== "goblin"); h = `<p class="soft">${live.length} living${dead.length ? `, ${dead.length} dead` : ""}</p>` + live.map(p => `<button class="who" data-p="${p.id}"><span>${esc(p.name)}</span><span>${ageOf(p, t)}, ${raceOf(p) ? raceOf(p) + " " : ""}${jobOf(p, t)}</span></button>`).join("") + dead.map(p => `<button class="who gone" data-p="${p.id}"><span>${esc(p.name)}</span><span>dead</span></button>`).join(""); }
+  else if (tab === "people") { const live = M.people.filter(p => isAlive(p, t) && isFolk(p)), dead = M.people.filter(p => p.died != null && t >= p.died && isFolk(p)); h = `<p class="soft">${live.length} living${dead.length ? `, ${dead.length} dead` : ""}</p>` + live.map(p => `<button class="who" data-p="${p.id}"><span>${esc(p.name)}</span><span>${ageOf(p, t)}, ${raceOf(p) ? raceOf(p) + " " : ""}${jobOf(p, t)}</span></button>`).join("") + dead.map(p => `<button class="who gone" data-p="${p.id}"><span>${esc(p.name)}</span><span>dead</span></button>`).join(""); }
   else { const d = s.day, sum = Object.values(d.food).reduce((a, b) => a + b, 0) + Object.values(d.pantry).reduce((a, b) => a + b, 0), days = Math.floor(sum / d.need); h = `<h2>${days} days of food</h2><p class="soft">Counting the granary and the shelves at home</p><h3>In the granary</h3><table>${Object.entries(d.food).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("")}</table><h3>Elsewhere</h3><table><tr><td>on shelves at home</td><td>${Object.values(d.pantry).reduce((a, b) => a + b, 0)}</td></tr><tr><td>eaten each day</td><td>${d.need}</td></tr><tr><td>timber</td><td>${d.wood}</td></tr></table>`; }
   const keep = el.scrollTop; el.innerHTML = h; el.scrollTop = keep;
   if (sel?.k) el.querySelector(".say.on")?.scrollIntoView({ block: "nearest" });
@@ -484,7 +499,7 @@ $("artopen").onclick = () => { $("art").hidden = false; setPlay(false); artView(
 
 // ---- start -------------------------------------------------------------------------------------------------
 (async () => {
-  if (live) { document.body.classList.add("live"); resize(); setSpeed(1); const h = await live.start({ $, esc, json, at, isAlive, ageOf, jobOf, clock, dateOf, mind, view: s => { const a = live.where(); return mind.view(a.x, a.y, mind.rangeAt(nightless(t) ? 12 : t, s.day.sky, season(t) === 3), map, s.wall, S.v); }, screen: (x, y) => [sx(x), sy(y)], size: () => [W, H], state: () => S, now: () => t, set: m => { m.byId = Object.fromEntries(m.people.map(p => [p.id, p])); M = m; }, events: l => { events = l; }, eyes: v => { if (v !== undefined) eyes = v; return eyes; }, all: v => { showThoughts = v; }, panel, select: id => { tab = "people"; sel = { p: id }; panel(true); }, cam, tall: () => map?.h ?? 0, follow: id => { sel = { p: id }; follow = true; panel(true); }, free: all => { follow = false; if (all) sel = null; if (all) panel(true); } }); map = h.map; t = h.now; cam.x = map.village[0]; cam.y = map.village[1]; cam.z = 40; resize(); requestAnimationFrame(frame); return; }
+  if (live) { document.body.classList.add("live"); resize(); setSpeed(1); const h = await live.start({ $, esc, json, at, isAlive, isFolk, ageOf, jobOf, clock, dateOf, mind, view: s => { const a = live.where(); return mind.view(a.x, a.y, mind.rangeAt(nightless(t) ? 12 : t, s.day.sky, season(t) === 3), map, s.wall, S.v); }, screen: (x, y) => [sx(x), sy(y)], size: () => [W, H], state: () => S, now: () => t, set: m => { m.byId = Object.fromEntries(m.people.map(p => [p.id, p])); M = m; }, events: l => { events = l; }, eyes: v => { if (v !== undefined) eyes = v; return eyes; }, all: v => { showThoughts = v; }, panel, select: id => { tab = "people"; sel = { p: id }; panel(true); }, cam, tall: () => map?.h ?? 0, follow: id => { sel = { p: id }; follow = true; panel(true); }, free: all => { follow = false; if (all) sel = null; if (all) panel(true); } }); map = h.map; t = h.now; cam.x = map.village[0]; cam.y = map.village[1]; cam.z = 40; resize(); requestAnimationFrame(frame); return; }
   if (scene) document.body.classList.add("scene"); resize(); setSpeed(1); const runs = await json("/api/recordings"); const asked = rec; if (!runs.includes(rec) && !scene) { rec = runs[0]; if (params.get("run") && rec) { const n = $("status"), say = document.createElement("div"); say.textContent = `"${asked}" hasn't saved its first days yet. Showing "${rec}" for now; reload in a few minutes.`; say.className = "muted"; n.before(say); setTimeout(() => say.remove(), 20000); } } $("rec").innerHTML = runs.filter(r => r === rec || !r.startsWith("test-case-")).map(r => `<option ${r === rec ? "selected" : ""}>${esc(r)}</option>`).join(""); if (!rec) { $("date").textContent = "No recording yet. Run: python3 sim/run.py"; return; }
   map = await json(`/recordings/${rec}/map.json`); await refresh(); t = +(params.get("t") ?? 7.2); resize(); if (params.has("sees")) { const n = {}; for (const r of mind.acts) if (r.t <= t) n[r.who] = (n[r.who] || 0) + (r.thought ? 100 : 1); const who = Object.keys(n).sort((x, y) => n[y] - n[x])[0]; if (who) { sel = { p: who }; part = "told"; follow = true; playing = false; } } fitScene(); requestAnimationFrame(frame);
   askTeller(); setInterval(() => readStory().catch(() => { }), 8000);

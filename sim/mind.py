@@ -82,7 +82,7 @@ class Minds:
     def named(self, name):
         if not isinstance(name, str):
             return None
-        return next((q for q in self.people if q.name.lower() == name.strip().lower()), None) or self.goblin_called(name)
+        return next((q for q in self.people if q.name.lower() == name.strip().lower()), None) or self.goblin_called(name) or self.beast_called(name)
 
     # ---- memory -------------------------------------------------------------
     def remember(self, p, t, what, w, src=None, about=(), key=None, secret=False, old=False):

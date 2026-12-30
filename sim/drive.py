@@ -24,6 +24,7 @@ from design import Design
 from digest import MANY, Digest
 from eyes import Eyes
 from arms import Arms, listed
+from beasts import BEASTS, Beasts, capital
 from force import FORCE, GRIPS, Force, RULES as FORCE_RULES
 from labels import NEEDS, Labels
 from lay import DIRECTION, WAYS, Lay, way
@@ -117,6 +118,7 @@ class Life:
         self.late = False         # something happened after they were asked, and when
         self.asked = None         # the question that is out
         self.mark = self.act = None  # which request to the model that was, and the one behind what they are doing now
+        self.warned = None        # the last move of a monster they were told about when they were asked
         self.quick = False        # in the middle of speaking or fighting, which nothing interrupts
         self.urgent = False       # something needs an answer
         self.listen = None        # waiting for these people to answer
@@ -156,9 +158,10 @@ What the choices for "do" mean:
 
 
 ATTACKED = DANGER.replace("right now there are enemies close by who are out to rob, hurt or kill", "right now somebody is attacking you").replace("- What an enemy shouts is meant for the enemy's people, not for you.\n", "")
+ANIMAL = ATTACKED.replace("right now somebody is attacking you", "right now there is a dangerous animal close by")
 
 
-class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repute, Design, Labels):
+class Drive(Goals, Eyes, Goblins, Beasts, Remains, Ruins, Arms, Force, Lay, Digest, Repute, Design, Labels):
     drive, lives, line, convs = False, None, None, None
     drawing = {}  # who is working out a design now: what, and since when
     window = .5  # village hours the others may run ahead of someone who is still making up their mind
@@ -185,7 +188,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             self.pack(p)
             L.gen = self.tended(p, t0) if auto else self.go_on(p, L, t0)
             self.turn_at(p, L)
-        for p in self.goblins():
+        for p in [*self.goblins(), *self.beasts()]:
             p.t, old = max(p.t, t0), before.get(p.id)
             L = self.lives[p.id] = Life(True)
             if old:
@@ -352,7 +355,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
 
     def leeway(self, p):
         """How far the others may run ahead of p, who is thinking. Not at all while there is a fight nearby: whoever is about to be stopped or tied up mustn't get their next blows in first."""
-        return .01 if any((abs(p.t - q.struck) < 1 or q.tied and q.cell is None or q.grip or q.wild and q.mood) and math.hypot(q.x - p.x, q.y - p.y) < 40 for q in self.bodies() if q is not p) else self.window
+        return .01 if any((abs(p.t - q.struck) < 1 or q.tied and q.cell is None or q.grip or q.wild and (q.mood or q.beast)) and math.hypot(q.x - p.x, q.y - p.y) < 40 for q in self.bodies() if q is not p) else self.window
 
     @staticmethod
     def lasted(h):
@@ -367,6 +370,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
     def finish(self, p, L, how):
         L.gen, L.quick, L.job = None, False, ""
         if how:
+            how = capital(how)
             self.jot(L, p.t, how)
         self.came_of(p, L, p.t, how or "done")
         if L.auto and p.age >= 5 and not p.ill and p.health >= 25 and not p.wild:  # they have arrived, and are on their own now
@@ -412,7 +416,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
 
     def at_once(self, p, c):
         """Whether what they chose is over in a moment, so that whatever else has happened can wait for it."""
-        if not c or c["do"] not in ("say", *FORCE):
+        if not c or c["do"] not in ("say", *FORCE) or self.unread_move(p):
             return False
         who, t = self.named(c["who"]), self.host.now if self.host else p.t
         return c["do"] != "say" or not who or math.dist(self.at(who, t)[:2], self.at(p, t)[:2]) < REACH["normal"]
@@ -579,6 +583,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         if p.wild:
             self.startle(p, t)
             return
+        what = capital(what)
         L = self.lives.get(p.id) if self.lives else None
         if self.driven(p) or p.player or self.led(p):
             self.told(p, t, what, line, urgent)
@@ -750,7 +755,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
 
     @staticmethod
     def sort_of(q):
-        return "goblin" if q.wild else "god" if q.role == "god" else ("boy" if q.sex == "m" else "girl") if q.child else "man" if q.sex == "m" else "woman"
+        return q.beast or "goblin" if q.wild else "god" if q.role == "god" else ("boy" if q.sex == "m" else "girl") if q.child else "man" if q.sex == "m" else "woman"
 
     def choices(self, p, L, t, sees):
         """Everything that is really possible for them now."""
@@ -770,11 +775,11 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             brawl = getattr(self, "brawl", None)
             if brawl and t - brawl[1] < 1.5 and any(q.id in brawl[0] for q, *_ in sees):
                 do.append("stop")
-            elif any(q.wild or self.captive(q, t) in ("held", "down") for q, *_ in sees):
+            elif any(q.wild and not q.beast or self.captive(q, t) in ("held", "down") for q, *_ in sees):
                 do.append("stop")
             if self.pack(p) or p.bag:
                 do.append("give")
-        do += self.force_choices(p, t, sees) + self.war_choices(p, t, sees) + self.goods_choices(p, t, sees)
+        do += self.beast_choices(p, t) + self.force_choices(p, t, sees) + self.war_choices(p, t, sees) + self.goods_choices(p, t, sees)
         if p.age < 13 or p.child:
             do.append("play")
         if p.age >= 8:
@@ -808,7 +813,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         def line(q, x, y):
             doing = self.short(next((l[4] for l in reversed(self.legs[q.id]) if l[0] <= t), "standing about")) if self.legs.get(q.id) else "standing about"
             state = [w for w in (self.look_of(q) if q.health < 75 else "", self.bloody(q), self.plight_seen(q, t), "behind the barred gate, out of reach for blows" if q in foes and self.walled_off(p, q, t) else "") if w]
-            return f"{q.name} ({', '.join([self.sort_of(q) if q.wild or not q.side else '', *(['with ' + listed(q.arms)] if q.arms else ['no weapon']), *state]).lstrip(', ')}), {max(1, round(math.hypot(x - p.x, y - p.y)))} steps {way(x - p.x, y - p.y)}, {doing}"
+            return f"{q.name} ({', '.join([self.sort_of(q) if q.wild or not q.side else '', *(['with ' + listed(q.arms)] if q.arms else [] if q.beast else ['no weapon']), *state]).lstrip(', ')}), {max(1, round(math.hypot(x - p.x, y - p.y)))} steps {way(x - p.x, y - p.y)}, {doing if not q.wild else re.sub(rf'\b{p.name}\b', 'you', doing)}"
         self.note_folk(p, t, sees)
         out = [self.brief(p, t, [q for q, *_ in sees[:9]], " ".join(just)), ""]
         out.append("NOW: " + ("" if p.side and self.gate_near(p) else f"You are {self.place_name(p.x, p.y)}{self.whereabouts(p)}. ") + f"You feel {self.look_of(p)}.{self.spirits_line(p, t)} {self.carrying(p, True)}" + (f" Your next step was going to be: {p.aim}." if p.aim else ""))
@@ -816,12 +821,13 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         if mine:
             out.append("On your side, where you can see them: " + "; ".join(mine) + ".")
         hidden = [q.name for q in foes if not any(q is o for o, *_ in sees)]
-        out.append(("Your enemies" if p.side else "Goblins" if all(q.wild for q in foes) else "Attacking you" if not any(q.wild for q in foes) else "Goblins and whoever attacks you") + ": " + ("; ".join(theirs) if theirs else "none that you can see from here") + (f". Close by, but out of your sight: {', '.join(hidden)}" if hidden else "") + ".")
+        out.append(("Your enemies" if p.side else "Dangerous animals" if all(q.beast for q in foes) else "Enemies and dangerous animals" if any(q.beast for q in foes) else "Goblins" if all(q.wild for q in foes) else "Attacking you" if not any(q.wild for q in foes) else "Goblins and whoever attacks you") + ": " + ("; ".join(theirs) if theirs else "none that you can see from here") + (f". Close by, but out of your sight: {', '.join(hidden)}" if hidden else "") + ".")
         if rest:
             out.append("Others you see: " + "; ".join(rest[:9]) + ".")
         out += self.unseen_lines(p, t, sees, just)
-        if any(q.wild for q in foes):
+        if any(q.wild and not q.beast for q in foes):
             out.append(ABOUT)
+        out += [BEASTS[k]["about"] for k in dict.fromkeys(q.beast for q in foes if q.beast)]
         if not p.side:
             out += self.known_lines(p, t, sees, just)
         old, new = [], list(just)
@@ -839,10 +845,10 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             out.append(f"You were in the middle of {self.short(L.held['why'])}.{self.reason(L.held)}")
         if p.goals:  # nobody makes plans for the week with an enemy in front of them
             out.append(self.aims_of(p, t, []))
-        out += self.force_news(p, t) + self.war_news(p, t, do) + self.dead_news(p, t, do)
+        out += self.beast_news(p, t, sees) + self.force_news(p, t) + self.war_news(p, t, do) + self.dead_news(p, t, do)
         first = [k for k in ("say", "go", "join", "on", *FORCE, "take", "give") if k in do]
         out.append("Your choices now: " + ", ".join(first) + EVERYDAY + ", ".join(k for k in do if k not in first) + "." + self.ref() + "\nKIND:act")
-        return DANGER if p.side or any(q.wild for q in foes) else ATTACKED, "\n".join(out), "none", lambda d: self.check_act(self.goblin_meant(d, sees, p), do)
+        return ANIMAL if all(q.beast for q in foes) else DANGER if p.side or any(q.wild for q in foes) else ATTACKED, "\n".join(out), "none", lambda d: self.check_act(self.goblin_meant(d, sees, p), do)
 
     def act_job(self, p, L):
         t = p.t

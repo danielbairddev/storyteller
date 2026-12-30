@@ -27,11 +27,11 @@ class Goblins:
     goblins_come = True
 
     def goblins(self):
-        return [p for p in self.people if p.wild and p.alive] if self.band else []
+        return [p for p in self.people if p.wild and p.alive and not p.beast] if self.band else []
 
     def bodies(self):
-        """Everybody who can be seen, hit or held: the people of the village and the goblins."""
-        return self.alive() + self.goblins()
+        """Everybody who can be seen, hit or held: the people of the village, the goblins and the monsters."""
+        return self.alive() + self.goblins() + self.beasts()
 
     def goblin_called(self, name):
         """People shorten the names: "One-Ear", "the goblin One-Ear"."""
@@ -46,12 +46,13 @@ class Goblins:
 
     def goblin_meant(self, d, sees, p=None):
         """Somebody who only says "the goblin" means the one closest to them, and hunting a goblin means going after it."""
+        d = self.beast_meant(d, sees)
         who = d.get("who")
-        if d.get("do") == "hunt" and "goblin" in f"{who} {d.get('what')}".lower() and any(q.wild for q, *_ in sees):
+        if d.get("do") == "hunt" and "goblin" in f"{who} {d.get('what')}".lower() and any(q.wild and not q.beast for q, *_ in sees):
             d = {**d, "do": "hit", "who": who if isinstance(who, str) and "goblin" in who.lower() else str(d.get("what"))}
             who = d["who"]
         if isinstance(who, str) and "goblin" in who.lower() and not self.named(who):
-            q = next((q for q, *_ in sees if q.wild), None) or (self.lost_goblin(p) if p else None)
+            q = next((q for q, *_ in sees if q.wild and not q.beast), None) or (self.lost_goblin(p) if p else None)
             return {**d, "who": q.name} if q else d
         return d
 
@@ -185,6 +186,8 @@ class Goblins:
         """Something was done to it. It stops, and needs a moment before it does anything about it."""
         L = self.lives.get(p.id) if self.lives else None
         now, was = (self.captive(p, t), round(p.health)), p.felt
+        if p.beast and not now[0]:  # it takes a lot to put it off
+            return
         if not L or not p.alive or p.led or L.gen is not None and (now == was or L.gen.gi_running):
             return
         p.felt = now
@@ -207,6 +210,9 @@ class Goblins:
 
     def prowl(self, p, L):
         """Everything a goblin does. The first rule that fits is followed, and then it looks again."""
+        if p.beast:
+            yield from self.stalk(p, L)
+            return
         r = random.Random(f"{p.id} {p.t:.3f}")
         if L.shaken > p.t:
             yield from self.pause(p, L.shaken - p.t, "stand", "Reeling")

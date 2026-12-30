@@ -98,9 +98,10 @@ class Eyes:
     # ---- pointing ---------------------------------------------------------------------------------------------
     def points_at(self, p, words, t):
         """Whoever speaks of goblins while they have one in sight points at it."""
-        if not self.band or "goblin" not in words.lower() or p.wild:
+        if p.wild:
             return None
-        g = [(math.hypot(x - p.x, y - p.y), x, y) for q in self.goblins() for x, y, _ in [self.at(q, t)] if math.hypot(x - p.x, y - p.y) < 24 and self.clear(p.x, p.y, x, y)]
+        w = words.lower()
+        g = [(math.hypot(x - p.x, y - p.y), x, y) for q in [*(self.goblins() if "goblin" in w else ()), *(b for b in self.beasts() if b.beast in w)] for x, y, _ in [self.at(q, t)] if math.hypot(x - p.x, y - p.y) < 24 and self.clear(p.x, p.y, x, y)]
         return min(g)[1:] if g else None
 
     def follow_finger(self, p, q, spot, t):

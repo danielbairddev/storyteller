@@ -1,5 +1,6 @@
 """The village: bodies, work, weather and food. Minds and eyesight live in mind.py and sight.py. Every movement is recorded for playback."""
 import base64, heapq, math, random, zlib
+from beasts import capital
 from drive import Drive
 from kin import Kin
 from knowhow import Knowhow
@@ -51,6 +52,7 @@ class Person:
     marks = {}  # deeds that still lift or weigh on them: kind -> (when, what)
     lost, widow_of = {}, None  # the dead they know of and when they heard, and the husband or wife who died
     wild, mood, felt, blows, goal_spot, foes, last_seen = False, None, None, 0, None, {}, {}  # a goblin, what it is up to, how it was when it last looked, how many it has hit in this raid, where the food is, and who hit or grabbed it when
+    beast, move, spent, lair, saw = None, None, -9.0, None, {}  # which kind of animal, the move it has announced, until when it is out of breath, where it lives, and who has noticed it when. See beasts.py
     loot = {}  # what they took from somebody by force and still have: {that person: (what, when)}
     arrows = None  # how many they have. None: nobody has counted yet
     arms, bleed, bled, shot_at, side = (), 0.0, 0.0, -9.0, None  # weapons, how fast they lose blood and since when that was worked out, and which group they belong to
@@ -431,6 +433,7 @@ class Village(Spirits, Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
 
     # ---- the record -------------------------------------------------------
     def event(self, t, text, weight, at=None, who=()):
+        text = capital(text)
         self.events.append({"t": round(t, 2), "text": text, "w": weight, "at": [round(c, 1) for c in at] if at else None, "who": list(who)})
         self.event_n += 1
         self.witness(self.events[-1], self.event_n)
@@ -537,6 +540,7 @@ class Village(Spirits, Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
         self.morning(t0)
         if self.drive and self.model:
             self.goblin_day(t0)
+            self.beast_day(t0)
             yield from self.swarm(t0, sky)
             yield from self.dusk(t0)
             return

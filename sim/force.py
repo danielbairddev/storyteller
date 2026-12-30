@@ -7,7 +7,8 @@ Down:   beaten so badly that they can't get up for a while. Fists alone don't ki
 Nobody who is held, tied, jailed or down can walk or fight, but they can always talk and, unless they are down, try to get loose."""
 import math
 
-from arms import ARMS, listed, one
+from arms import ARMS, OPEN, listed, one
+from beasts import BEASTS
 from pack import FOOD
 
 GRIP = .35    # village hours a hold lasts without being renewed, so that people can think or speak while holding on
@@ -15,7 +16,7 @@ WORN = 40     # below this health somebody can be tied up by whoever has hold of
 HURT = 70     # below this, two are enough
 CROWD = 3     # this many hold anybody, however strong
 FLOOR = 18    # fists don't take anybody below this
-FORCE = ("hit", "run", "stop", "tie", "lock", "free", "kill", "struggle", "shoot", "guard", "break", "bar", "open", "tend", "rob")  # these can't wait
+FORCE = ("hit", "run", "stop", "tie", "lock", "free", "kill", "struggle", "shoot", "guard", "break", "bar", "open", "tend", "rob", "dodge")  # these can't wait
 GRIPS = {"say", "stop", "tie", "lock", "kill", "hit", "rob", "on"}  # what people can do without letting go
 
 RULES = """- hit: attack "who" with your weapon, or with your fists if you have none. It hurts them. run: get away from "who". stop: grab "who" and hold on to them, so that they can't fight or leave. While you hold somebody you can also hit them or tie them up. The more people hold on, the better it works
@@ -27,6 +28,8 @@ class Force:
     # ---- the state somebody is in ---------------------------------------------------------------------------
     def brawn(self, p):
         """How hard somebody hits, and how hard they are to hold."""
+        if p.beast:
+            return BEASTS[p.beast]["brawn"]
         k = {"fighter": 1.45, "smith": 1.25, "hunter": 1.15, "builder": 1.15}.get(p.role, 1.0) * {"orc": 1.25, "dwarf": 1.1, "elf": .95, "goblin": .7}.get(p.race, 1)
         return k * (.3 if p.age < 9 else .55 if p.age < 14 else .7 if p.frail else 1) * (.45 + .55 * p.health / 100) * self.vigour(p)
 
@@ -38,6 +41,8 @@ class Force:
 
     def can_tie(self, q, t):
         """Worn down and held or beaten, or simply outnumbered."""
+        if q.beast:
+            return False
         how = self.captive(q, t)
         return how == "down" or how == "held" and self.hands_short(q, t) <= 0
 
@@ -168,6 +173,8 @@ class Force:
         q.lunge = {**{i: s for i, s in q.lunge.items() if t - s < .3}, p.id: t}  # whoever goes for them at about the same time counts together
         if q.wild:
             q.foes = {**q.foes, p.id: t}
+        if q.beast:
+            return f"You tried to hold {q.name}, but it is far too strong for that and shook you off.", False
         if not had and q.down <= t and sum(self.brawn(self.by_id(i)) for i in q.lunge) * self.r.uniform(.6, 1.5) <= self.brawn(q) * .85:
             self.strike(q, t, f"{p.name} tries to hold you, but you shake them off.")
             alone = len(q.lunge) < 2
@@ -301,7 +308,9 @@ class Force:
         self.toughen(p, q)
         if fighting:
             self.toughen(q, p)
-        if not self.captive(q, t) and r.random() < (.32 if fighting else .12) * min(1.5, self.brawn(q) / max(.2, self.brawn(p))) * (1 + self.gained(q)) / (1 + self.gained(p)):
+        if q.beast and q.spent > t:
+            pass
+        elif not self.captive(q, t) and r.random() < (.32 if fighting else .12) * min(1.5, self.brawn(q) / max(.2, self.brawn(p))) * (1 + self.gained(q)) / (1 + self.gained(p)):
             self.strike(q, t, f"{p.name} swings at you and misses.")
             self.seen_fight(p, q, t, f"{p.name} swing at {q.name} and miss")
             return f"You swung at {q.name} and missed."
@@ -310,17 +319,21 @@ class Force:
             self.strike(q, t, f"{p.name} strikes at you{f' with {one(w)}' if w else ''}, but your shield stops it.")
             self.seen_fight(p, q, t, f"{p.name} strike at {q.name}, whose shield stops it")
             return f"You struck at {q.name}, but the shield stopped it."
-        hurt = max(2, min(34 if not w else 60, 13 * (ARMS[w]["hurt"] if w else 1) * (1 + .3 * self.gained(p)) * self.brawn(p) / max(.35, self.brawn(q) ** .5) * r.uniform(.5, 1.5)))
+        hurt = max(2, min(34 if not w else 60, 13 * (ARMS[w]["hurt"] if w else 1) * (1 + .3 * self.gained(p)) * self.brawn(p) * (BEASTS[q.beast]["hide"] if q.beast else 1 / max(.35, self.brawn(q) ** .5)) * (OPEN if q.beast and q.spent > t else 1) * r.uniform(.5, 1.5)))
         if w and w != "club":
             return self.wound(p, q, t, hurt, w, began)
         hurt *= .5 if "armour" in q.arms else 1
-        q.health = max(min(q.health, FLOOR), q.health - hurt)
+        q.health = max(min(q.health, 0 if q.beast else FLOOR), q.health - hurt)
         self.break_off(q, t)
         self.loosen_grip(q, t)
         self.once(f"fight{min(p.id, q.id)}{max(p.id, q.id)}{int(t // 3)}", t, f"{p.name} hits {q.name}.", 3, (q.x, q.y), (p.id, q.id))
         if not any(m["t"] > t - 3 and m["text"].startswith(f"{p.name} attacked") for m in q.mem[-12:]):
             self.remember(q, t, f"{p.name} attacked {q.name}.", 4)
-        if q.health <= FLOOR:
+        if q.beast and q.health <= 0:
+            self.seen_fight(p, q, t, f"{p.name} kill {q.name}", first=True)
+            self.dies(q, t, "", p)
+            return f"You killed {q.name}."
+        if q.health <= FLOOR and not q.beast:
             q.down = t + 1.5
             self.placed(q)
         dropped = self.spill(p, q, t) if q.down > t else ""
@@ -486,7 +499,7 @@ class Force:
     def act_rob(self, p, L, c, who, end):
         if who.wild:
             yield from self.pause(p, .05, "stand", "Looking around")
-            return f"{who.name} carries nothing you could take. A goblin drops what it has stolen once it is beaten."
+            return f"{who.name} carries nothing you could take." + ("" if who.beast else " A goblin drops what it has stolen once it is beaten.")
         if not (yield from self.close_in(p, L, who, f"Going up to {who.name}")):
             return f"You couldn't get to {who.name}."
         yield from self.pause(p, .04, "fight", f"Taking things from {who.name}")

@@ -8,6 +8,7 @@ RACES = {
     "elf": {"grown": 16, "court": 24, "last": 140, "old": 180, "life": 230, "fertile": .35, "tongue": "elvish", "plural": "elves"},
     "dwarf": {"grown": 15, "court": 22, "last": 80, "old": 105, "life": 140, "fertile": .65, "tongue": "dwarvish", "plural": "dwarves"},
     "goblin": {"grown": 8, "court": 999, "last": 0, "old": 60, "life": 80, "fertile": 0, "tongue": "vale", "plural": "goblins"},  # see goblins.py
+    "beast": {"grown": 1, "court": 999, "last": 0, "old": 60, "life": 80, "fertile": 0, "tongue": "vale", "plural": "beasts"},  # see beasts.py
     "orc": {"grown": 12, "court": 18, "last": 38, "old": 46, "life": 58, "fertile": 1.35, "tongue": "orcish", "plural": "orcs"},
 }
 NAMES = {

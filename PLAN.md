@@ -361,7 +361,7 @@ Design goal for every stage:
 - Composable people and equipment: a plain body for each race, with clothes, armour and tools drawn on top as layers, matching what each person actually owns and wears. Hold off on the elf, dwarf and orc people sheets until then, since they would be redone as layers.
 
 ## The world of floors and bosses: draft of the first floor
-Inspired by Sword Art Online. A draft for the user to react to. Nothing of it is built.
+Inspired by Sword Art Online. Being built. Finished so far: step 1 below, and watching a world without being in it.
 
 **The idea.** A second kind of world on the same engine, beside Alderford. Everybody arrives on the same day at the southern edge with little in their hands. In the far north stands a gate, and behind it waits the boss. When it dies, the way to the next floor opens. The map between the two only becomes safe and useful because people make it so.
 
@@ -388,13 +388,13 @@ Inspired by Sword Art Online. A draft for the user to react to. Nothing of it is
 **Speed.** Qwen needs one to two seconds for a decision, so moves have to be announced long enough ahead. The boss waits as long as the thinkers need, as the goblins do now. The player gets the same time, which may feel slow. It has to be tried.
 
 **The order of building**, with something to look at after each step:
-1. A test case: one boar, two people, moves that can be seen coming and dodged.
+1. Done. A test case: one boar, two people, moves that can be seen coming and dodged (`sim/beasts.py`). With Qwen it gets dodged in about half of the fights.
 2. A test case: the boss in its hall against six armed people. It should win against two and lose against six who work together.
 3. The first floor as a world of its own, with fires that keep monsters away, opened from the start page next to Alderford.
 4. Let it run for a few days and see whether they push north by themselves.
 
-**To decide with the user**
-- What death means. Suggestion: it is final, as in the rest of the game, and new people arrive at the landing now and then so that the floor can't die out.
-- Whether people know why they are here. Suggestion: they know there is a gate in the north and that nobody has come back from it, and nothing more.
-- Whether there are levels and numbers. Suggestion: none on the screen. People get better by doing, and by what they carry.
+**Decided** (as suggested to the user, who wanted it built)
+- Death is final, as in the rest of the game. New people arrive at the landing now and then so that the floor can't die out.
+- People know there is a gate in the north and that nobody has come back from it, and nothing more.
+- No levels or numbers on the screen. People get better by doing, and by what they carry.
 

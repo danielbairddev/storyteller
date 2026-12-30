@@ -8,6 +8,7 @@ Gates:    a castle gate can be barred from inside. From outside it has to be hac
 What somebody drops when they fall lies on the ground until it is picked up."""
 import math
 import re
+from beasts import BEASTS
 
 ARMS = {  # hurt: compared with a bare fist. gate: how fast it gets through one. work: hours to make it. forge: whether that takes a workshop
     "sword": dict(words=r"\bswords?\b|\bblades?\b|dagger|\bknife|\bknives", hurt=2.5, gate=4, work=3, forge=True),
@@ -23,6 +24,7 @@ ARROW = 24    # what an arrow does, before luck and armour
 QUIVER = 24   # arrows somebody has with a bow of their own
 FLETCH = 20   # arrows somebody makes in an hour
 ARROWS = re.compile(r"\barrows?\b(?! slit)")
+OPEN = 1.5    # how much deeper blows and arrows go into an animal that is out of breath
 GATE = 400    # what a gate stands
 TRADE = {"fighter": {"fighting": .6, "shooting with a bow": .5}, "hunter": {"fighting": .2, "shooting with a bow": .6}}  # how well people fight from their trade
 LESSON = .02  # what one blow teaches
@@ -206,6 +208,8 @@ class Arms:
         q.grip, q.tied, q.cell, q.led = {}, None, None, None
         self.loosen_grip(q, t)
         self.drop_arms(q, t)
+        if q.beast:
+            q.move, q.pack = None, dict(BEASTS[q.beast]["leaves"])
         self.event(t, f"{q.name} {how}." if not by else f"{by.name} kills {q.name}.", 5, (q.x, q.y), (q.id,) if not by else (by.id, q.id))
         self.after_death(q, t)
         self.fell_dead(q, t)
@@ -275,7 +279,7 @@ class Arms:
             q.shot_at = t
             self.seen_fight(p, q, t, f"{p.name} shoot at {q.name} and miss")
             return f"You shot at {q.name} from {round(d)} steps and missed."
-        return self.wound(p, q, t, ARROW * r.uniform(.6, 1.4), "arrow", began)
+        return self.wound(p, q, t, ARROW * r.uniform(.6, 1.4) * (BEASTS[q.beast]["hide"] * (OPEN if q.spent > t else 1) if q.beast else 1), "arrow", began)
 
     def wound(self, p, q, t, hurt, by, began):
         """What a blade or an arrow does."""
@@ -295,7 +299,7 @@ class Arms:
         if not any(m["t"] > t - 3 and m["text"].startswith(f"{p.name} {what}") for m in q.mem[-12:]):
             self.remember(q, t, f"{p.name} {what} {q.name} with {one(by)}.", 5)
         self.bleed(q, t, hurt)
-        down = q.health <= 18
+        down = q.health <= 18 and not q.beast
         if down:
             q.down = t + 4
             self.placed(q)
@@ -506,7 +510,7 @@ class Arms:
         x, y, _ = self.at(p, t)
         out = []
         for q in self.people:
-            if q.alive and q is not p and (q.side != p.side if q.side and p.side else q.wild or q.id in p.hurt_by and q in self.attackers(p, t)) and not (q.tied or q.cell):
+            if q.alive and q is not p and (q.side != p.side if q.side and p.side else q.wild and not (q.beast and not self.bothers(p, q, t)) or q.id in p.hurt_by and q in self.attackers(p, t)) and not (q.tied or q.cell):
                 a, b, _ = self.at(q, t)
                 if (d := math.hypot(a - x, b - y)) < (45 if p.side else 24) and (p.side or self.clear(x, y, a, b)):
                     out.append((d, q))
@@ -560,7 +564,7 @@ class Arms:
         shot, near = [d for d, k in near if k == "arrow"], [q for q in near if q[1] != "arrow"][:6]
         if near or shot:
             out.append("Weapons lying around, for anybody to take: " + ", ".join([f"{one(k)} ({max(1, round(d))} steps)" for d, k in near] + ([f"{arrows(len(shot))} (the closest {max(1, round(shot[0]))} steps)"] if shot else [])) + ".")
-        also = [ABOUT[k] for k in WAR if k in do]
+        also = [ABOUT[k] for k in WAR if k in do and (k != "shoot" or self.enemies(p, t))]  # with nobody to fight it stays among the choices, but isn't talked up
         if also:
             out.append("You can also choose:\n" + "\n".join("- " + w for w in also))
         return out
