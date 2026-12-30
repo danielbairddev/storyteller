@@ -11,7 +11,7 @@ SIGHT = 26    # steps from which a deed can be made out
 # Talk that says something about what a person did or is like. "Cob, bring some wood" doesn't.
 TELLING = re.compile(r"\b(hit|hurt|attack|beat|punch|fight|fought|kill|murder|stole|steal|thief|took|taking|lie[ds]?\b|liar|lying|cheat|promis|broke|kept (his|her|their) word|trust|coward|brave|kind|cruel|mean\b|unfair|fair\b|help|sav(e|ed)\b|gave|giv(es|en)|gener|greed|selfish|"
                      r"tied|locked|jail|let .* (out|go)|drunk|hid\b|hiding|secret|danger|careful|watch out|stay away|lazy|honest|good (man|woman|person|friend|neighbou?r)|bad (man|woman|person)|threat|blame|sorry|decent|reliable|taught|protect)", re.I)
-WEIGHT = {"kill": 6, "jail": 4, "hit": 4, "tie": 3, "back": 2, "free": 3, "gift": 3, "teach": 2, "kept": 3, "word": 2, "said": 1}
+WEIGHT = {"kill": 6, "took": 3, "bury": 3, "jail": 4, "hit": 4, "tie": 3, "back": 2, "free": 3, "gift": 3, "teach": 2, "kept": 3, "word": 2, "said": 1}
 
 
 class Repute:

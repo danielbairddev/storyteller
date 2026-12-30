@@ -158,12 +158,28 @@ class Labels:
             if busy:
                 rest = " The others you chose are in place." if len(busy) < len(mine) else ""
                 return f"{' and '.join(busy)}, so there is nothing for you to do there.{rest} The {b['kind']} is {round(b['p'] * 100)}% done, {self.how_far(b)}."
-            return f"Those blocks are in place already. The {b['kind']} is {round(b['p'] * 100)}% done, {self.how_far(b)}."
+            return f"{self.blocks_named(b, [jobs[n] for n in mine])} of the {b['kind']} {'is' if len(mine) == 1 else 'are'} in place already, so nothing can be put there. The {b['kind']} is {round(b['p'] * 100)}% done, {self.how_far(b)}."
         if any(j[0] == "wall" for j in left if no[j] not in ok) and all(jobs[n][0] == "roof" for n in ok):
             return self.before_roof(b)
         ok.sort(key=lambda n: jobs[n][0] == "roof")  # a roof can only go on last
         p.only = [jobs[n] for n in ok]
         return ""
+
+    def block_word(self, b, j):
+        """What a block is called."""
+        if j[0] == "item":
+            return re.split(" seen from| with ", j[1])[0]
+        if j[0] != "wall":
+            return j[0]
+        return "door" if str(j[3]).endswith(":door") else ("rail" if b["kind"] == "bridge" else "fence piece") if str(j[3]).startswith("fence") else f"{self.side_of(b, j)} wall block"
+
+    def blocks_named(self, b, jobs):
+        """Such as "Rail 70, 71 and 72 and floor 12"."""
+        kinds, no = {}, self.block_numbers(b)
+        for j in jobs:
+            kinds.setdefault(self.block_word(b, j), []).append(str(no[j]))
+        words = " and ".join(f"{k} {', '.join(l[:-1]) + ' and ' + l[-1] if len(l) > 1 else l[0]}" for k, l in kinds.items())
+        return words[0].upper() + words[1:]
 
     def being_laid(self, b):
         """The blocks somebody is putting in place at this moment, and who."""

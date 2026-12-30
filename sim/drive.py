@@ -17,6 +17,7 @@ import time
 import goals
 from goals import Goals
 from goblins import ABOUT, Goblins
+from remains import Remains
 from ruins import HUM, Ruins
 from knowhow import SKILLS, TREE
 from design import Design
@@ -136,7 +137,7 @@ What the choices for "do" mean:
 ATTACKED = DANGER.replace("right now there are enemies close by who are out to rob, hurt or kill", "right now somebody is attacking you").replace("- What an enemy shouts is meant for the enemy's people, not for you.\n", "")
 
 
-class Drive(Goals, Eyes, Goblins, Ruins, Arms, Force, Lay, Digest, Repute, Design, Labels):
+class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repute, Design, Labels):
     drive, lives, line, convs = False, None, None, None
     drawing = {}  # who is working out a design now: what, and since when
     window = .5  # village hours the others may run ahead of someone who is still making up their mind
@@ -360,6 +361,13 @@ class Drive(Goals, Eyes, Goblins, Ruins, Arms, Force, Lay, Digest, Repute, Desig
         L.diary.append((t, what))
         L.past = [*L.past, *L.diary[:-14]][-3 * MANY:]  # if nobody answers for long, the oldest is lost
         L.diary = L.diary[-14:]
+
+    def once_each(self, old, t):
+        """What happened, oldest first. What happened several times in the same words is told once, where it happened last."""
+        times, last = {}, {}
+        for i, (a, w) in enumerate(old):
+            times[w], last[w] = times.get(w, 0) + 1, i
+        return [f"- ({self.back(t - a)}{f', {times[w]} times now' if times[w] > 1 else ''}) {w}" for i, (a, w) in enumerate(old) if last[w] == i]
 
     def mull(self, p, L):
         L.mull, L.aside, L.token = True, False, L.token + 1
@@ -739,6 +747,7 @@ class Drive(Goals, Eyes, Goblins, Ruins, Arms, Force, Lay, Digest, Repute, Desig
                 do.append("try")
         if p.age >= 8 and any(not p.places[k].get("searched") for _, k in self.ruins_here(p)):
             do.append("search")
+        do += [k for k in self.dead_choices(p) if k not in do]
         if p.age >= 13:
             if p.knows or max(p.skills.values()) >= .5:
                 do.append("teach")
@@ -747,7 +756,7 @@ class Drive(Goals, Eyes, Goblins, Ruins, Arms, Force, Lay, Digest, Repute, Desig
             if L.offer and self.by_id(L.offer).alive:
                 do.append("accept")
         if sky in ("storm", "blizzard"):
-            do = [k for k in do if k not in ("farm", "forage", "fish", "hunt", "wood", "build", "explore")]
+            do = [k for k in do if k not in ("farm", "forage", "fish", "hunt", "wood", "build", "explore", "carry", "bury")]
         return do
 
     def danger_job(self, p, L, t, sees, foes, just, do):
@@ -779,14 +788,14 @@ class Drive(Goals, Eyes, Goblins, Ruins, Arms, Force, Lay, Digest, Repute, Desig
                 old.insert(0, (a, w))
         old = [*L.past[-MANY:], *old]
         if old:
-            out.append("TODAY SO FAR:\n" + "\n".join(f"- ({self.back(t - a)}) {w}" for a, w in old))
+            out.append("TODAY SO FAR:\n" + "\n".join(self.once_each(old, t)))
         if just:
             out.append("JUST NOW:\n" + "\n".join(f"- {w}" for w in just))
         if L.held:
             out.append(f"You were in the middle of {self.short(L.held['why'])}.{self.reason(L.held)}")
         if p.goals:  # nobody makes plans for the week with an enemy in front of them
             out.append(self.aims_of(p, t, []))
-        out += self.force_news(p, t) + self.war_news(p, t, do)
+        out += self.force_news(p, t) + self.war_news(p, t, do) + self.dead_news(p, t, do)
         first = [k for k in ("say", "go", "join", "on", *FORCE, "take", "give") if k in do]
         out.append("Your choices now: " + ", ".join(first) + EVERYDAY + ", ".join(k for k in do if k not in first) + "." + self.ref() + "\nKIND:act")
         return DANGER if p.side or any(q.wild for q in foes) else ATTACKED, "\n".join(out), "none", lambda d: self.check_act(self.goblin_meant(d, sees, p), do)
@@ -804,7 +813,7 @@ class Drive(Goals, Eyes, Goblins, Ruins, Arms, Force, Lay, Digest, Repute, Desig
         if foes and p.age >= 13 and not self.captive(p, t):
             return self.danger_job(p, L, t, sees, foes, just, do)
         se, d, stages = self.season, self.day % 24 + 1, [f["stage"] for f in self.fields]
-        doing = lambda q: self.short(next((l[4] for l in reversed(self.legs[q.id]) if l[0] <= t), "standing about")) if self.legs.get(q.id) else "standing about"
+        doing = lambda q: re.sub(rf"\b(with|for|to|join) {re.escape(p.name)}\b(?!')", r"\1 you", self.short(next((l[4] for l in reversed(self.legs[q.id]) if l[0] <= t), "standing about"))) if self.legs.get(q.id) else "standing about"
         out = [self.brief(p, t, [q for q, *_ in sees[:9]], " ".join(just)), ""]
         land = [w for ok, w in ((3 in stages, f"{stages.count(3)} ripe plots to harvest"), (se == 0 and 0 in stages, f"{stages.count(0)} bare plots to sow"), (1 in stages or 2 in stages, "crops growing"), (5 in stages, f"{stages.count(5)} plots of stubble to clear")) if ok]
         # Only the work right in front of them, or it reads like an order and everybody drops what they are doing for it
@@ -825,7 +834,7 @@ class Drive(Goals, Eyes, Goblins, Ruins, Arms, Force, Lay, Digest, Repute, Desig
         if any(q.wild for q, *_ in sees) or "oblin" in " ".join(just):
             out.append(ABOUT)
         out += self.known_lines(p, t, sees, just)
-        out += self.force_news(p, t) + self.war_news(p, t, do) + self.ruin_news(p, t, do)
+        out += self.force_news(p, t) + self.war_news(p, t, do) + self.dead_news(p, t, do) + self.ruin_news(p, t, do)
         out += self.around(p, t)
         out += self.block_lines(p, sites, [w for w in [*(w for _, w in L.diary[-6:]), *just] if '"' in w])
         near = self.close_by(p)
@@ -839,7 +848,7 @@ class Drive(Goals, Eyes, Goblins, Ruins, Arms, Force, Lay, Digest, Repute, Desig
                 old.insert(0, (a, w))
         old = [*L.past[-MANY:], *old]
         if old:
-            out.append("TODAY SO FAR:\n" + "\n".join(f"- ({self.back(t - a)}) {w}" for a, w in old))
+            out.append("TODAY SO FAR:\n" + "\n".join(self.once_each(old, t)))
         if just:
             out.append("JUST NOW:\n" + "\n".join(f"- {w}" for w in just))
         if L.held:
@@ -1055,7 +1064,7 @@ class Drive(Goals, Eyes, Goblins, Ruins, Arms, Force, Lay, Digest, Repute, Desig
             before = p.t
             if kind == "try" and p.plan is None:
                 p.plan = {"do": "try", "who": None, "about": why or "", "until": self.day, "tries": 0}
-            if not (yield from getattr(self, "do_" + kind)(p, max(end, p.t + (6.2 if job in ("fish", "explore", "hunt") else 1.5)) if not n else end, low)):
+            if not (yield from getattr(self, "do_" + kind)(p, max(end, p.t + (6.2 if job in ("fish", "explore", "hunt") else .6 if words.startswith("helping ") else 1.5)) if not n else end, low)):
                 break
             self.practise(p, kind, p.t)
             n += 1
@@ -1199,10 +1208,13 @@ class Drive(Goals, Eyes, Goblins, Ruins, Arms, Force, Lay, Digest, Repute, Desig
 
     def act_join(self, p, L, c, who, end):
         M, long = self.lives.get(who.id), end - p.t
+        if M and M.doing == "join" and M.choice and self.named(M.choice["who"]) is p and M.gen and not M.held and not self.yours_now(who):  # two people who follow each other get nowhere
+            yield from self.pause(p, .05, "stand", f"Standing with {who.name}")
+            return f"{who.name} is going along with you already: they go where you go and help with what you do. Neither of you has begun anything yet."
         if M and M.job == "build" and who.site is not None and self.buildings[who.site]["p"] < 1 and p.age >= 8 and not any(q.grip for q in self.alive()):  # straight to the site, since builders walk to and fro
             p.site, b = who.site, self.buildings[who.site]
             L.job = "build"
-            got = yield from self.labour(p, L, "build", p.t + max(long, 1.5), f"helping {who.name}")
+            got = yield from self.labour(p, L, "build", p.t + max(long, 1), f"helping {who.name}")
             L.job = ""
             return f"You helped {who.name} build the {b['kind']}. " + got.replace("You spent", "It took you", 1).replace(" building.", ".", 1)
         if not (yield from self.walk_up(p, who, 5, f"Going over to join {who.name}")):
@@ -1217,6 +1229,8 @@ class Drive(Goals, Eyes, Goblins, Ruins, Arms, Force, Lay, Digest, Repute, Desig
                 return (yield from self.act_break(p, L, c, None, end))
             if does["do"] in ("hit", "shoot") and mark and mark is not p and mark.alive:
                 return (yield from (self.act_shoot if does["do"] == "shoot" and "bow" in p.arms else self.act_hit)(p, L, c, mark, end))
+            if does["do"] == "bury" and self.corpse(p, does["who"]):
+                return (yield from self.act_bury(p, L, {**c, "who": does["who"], "what": does["what"]}, None, end))
         t, helped, end, start, walked, idle = p.t, [], max(end, p.t + min(1, long)), (p.x, p.y), False, 0  # the way there doesn't count
         while p.t < end and who.alive:
             if self.yours_now(who):
@@ -1238,7 +1252,7 @@ class Drive(Goals, Eyes, Goblins, Ruins, Arms, Force, Lay, Digest, Repute, Desig
                     helped.append(WORK[job])
                 L.job = ""
             else:
-                yield from self.pause(p, .08, "stand", f"With {who.name}")
+                yield from self.pause(p, .08, "stand", f"Going along with {who.name}")
                 idle += .08
                 if idle > .45 and not walked and not helped and not (M and M.mull):  # nothing is going on here, and they notice
                     break

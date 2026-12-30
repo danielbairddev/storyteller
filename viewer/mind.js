@@ -9,6 +9,8 @@ export const packOf = (id, t) => { const r = packs.findLast(r => r.who === id &&
 let shots = [], lying = [];
 export const shotsAt = t => { const o = []; for (let i = shots.length - 1; i >= 0 && shots[i].t > t - 2; i--) if (shots[i].t <= t) o.push(shots[i]); return o; };
 export const lyingAt = t => lying.findLast(r => r.t <= t)?.list || [];
+let remains = []; // the dead: [id, x, y, "lies" | "carried" | "grave", who carries it, where its grave is being dug]
+export const remainsAt = t => remains.findLast(r => r.t <= t)?.list || [];
 export let bodies = []; // how hurt people are and what state they are in, whenever that changes
 // What somebody carries, in words
 export function carries(id, t) {
@@ -17,7 +19,7 @@ export function carries(id, t) {
   if (l.length) out.push(`food for ${n < .8 ? "half a day" : n < 1.3 ? "a day" : Math.round(n) + " days"} (${l.map(([k]) => food[k]).join(", ")})`); if (r.has.wood) out.push("firewood"); for (const k of r.arms || []) out.push(k === "armour" ? k : `${/^[aeiou]/.test(k) ? "an" : "a"} ${k}`); for (const k of ["basket", "backpack"]) if (r.has[k]) out.push(`a spare ${k}`);
   return `${out.length ? out.join(" and ") : "nothing"}${r.bag ? `, ${out.length ? `in a ${r.bag}` : `but has a ${r.bag}`}` : ""}`;
 }
-export function load(list) { rows = list; packs = list.filter(r => r.k === "pack"); shots = list.filter(r => r.k === "shot"); lying = list.filter(r => r.k === "lying"); talks = list.filter(r => r.k === "talk"); bodies = list.filter(r => r.k === "body"); acts = list.filter(r => r.k === "act"); did = new Map(list.filter(r => r.k === "did").map(r => [r.ask, r])); }
+export function load(list) { rows = list; packs = list.filter(r => r.k === "pack"); shots = list.filter(r => r.k === "shot"); lying = list.filter(r => r.k === "lying"); remains = list.filter(r => r.k === "remains"); talks = list.filter(r => r.k === "talk"); bodies = list.filter(r => r.k === "body"); acts = list.filter(r => r.k === "act"); did = new Map(list.filter(r => r.k === "did").map(r => [r.ask, r])); }
 export let acts = [], did = new Map(); // every action anyone chose, and what came of it
 // ---- know-how, languages and the storyteller's notes --------------------------------------------------------
 export const SKILL = { farm: "Farming", forage: "Finding wild food", fish: "Fishing", hunt: "Hunting", wood: "Felling timber", build: "Building", craft: "Craft and metal" };

@@ -134,6 +134,7 @@ class LiveVillage(Village):
         q = self.by_id(self.me)
         if not q or q.player:
             return
+        self.lay_down(q, t)
         self.me, self.thinking = None, None
         self.log.append({"k": "taken", "t": round(t, 2), "who": q.id, "on": False})
         if not q.alive:
@@ -341,6 +342,20 @@ class LiveVillage(Village):
             if self.helpless(q, t):
                 armed = self.armed and self.armed[0] == q.id and t - self.armed[1] < 1
                 out.append(["kill", "", q.id, f"Kill {name} now" if armed else f"Kill {name}"])
+        load = next((b for b in self.remains if b["by"] == me.id), None)
+        for d, b in [(0, load)] if load else self.dead_here(me, 3)[:1]:
+            if d < 3 and not mine:
+                q, name = self.by_id(b["id"]), b["name"]
+                looked = me.id in b.get("looked", ())
+                if load:
+                    out.append(["lay", "", q.id, f"Lay {name}'s body down"])
+                else:
+                    if not looked:
+                        out.append(["look", "", q.id, f"Search {name}'s body"])
+                    elif (has := self.belongings(q)) != "nothing":
+                        out.append(["rob", "", q.id, f"Take everything from {name}'s body: {has}"])
+                    out.append(["lift", "", q.id, f"Pick up {name}'s body"])
+                out.append(["bury", "", q.id, f"Bury {name}"])
         if jail and self.beside_building(me, jail):
             out += [["free", "", q.id, f"Let {q.name} out of the jail"] for q in self.bodies() if q.cell == jail["id"]]
         return out
@@ -373,6 +388,17 @@ class LiveVillage(Village):
             how = self.shut_in(me, q, t)
         elif do == "free":
             how = self.release(me, q, t)
+        elif do in ("look", "rob"):
+            how = self.rob(me, next(b for b in self.remains if b["id"] == to), "everything" if do == "rob" else "", t)
+        elif do == "lift":
+            next(b for b in self.remains if b["id"] == to).update(by=me.id)
+            self.shift_dead(t)
+            how = f"You picked up the body of {q.name}."
+        elif do == "lay":
+            self.lay_down(me, t)
+            how = f"You laid down the body of {q.name}."
+        elif do == "bury":
+            return self.take_orders(f"Bury {q.name}", t, True, {"do": "bury", "who": q.name, "what": "", "loud": "normal", "hours": 4, "thought": "", "aim": "", "goal": None, "remember": "", "feel": None})
         elif self.armed and self.armed[0] == q.id and .12 < t - self.armed[1] < 1:
             self.armed, how = None, self.slay(me, q, t)
         elif self.armed and self.armed[0] == q.id and t - self.armed[1] < 1:
@@ -392,6 +418,8 @@ class LiveVillage(Village):
         me = self.player
         if not me or not self.drive or not self.lives:
             return
+        if self.captive(me, t):
+            self.lay_down(me, t)
         for q in self.bodies():
             if q.grip.get(me.id, -1) > t:
                 if math.dist(self.at(q, t)[:2], (me.x, me.y)) < 2.8 and not self.captive(me, t):
@@ -423,8 +451,8 @@ class LiveVillage(Village):
     def led(self, p):
         return self.host is not None and p is not None and p.id == self.me and (p.led is not None or self.scheme is not None and self.scheme["on"])
 
-    def take_orders(self, words, t, quiet=False):
-        """The player says in their own words what they want done. quiet: their character does it without a word, since the player wants to do the talking."""
+    def take_orders(self, words, t, quiet=False, ready=None):
+        """The player says in their own words what they want done. quiet: their character does it without a word, since the player wants to do the talking. ready: the one step it takes, when a button says it all."""
         p = self.player
         if not self.drive or not self.lives:
             return "The village is only just waking up. Try again in a moment."
@@ -435,6 +463,9 @@ class LiveVillage(Village):
             new.token = L.token + 1 if L else 0
             L = self.lives[p.id] = new
         self.scheme = {"text": words, "steps": [], "at": 0, "asking": True, "on": False, "over": False, "note": "", "tries": 0, "more": False, "quiet": quiet}
+        if ready:
+            self.scheme.update(asking=False, on=True, mark="", steps=[{"c": ready, "label": words, "state": "next", "how": ""}])
+            return self.next_step(p, L)
         self.host.spawn(self.work_out, p, L, self.scheme)
 
     def stop_plan(self, t, note="You stopped."):
@@ -495,7 +526,7 @@ class LiveVillage(Village):
         far = lambda k: (lambda a, b: f"{k} ({round(math.hypot(a - x, b - y))} steps {way(a - x, b - y)})")(*spots[k][:2])
         out = ["\n".join(lines), "", f"NOW: {self.weather['sky']}. You are {self.place_name(x, y)}." + (f" You last heard the granary held {p.stores[0]} days of food." if p.stores else "") + f" {self.carrying(p)}",
                f"Places you know in the village: {', '.join([far(k) for k in knows] + ['your home'])}.",
-               "You see: " + (", ".join(f"{q.name} ({self.sort_of(q)}, {max(1, round(math.hypot(a - x, b - y)))} steps {way(a - x, b - y)})" for q, a, b, _ in sees[:9]) or "nobody") + ".", *self.around(p, t)]
+               "You see: " + (", ".join(f"{q.name} ({self.sort_of(q)}, {max(1, round(math.hypot(a - x, b - y)))} steps {way(a - x, b - y)})" for q, a, b, _ in sees[:9]) or "nobody") + ".", *self.dead_news(p, t, do), *self.around(p, t)]
         if lately:
             out.append("LATELY:\n" + "\n".join(f"- {w}" for w in lately))
         out.append(f"WHAT THEY WANT DONE: {s['text']}")
@@ -580,7 +611,7 @@ class LiveVillage(Village):
         if c["do"] in work:
             return f"{work[c['do']]} for about {c['hours']:g} hour{'' if c['hours'] == 1 else 's'}"
         return {"say": f'{"Shout" if c["loud"] == "shout" else "Say"} to {to}: "{what}"', "go": f"Go to {what or who or 'your home'}", "eat": "Eat something", "rest": "Sit down for a while", "join": f"Go along with {who}", "give": f"Give {who} {what or 'some food'}",
-                "take": f"Load up: {what or 'food from the granary'}", "put": f"Unload {what or 'at the granary'}", "count": "Count what's in the granary", "teach": f"Teach {who}", "hit": f"Hit {who}", "stop": f"Grab {who} and hold on", "tie": f"Tie {who} up", "lock": f"Take {who} to the jail", "free": f"Set {who} free", "kill": f"Kill {who}", "struggle": "Try to get loose", "run": f"Get away from {who}"}.get(c["do"], c["do"].capitalize())
+                "take": f"Load up: {what or 'food from the granary'}", "put": f"Unload {what or 'at the granary'}", "count": "Count what's in the granary", "teach": f"Teach {who}", "hit": f"Hit {who}", "stop": f"Grab {who} and hold on", "tie": f"Tie {who} up", "lock": f"Take {who} to the jail", "free": f"Set {who} free", "search": f"Search {who + chr(39) + 's body' if who else what or 'the ruins'}", "carry": f"Carry {who}'s body to {what}", "bury": f"Bury {who}", "kill": f"Kill {who}", "struggle": "Try to get loose", "run": f"Get away from {who}"}.get(c["do"], c["do"].capitalize())
 
     def plan_seen(self):
         """The plan, for the page."""
@@ -699,6 +730,7 @@ class LiveVillage(Village):
             self.event(t, f"{p.name} says goodbye and leaves Alderford.", 3, (p.x, p.y), (p.id,))
             self.break_off(p, t)
             self.loosen_grip(p, t)
+            self.lay_down(p, t)
             p.alive, p.left = False, round(t, 2)
 
     def moved(self, x, y, moving, t):

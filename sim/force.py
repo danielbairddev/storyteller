@@ -278,6 +278,7 @@ class Force:
         self.drop_arms(q, t)
         self.event(t, f"{p.name} kills {q.name}.", 5, (q.x, q.y), (p.id, q.id))
         self.after_death(q, t)
+        self.fell_dead(q, t)
         self.let_dead_go()
         for w, *_ in self.near(q.x, q.y, t, 26, (p.id, q.id)):
             self.remember(w, t, f"{p.name} killed {q.name}, who couldn't fight back.", 5)

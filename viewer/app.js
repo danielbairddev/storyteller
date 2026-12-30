@@ -162,10 +162,10 @@ function world2d(s, dt, Z) { // Z is the zoom on screen, z the size of a tile in
   }
   for (const b of B) if (b.roofed && seen(b.x + b.w / 2, b.y + b.d / 2, 9)) for (const [i, [x, y, w, d]] of (b.parts || [[b.x, b.y, b.w, b.d]]).entries()) list.push([y + d + .02, () => roof({ x, y, w, d, id: `${b.id}.${i}`, open: b.open }, s)]);
   for (const a of M.animals) { if (a.died != null && t >= a.died || a.born && t < a.born) continue; const p = at(a.id, t, s.c); if (!p || !seen(p.x, p.y) || unseen?.(p)) continue; list.push([p.y, () => { shadow(p.x, p.y, shadowOf(a.k)); draw(ctx, a.k, sx(p.x), sy(p.y), z, { f: p.act === "walk" ? Math.floor(p.dist * 3.2) : 0, flip: p.dx !== undefined ? p.dx < 0 : hash(p.leg, a.id.length) > .5 }); }]); }
-  const beds = []; for (const q of mind.lyingAt(t)) if (seen(q[1], q[2])) list.push([q[2] - .3, () => dropped(q)]);
+  const beds = []; for (const q of mind.lyingAt(t)) if (seen(q[1], q[2])) list.push([q[2] - .3, () => dropped(q)]); for (const [, , , , , q] of mind.remainsAt(t)) if (q && seen(q[0], q[1])) list.push([q[1] - .4, () => hole(q)]);
   const indoors = q => { const b = inB(q.x, q.y); return b && b.roofed && b.open < .05; }, how = { moving: speed <= 10 && (playing || !!live), gate: gateBy, blocked: (x, y) => { const w = s.wall[`${Math.floor(x)},${Math.floor(y)}`]; return !!w && !/door/.test(w); } };
   for (const p of M.people) {
-    if (p.died != null && t >= p.died) { const f = fallen(p, s.c); if (f && seen(f.x, f.y) && !unseen?.(f) && !indoors(f) && ageOf(p, p.died) >= 1) list.push([f.y - .1, () => body(p, f)]); continue; }
+    if (p.died != null && t >= p.died) { const f = fallen(p, s.c); if (f && seen(f.x, f.y) && !unseen?.(f) && !indoors(f) && ageOf(p, p.died) >= 1) list.push([f.y + (f.how === "carried" ? .05 : -.1), () => body(p, f)]); continue; }
     const a = here.get(p.id); if (!a || !seen(a.x, a.y, 1) || unseen?.(a)) continue; const age = ageOf(p, t); if (indoors(a) || age < 1) continue;
     const b = moves.bodyOf(p.id, t), m = moves.pose(p.id, a, b, how), d = moves.step(p.id, a, m, how, dt);
     list.push([a.y + d.y + (a.act === "sleep" ? 1 : m?.view === "lie" ? -.1 : 0), () => person(p, a, age, z, b, m, d)]);
@@ -186,7 +186,7 @@ const scene = params.has("scene"); let inner = false; // inner: a test case with
 function labels(s) {
   ctx.textAlign = "center"; const put = [];
   for (const p of M.people) {
-    const dead = p.died != null && t >= p.died && fallen(p, s.c), a = dead || isAlive(p, t) && at(p.id, t, s.c); if (!a) continue; const l = a.L?.[a.leg], why = dead ? "Dead" : a.act === "walk" || /^(Standing about|Sitting down for a rest)$/.test(l?.[4]) ? "" : l?.[4] || "", d = dead ? { x: 0, y: 0 } : moves.stepOf(p.id), X = sx(a.x + d.x); let Y = sy(a.y + d.y) + 15; if (X < 0 || X > W || Y < 0 || Y > H) continue;
+    const dead = p.died != null && t >= p.died && fallen(p, s.c), a = dead || isAlive(p, t) && at(p.id, t, s.c); if (!a) continue; if (dead?.how === "carried") continue; const l = a.L?.[a.leg], why = dead ? dead.how === "grave" ? "Buried here" : "Dead" : a.act === "walk" || /^(Standing about|Sitting down for a rest)$/.test(l?.[4]) ? "" : l?.[4] || "", d = dead ? { x: 0, y: 0 } : moves.stepOf(p.id), X = sx(a.x + d.x); let Y = sy(a.y + d.y) + 15; if (X < 0 || X > W || Y < 0 || Y > H) continue;
     ctx.font = "600 13px Avenir Next, sans-serif"; const wide = Math.max(ctx.measureText(p.name).width, ctx.measureText(why).width) + 12, tall = why ? 34 : 18;
     for (const b of put.sort((c, d) => c[1] - d[1])) if (X - wide / 2 < b[0] + b[2] && b[0] < X + wide / 2 && Y - 13 < b[1] + b[3] && b[1] < Y - 13 + tall) Y = b[1] + b[3] + 14; put.push([X - wide / 2, Y - 13, wide, tall]);
     ctx.fillStyle = "#1d211ccc"; ctx.fillRect(X - wide / 2, Y - 13, wide, tall); ctx.fillStyle = "#fff"; ctx.fillText(p.name, X, Y); ctx.font = "500 12px Avenir Next, sans-serif"; ctx.fillStyle = "#d8d2bd"; if (why) ctx.fillText(why, X, Y + 15);
@@ -214,16 +214,35 @@ const over = [], bars = []; // drawn on top of everybody: blows landing, splinte
 const dab = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
 const gateBy = (x, y) => { let best = null, far = 6; for (const b of M.buildings) if (b.door && !(b.from > t)) { const d = Math.hypot(b.door[0] + 1 - x, b.door[1] + .5 - y) - (b.form === "castle" ? 3 : 0); if (d < far) { far = d; best = { x: b.door[0] + 1, y: b.door[1] + .5 }; } } return best; };
 const room = (x, y) => { const w = i => S.wall[`${Math.floor(x + i)},${Math.floor(y)}`]; return w(1) && !w(-1) ? -.5 : w(-1) && !w(1) ? .5 : 0; }; // somebody lying next to a wall lies clear of it
-function fallen(p, c) { // where somebody died. They stay there for half a day
-  if (t > p.died + moves.LINGER) return null; if (p.fell) return p.fell; const got = live ? [0, c] : chunks.get(Math.floor(p.died / M.chunkHours)) ? [0, chunks.get(Math.floor(p.died / M.chunkHours))] : null, a = got && at(p.id, Math.max(0, p.died - .001), got[1]); if (!a) return null;
-  const bed = a.act === "sleep" && !/ground/.test(a.why || ""); return p.fell = { x: a.x + (bed ? 0 : room(a.x, a.y)), y: a.y, bed, slain: events.some(e => Math.abs(e.t - p.died) < .02 && e.who?.includes(p.id) && / kills | bleeds to death/.test(e.text)) };
+function fallen(p, c) { // where a dead body is now: where they fell, where it was laid down, on somebody's shoulder or in its grave. Older recordings don't say, so there it fades after half a day
+  const r = mind.remainsAt(t).find(q => q[0] === p.id); if (!r && t > p.died + moves.LINGER) return null;
+  if (!p.fell) {
+    const n = Math.floor(p.died / M.chunkHours), got = live ? c : chunks.get(n), a = got && at(p.id, Math.max(0, p.died - .001), got), bed = a?.act === "sleep" && !/ground/.test(a.why || "");
+    if (a) p.fell = { x: a.x + (bed ? 0 : room(a.x, a.y)), y: a.y, bed, slain: events.some(e => Math.abs(e.t - p.died) < .02 && e.who?.includes(p.id) && / kills | bleeds to death/.test(e.text)) };
+  }
+  if (!r) return p.fell || null; const [, x, y, how, by] = r;
+  if (how === "carried") { const a = at(by, t, c); return a ? { x: a.x, y: a.y, how, flip: a.dx < 0 } : null; }
+  return how === "lies" && p.fell && Math.hypot(p.fell.x - x, p.fell.y - y) < 1.5 ? { ...p.fell, how } : { x, y, how };
 }
 function body(p, f) {
-  const age = ageOf(p, p.died), o = wearing(p, age, mind.packOf(p.id, t), f.bed, { hurt: f.slain ? 3 : 0, key: "dead" }), left = p.died + moves.LINGER - t; ctx.globalAlpha = Math.min(1, left); // fading over the last hour
-  if (f.bed) { const c = figure(o, "front", 0, ""); stamp(ctx, c, sx(f.x), sy(f.y + .85), 1, false, Math.min(1, left)); hits.push([p, f, f.y + .85 - c.tall / Q, { w: 1 }]); ctx.globalAlpha = 1; return; }
-  if (f.slain) { const r = 6 + Math.min(5, (t - p.died) * 14), X = sx(f.x), Y = sy(f.y) - 5; for (let j = -4; j <= 4; j++) { const w = Math.round(r * 1.35 * Math.sqrt(Math.max(0, 1 - j * j / 20)) + hash(j + 9, p.id.length) * 2); dab(X - w - 2, Y + j, w * 2, 1, j > 2 ? "#5e1626" : "#7e1a2c"); } }
-  shadow(f.x, f.y - .2, 13, .7); const c = figure(o, "lie", 0, "dead"); stamp(ctx, c, sx(f.x), sy(f.y) + 2, 1, hash(p.id.charCodeAt(1), 3) > .5, Math.min(1, left)); ctx.globalAlpha = 1; hits.push([p, f, f.y - .9, { w: c.wide / Q }]);
+  if (f.how === "grave") return grave(p, f);
+  const age = ageOf(p, p.died), old = t - p.died, X = sx(f.x), Y = sy(f.y), left = f.how ? 1 : Math.min(1, p.died + moves.LINGER - t); // without word of it, it fades over the last hour
+  if (f.how && old > 240) { draw(ctx, "fallen soldier", X, Y - (f.how === "carried" ? 24 : 0), cam.z, {}); hits.push([p, f, f.y - .9, { w: 1.6 }]); return; }
+  const o = wearing(p, age, mind.packOf(p.id, t), f.bed, { hurt: f.slain ? 3 : 0, key: "dead" }); ctx.globalAlpha = left;
+  if (f.bed) { const c = figure(o, "front", 0, ""); stamp(ctx, c, X, sy(f.y + .85), 1, false, left); hits.push([p, f, f.y + .85 - c.tall / Q, { w: 1 }]); ctx.globalAlpha = 1; return; }
+  const c = figure(o, "lie", 0, "dead"); if (f.how === "carried") { stamp(ctx, c, X, Y - 20, 1, f.flip, 1); ctx.globalAlpha = 1; return; }
+  if (f.slain) { const r = 6 + Math.min(5, old * 14); for (let j = -4; j <= 4; j++) { const w = Math.round(r * 1.35 * Math.sqrt(Math.max(0, 1 - j * j / 20)) + hash(j + 9, p.id.length) * 2); dab(X - w - 2, Y - 5 + j, w * 2, 1, j > 2 ? "#5e1626" : "#7e1a2c"); } }
+  shadow(f.x, f.y - .2, 13, .7); stamp(ctx, c, X, Y + 2, 1, hash(p.id.charCodeAt(1), 3) > .5, left); ctx.globalAlpha = 1; hits.push([p, f, f.y - .9, { w: c.wide / Q }]);
+  if (f.how && old > 24) for (let i = 0; i < 4; i++) { const k = performance.now() / 300 + i * 1.7; dab(X + Math.round(Math.cos(k * 1.3) * 9), Y - 12 + Math.round(Math.sin(k * 1.9 + i) * 5), 1, 1, INK); } // flies
 }
+function grave(p, f) { // a mound with a wooden marker. Goblins only get the mound
+  const X = Math.round(sx(f.x)), Y = Math.round(sy(f.y)), goblin = p.race === "goblin";
+  for (let j = 0; j < 9; j++) { const w = Math.round(15 * Math.sqrt(1 - ((j - 5) / 6.2) ** 2)); dab(X - w - 1, Y - 8 + j, w * 2 + 2, 1, INK); dab(X - w, Y - 8 + j, w * 2, 1, j < 3 ? "#a9794e" : j < 6 ? "#8a5d3b" : "#6d472e"); }
+  for (let i = 0; i < 7; i++) dab(X - 11 + Math.floor(hash(i, p.id.length + 2) * 22), Y - 6 + Math.floor(hash(i, 5) * 5), 2, 1, i % 2 ? "#c2935f" : "#5a3a26");
+  if (!goblin) { dab(X - 2, Y - 25, 5, 19, INK); dab(X - 7, Y - 21, 15, 5, INK); dab(X - 1, Y - 24, 3, 18, "#b98f58"); dab(X - 6, Y - 20, 13, 3, "#c98d52"); dab(X + 1, Y - 24, 1, 18, "#7a4a30"); }
+  hits.push([p, f, f.y - 1.6, { w: 1.6 }]);
+}
+function hole([x, y]) { const X = Math.round(sx(x)), Y = Math.round(sy(y)); dab(X - 15, Y - 9, 30, 11, INK); dab(X - 14, Y - 8, 28, 9, "#6d472e"); dab(X - 12, Y - 6, 24, 6, "#3a2418"); for (let i = 0; i < 5; i++) dab(X + 13 + i % 3 * 3, Y - 6 + i, 4, 3, i % 2 ? "#a9794e" : "#8a5d3b"); } // a grave that is being dug
 function blood(s, shown) { // on the ground: where wounds were given, and a trail behind whoever is still bleeding
   for (const r of moves.spilled(t)) { r.at ||= at(r.who, r.t, s.c); if (!r.at || !shown(r.at)) continue; const X = sx(r.at.x), Y = sy(r.at.y), n = Math.min(9, 2 + r.lost / 6), old = t - r.t > 1.5; ctx.globalAlpha = Math.max(.15, 1 - (t - r.t) / 6); for (let i = 0; i < n; i++) dab(X + (hash(i, r.lost) - .5) * 22, Y + (hash(i + 20, r.lost) - .5) * 9, 1 + i % 3, 1 + i % 2, old ? "#6a1a2a" : "#8e1e2c"); }
   ctx.globalAlpha = 1; for (const p of M.people) { if (!isAlive(p, t) || p.id === live?.me) continue; const b = moves.bodyOf(p.id, t); if (!b.bleed) continue; for (let i = 0, k = Math.floor(t / .03); i < 14; i++, k--) { if (k * .03 < b.t - .5 || !moves.bodyOf(p.id, k * .03).bleed) break; const a = at(p.id, k * .03, s.c); if (a?.act === "walk" && shown(a)) dab(sx(a.x) + (hash(k, 5) - .5) * 5, sy(a.y) + (hash(k, 6) - .5) * 3, 1 + k % 2, 1, "#8e1e2c"); } }

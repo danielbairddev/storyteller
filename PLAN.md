@@ -125,7 +125,7 @@ Every person always keeps their own mind and is never simulated in less detail. 
 ## Goals
 - Everybody keeps up to four goals of their own (`sim/goals.py`). With any decision they can add one, change it, mark it done or drop it with a reason. The list is in every request, so a chat or an interruption doesn't wipe out what they meant to do.
 - Somebody who was just asked for something is reminded to write it down if they mean to do it. Goals older than eight hours come with the question whether they still want them.
-- A goal is only dropped with a reason. Without one it stays, and they are told so. Rewording a leader's mission keeps its original text.
+- A goal is only dropped with a reason. Without one it stays, and they are told so. Only the field meant for the reason counts ("no one" in another field once ended a whole bridge). Rewording a leader's mission keeps its original text.
 - When somebody works on a building without naming a part, the part in their own goal counts ("the north wall").
 - In the answer the goal comes before the action. When it came at the end, the small model almost never set one.
 - Nothing is marked out unless a villager decided it (`drop_plots`, and no automatic houses in `kin.py`). The old cottage and barn plots pulled people away from what they were asked to do.
@@ -158,6 +158,8 @@ The rules are in `sim/eyes.py`. They only add facts that anybody standing there 
 - **Watching** somebody, a goblin or a place lasts as long as they chose. It ends early if a goblin comes close or gets out of sight. Without a target it is a walk round the village.
 - **Blocks:** when people talk about a numbered block and stand beside the building, they are told whether it is in place. Before, a village argued for days about a block that was there.
 - Whoever loses sight of a goblin notices when it comes back into view.
+- **No repetition:** what happened several times in the same words is told once, with how often. Twenty copies of "that block is in place" once hid everything else.
+- **Going along with somebody** lasts as long as they chose. Two people who follow each other are told so at once, and "You see" says who is going along with whom.
 
 ## Weapons, wounds and castles
 A rough first version. The rules are in `sim/arms.py`, the castle layout in `sim/castle.py`.
@@ -170,7 +172,18 @@ A rough first version. The rules are in `sim/arms.py`, the castle layout in `sim
 - **A castle** is drawn up by one person: size, material, towers, gate and keep. Others lay the blocks.
 - **Being attacked** is told plainly: who struck, how often, how badly hurt they are, and that like anybody they want to stay alive. What they do about it is up to them.
 - **What the viewer shows:** the simulation writes a `body` line whenever somebody's health, wounds or bonds change. `viewer/moves.js` turns that into poses, bruises, blood, bandages, ropes and health bars.
-- Missing: bodies can't be searched or buried yet, arrows are endless, and couples on two sides of a war are a strange mix.
+- Missing: arrows are endless, and couples on two sides of a war are a strange mix.
+
+## The dead
+The rules are in `sim/remains.py`, and are the same for the player and for villagers.
+- **A body stays** where somebody died. What they held falls to the ground; armour, pack and food stay on them. It smells after a day, and after ten days only bones are left. Nothing takes it away except people.
+- **Search:** look through it first, or take what you name. Whoever sees it knows who took what from whom.
+- **Carry:** pick it up and lay it down at any place. Whoever carries walks slowly, and lays it down where they are when they are called away.
+- **Bury:** a grave takes one person two hours, and less with helpers. New graves go beside the old ones unless a place is named. The dead lie in them for good, with a marker.
+- Whoever is close is told who lies there, for how long, what can be seen on them, and that these three things can be done. Nobody is told to do them.
+- With enemies around, only searching is offered, for a weapon.
+- The recording keeps a `remains` line with where every body is, so the viewer draws it lying, on a shoulder, or as a grave.
+- Missing: a body doesn't change anybody's mood by itself, and nobody falls ill from one.
 
 ## The ruins
 The rules are in `sim/ruins.py`. Villagers used to wonder about the humming for ever, because there was nothing to find and "the ruins" led only to the river bank.

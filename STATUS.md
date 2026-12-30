@@ -52,7 +52,7 @@ Agreed, not started.
 - **Should the world live on while you're away?** (Player, #65): Today it stands still. It could run at full speed until you come back.
 - **More to carry: tools, weapons and trade goods** (World, #82): Also missing: robbing somebody, walking slower under a heavy load, and drawing the bags on people.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
-- **Bodies stay, can be searched and buried** (Combat, #137): The dead stay where they fall and still carry what they had. Anyone can search a body and take things, carry it off and bury it in a grave. Bodies left lying rot and upset whoever sees them. Later perhaps: the unburied come back as ghosts.
+- **Seeing a dead friend changes how people feel** (Combat, #149): They notice and remember a body, and it is up to Qwen what they make of it. It does not yet change their mood or their health, and nobody gets ill from a body that is left lying.
 
 ## Later (7)
 
@@ -76,7 +76,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (97)
+## Built (100)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -166,6 +166,7 @@ These work, and wait for the owner to try them or decide something.
 - **Every action takes at least a moment** (Minds, #130)
 - **Villagers know when a home is crowded** (Minds, #131)
 - **Test cases without old baggage** (Tests, #135)
+- **Bodies stay, can be searched and buried** (Combat, #137)
 - **See people fight, fall and get hurt** (Viewer, #138)
 - **Health bars** (Viewer, #139)
 - **Missions: a test runs until its leader calls the job done** (Tests, #141)
@@ -175,3 +176,5 @@ These work, and wait for the owner to try them or decide something.
 - **Start the first field in a new village** (World, #145)
 - **Name rooms, places and building sites in your own words** (Minds, #146)
 - **The humming ruins can be solved** (World, #147)
+- **A diary without repetition** (Minds, #150)
+- **Going along with somebody works both ways** (Minds, #151)

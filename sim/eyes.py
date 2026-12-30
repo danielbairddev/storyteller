@@ -162,7 +162,7 @@ class Eyes:
             for b in sorted(sites, key=lambda b: (b["kind"].split()[-1] not in text, b["id"] != p.site)):
                 j = next((j for j, i in self.block_numbers(b).items() if i == n), None)
                 if j:
-                    part = re.split(" seen from| with ", j[1])[0] if j[0] == "item" else j[0] if j[0] != "wall" else "door" if str(j[3]).endswith(":door") else f"{self.side_of(b, j)} wall block"
+                    part = self.block_word(b, j)
                     out.append(f"{part} {n} of the {b['kind']} {'is still missing' if j in {tuple(k) for k in b['todo']} else f'is being put in place by {laid[j].name}' if j in (laid := self.being_laid(b)) else 'is in place'}")
                     break
         return ["You can see for yourself: " + "; ".join(out[:4]) + "."] if out else []

@@ -63,7 +63,7 @@ class Ruins:
                 out.append("Ruins here that you haven't searched: " + ", ".join(f"{k} ({max(1, round(d))} steps)" for d, k in new) + ".")
             if old:
                 out.append("Ruins here that you have searched, with nothing more to find: " + ", ".join(k for _, k in old) + ".")
-        if "search" in do:
+        if "search" in do and here:
             out.append("You can also choose:\n- " + SEARCH)
         return out
 
@@ -85,7 +85,7 @@ class Ruins:
             secret = "You used to wonder about a humming from across the river. Now you know that it comes from the glowing relic."
         return f"{want} You fear {p.fear}." + (f" Your secret: {secret}" if secret else "")
 
-    def act_search(self, p, L, c, who, end):
+    def search_ruin(self, p, L, c, who, end):
         words = (c["what"] or "").lower()
         here = self.ruins_here(p, 40)
         k = next((k for _, k in here if k in words), None) or next((k for _, k in here if any(w in words for w in k.split()[1:])), None) or next((k for _, k in here if not p.places[k].get("searched")), None) or (here[0][1] if here else None)

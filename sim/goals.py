@@ -30,7 +30,7 @@ def same(a, b):
 def reason(c, old):
     """Whether somebody says why they give a goal up, and doesn't only name it again."""
     words = lambda q: set(re.findall(r"[a-z]{3,}|\d+", q.lower()))
-    return bool(words(f"{c['what']} {c['for'] or ''}") - words(old["what"]) - {"drop", "goal", "the"})
+    return bool(words(c["what"]) - words(old["what"]) - {"drop", "goal", "the", "none", "null", "nobody", "reason"})
 
 
 class Goals:
@@ -81,7 +81,7 @@ class Goals:
         elif how == "drop" and not reason(c, old):  # nobody gives something up without a reason. Small models say "drop" when they are only cross about it
             old["seen"] = t
             if L := (self.lives or {}).get(p.id):
-                self.jot(L, t, f"You haven't given this up, since you had no reason to: {old['what']}.")
+                self.jot(L, t, f'You still have this goal, since you gave no reason in its "what" for dropping it: {old["what"]}.')
             self.note_goal(p, old, "kept", t, "no reason given for dropping it")
             return
         elif how == "update" and old.get("mission") and not same(old["what"], c["what"]):  # the next step towards it, not something else in its place

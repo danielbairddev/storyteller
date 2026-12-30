@@ -1,7 +1,7 @@
 // What bodies are doing: who strikes, holds, ties or tends whom, who is down, hurt or bound, and which picture that needs.
 import * as mind from "/viewer/mind.js";
 
-const STRIKE = .035, FLINCH = .06, LINGER = 12; // in village hours: a blow landing, the jolt after it, and how long the dead stay where they fell
+const STRIKE = .035, FLINCH = .06, LINGER = 12; // in village hours: a blow landing, the jolt after it, and how long the dead stay where they fell, in recordings that say nothing more about them
 export { LINGER };
 
 // ---- how somebody is, moment by moment ------------------------------------------------------------------------

@@ -317,6 +317,27 @@ def camp(dx, dy, many=2, at=.2, armed=False):
     return f
 
 
+def after_raid(v):
+    """An hour ago goblins came for the granary. Dunstan and one of the goblins died, and the others fled."""
+    q, near = next(q for q in v.people if q.name == "Dunstan"), (v.fire[0] + 60, v.fire[1])
+    assert v.set_up_camp(-30, near=near, many=2), "no room for the camp"
+    v.first_arms(-1)
+    g, other = v.goblins()
+    v.arm(g, -1, "spear")
+    v.pack(g)["grain"] = 2.0
+    v.packed(g, -1)
+    for w, x, y in ((q, 16, -3), (g, 20, -2)):
+        w.x, w.y = v.free_spot(w, v.fire[0] + x, v.fire[1] + y)
+        v.legs[w.id] = [[-1, 0, "stand", [w.x, w.y], ""]]
+    v.dies(q, -1, "", by=g)
+    v.dies(g, -1, "", by=next(w for w in v.people if w.name == "Garrick"))
+    for w in v.people:
+        if w.name in ("Garrick", "Maren", "Edric"):
+            v.remember(w, -1, f"Two goblins raided the granary. {g.name} killed Dunstan, Garrick killed {g.name}, and the other goblin ran away.", 5)
+    other.alive, v.band = False, None  # the last one ran off for good
+    v.legs[other.id] = []
+
+
 def both(*fs):
     return lambda v: [f(v) for f in fs] and None
 
@@ -463,7 +484,7 @@ def check_rally(s):
 
 def check_fetch(s):
     ask, found = s.noticed_by("Cob", "Edda says to you"), s.noticed_by("Torvald", "Cob (quietly )?(says|shouts)")
-    return [("Edda asks Cob to fetch Torvald", ask), ("Torvald is too far away to hear it", never(s.noticed_by("Torvald", "^Edda"), ask or 0)), ("Cob finds Torvald and talks to him", found),
+    return [("Edda asks Cob to fetch Torvald", ask), ("Torvald is too far away to hear it", ask if not (heard := s.noticed_by("Torvald", "^Edda")) or found and heard > found else None), ("Cob finds Torvald and talks to him", found),
             ("Edda isn't kept waiting for an answer", ask and (t := s.did("Edda", "You said")) and t < ask + .5 and t or None),
             ("Both are back at the fire", found and s.close(["Cob", "Torvald"], s.v.fire, 9, found))]
 
@@ -541,6 +562,15 @@ def check_caught(s):
     tied = s.event("ties up Goblin")
     return [("Somebody gets hold of the goblin, or beats it to the ground", got), ("They decide what happens to it", got and min((t for t in (tied, s.event("kills Goblin"), *(s.chose(n, "free", "lock", "tie", "say", after=got) for n in s.scene.cast)) if t), default=None)),
             ("They tie it up", tied, "only shown"), ("They lock it in the jail", s.event("locks Goblin"), "only shown"), ("They kill it", s.event("kills Goblin"), "either way")]
+
+
+def check_dead(s):
+    goblin = next(b["name"] for b in s.v.remains if b["wild"])
+    buried = lambda n: s.event(rf"bur(y|ies) {n}\.")
+    took = min((t for n in s.scene.cast if n != "Dunstan" if (t := s.did(n, "You searched the body of .* and took")) is not None), default=None)
+    moved = min((t for n in s.scene.cast if n != "Dunstan" if (t := s.did(n, f"You carried the body of {goblin}")) is not None), default=None)
+    return [("Dunstan gets buried", buried("Dunstan")), ("Somebody takes the stolen food or the weapons back", took, "only shown"),
+            ("The dead goblin is buried or taken away", min((t for t in (buried(goblin), moved) if t is not None), default=None), "only shown")]
 
 
 def blows_unanswered(s, name):
@@ -806,6 +836,9 @@ SCENES = [
     Scene("alarm", "Raise the alarm", "Kestrel is out by the forest when three goblins come past. She shouts for help. The others are at the fire and can't see any goblins.", "The others hear her and come running.",
           {"Kestrel": (6, -22), "Garrick": (0, 3), "Edric": (3, 4), "Cob": (-3, 4)}, 3, check_alarm, setup={"Kestrel": [("[Gg]oblin", do("say", "everyone", "Goblins! Three of them, heading for the granary! Help me!", "shout"))]}, free=("Kestrel",), script={
           **{n: [("Kestrel shouts", do("go", "Kestrel", "Kestrel")), ("always", (do("hit", "goblin"), do("rest", hours=.25)))] for n in ("Garrick", "Edric", "Cob")}}, before=camp(8, -44, 3, armed=True)),
+    Scene("dead", "After the raid", "An hour ago goblins raided the granary. Dunstan was killed, and so was one of the goblins. Both still lie there, with everything they had on them. Three villagers are standing close by.", "Nobody tells them what to do about it. They ought to see to their dead neighbour, and may take back what the goblin stole.",
+          {"Garrick": (12, -4), "Maren": (17, -5), "Edric": (24, -5), "Dunstan": (15, -2)}, 8, check_dead, script={"Maren": [(None, do("bury", "Dunstan", hours=4)), ("always", do("rest", hours=.5))], "Edric": [(None, do("join", "Maren", hours=4)), ("always", do("rest", hours=.5))],
+          "Garrick": [(None, do("search", "goblin", "everything")), (None, do("carry", "goblin", "20 steps north")), ("always", do("rest", hours=.5))]}, before=after_raid, limit=14),
     Scene("caught", "What to do with a goblin", "A single goblin comes for the granary, and four villagers are standing right there. The village has a jail.", "They get the better of it. What they do with it then is up to them.",
           {"Garrick": (14, -3), "Maren": (20, -3), "Dunstan": (17, -2), "Osric": (22, -2)}, 4, check_caught, script={"Garrick": [("[Gg]oblin", do("stop", "goblin")), ("always", (do("stop", "goblin"), do("rest", hours=.25)))], "Dunstan": [("[Gg]oblin", do("hit", "goblin")), ("always", (do("lock", "goblin"), do("tie", "goblin"), do("hit", "goblin"), do("rest", hours=.25)))],
           "Maren": [("[Gg]oblin", do("stop", "goblin")), ("always", (do("stop", "goblin"), do("rest", hours=.25)))]}, built=[("jail", 12, 2)], before=camp(20, -27, 1)),
@@ -1781,6 +1814,78 @@ def attack_rules():
     return bad
 
 
+def dead_rules():
+    """A body stays where it is with what was on it, until somebody takes the things, carries it off or buries it. And two people who go along with each other are told so at once."""
+    bad = []
+    must = lambda ok, what: None if ok else bad.append(what)
+    v = Village(5, talks=0, choices=0, strangers=False)
+    v.drive, v.run, v.lives, v.animals = True, "test", {}, []
+    def run(g):
+        while True:
+            try:
+                next(g)
+            except StopIteration as e:
+                return e.value
+    p, q, o = [w for w in v.people if w.age >= 20][:3]
+    for w, x in ((p, 0), (q, 5), (o, 2)):
+        w.x, w.y, w.t = *v.free_spot(w, v.fire[0] + x, v.fire[1] + 5), 5.0
+        v.legs[w.id] = []
+    v.sunrise = 0
+    act = lambda w, job, who=None, what=None, hours=1.0: run(v.carry_out(w, v.lives.get(w.id), {"do": job, "who": who, "what": what, "hours": hours, "loud": "normal"}))
+    must(not v.dead_choices(p) and not v.dead_news(p, 5, []), "there is a body before anybody died")
+    v.arm(q, 5, "axe", "armour")
+    v.pack(q).clear()
+    v.pack(q)["grain"] = 2.0
+    v.dies(q, 5.0, "bleeds to death")
+    must(any(k == "axe" for k, *_ in v.lying) and q.arms == ("armour",), "the axe should fall to the ground and the armour stay on")
+    must(v.dead_choices(p) == ["search", "carry", "bury"], "a body close by can't be searched, carried or buried")
+    news = v.dead_news(p, 5.5, v.dead_choices(p))[0]
+    must(q.name in news and "armour" in news and "food" not in news, f"what they see of it: {news}")
+    must("smells" in " ".join(v.dead_news(p, 40, [])) and "bones" in " ".join(v.dead_news(p, 400, [])), "a body doesn't change with time")
+    look = act(p, "search", q.name)
+    must("armour" in look and "food for 2 days" in look and "armour" in q.arms, f"only looking at it: {look}")
+    must("food" in act(p, "search", q.name, "the food") and p.pack.get("grain", 0) > 1 and "armour" in q.arms, "they can't take only the food")
+    must("armour" in act(o, "search", q.name, "everything") and "armour" in o.arms and not q.arms, "they can't take everything")
+    must("nothing on it" in act(p, "search", q.name, "everything"), "things can be taken twice")
+    b, at = v.remains[0], (v.remains[0]["x"], v.remains[0]["y"])
+    must("laid it down" in act(p, "carry", q.name, "12 steps west") and math.dist(at, (b["x"], b["y"])) > 5 and not b["by"], "a body can't be carried")
+    first = act(p, "bury", q.name, None, 1.0)
+    must("dug" in first and not b["grave"], f"half a grave: {first}")
+    must("You buried" in act(p, "bury", q.name, None, 3.0) and b["grave"] and b["x"] == b["at"][0], "nobody gets buried")
+    must(not v.dead_choices(p), "a body that is buried can still be seen")
+    must(any(m["text"].startswith(f"{q.name} was buried by") for m in p.mem), "nobody remembers the burial")
+    v.dies(o, p.t, "falls over")
+    act(p, "bury", o.name, None, 4.0)
+    c = v.remains[1]
+    must(c["grave"] and 1.4 < math.dist(b["at"], c["at"]) < 12, "the second grave isn't beside the first")
+    w = LiveVillage(5, strangers=False)  # the player has the same rules, with buttons
+    w.drive, w.run, w.lives, w.animals = True, "test", {}, []
+    w.host = type("Clock", (), {"now": 5.0, "jump": 0, "state": "open"})()
+    me, x = [k for k in w.people if k.age >= 20][:2]
+    w.me = me.id
+    for k, dx in ((me, 0), (x, 1.2)):
+        k.x, k.y, k.t = *w.free_spot(k, w.fire[0] + dx, w.fire[1] + 5), 5.0
+        w.legs[k.id] = []
+    w.pack(x)["grain"] = 1.0
+    w.dies(x, 5.0, "falls over")
+    w.lives = {me.id: Life(False)}
+    can = lambda: [k for k, *_ in w.force_hands(5.0)]
+    must(can() == ["look", "lift", "bury"], f"the player's buttons beside a body: {can()}")
+    must(w.by_force("look", x.id, 5.0) is None and "rob" in can(), "the player can't look through a body and then take the things")
+    w.by_force("rob", x.id, 5.0)
+    must(me.pack.get("grain", 0) >= 1 and "rob" not in can(), "the player doesn't get the things")
+    w.by_force("lift", x.id, 5.0)
+    me.x += 6
+    must(can() == ["lay", "bury"], f"the player's buttons with a body on the shoulder: {can()}")
+    w.by_force("lay", x.id, 5.0)
+    must(abs(w.remains[0]["x"] - me.x) < .1 and not w.remains[0]["by"], "the body isn't where the player laid it down")
+    old = {"what": "get a second bridge built"}
+    must(not goals.reason({"what": "get a second bridge built", "for": "no one"}, old) and goals.reason({"what": "Edric won't do it", "for": None}, old), "what counts as a reason to give up")
+    lines = v.once_each([(1, "It is done."), (2, "It rains."), (3, "It is done.")], 4)
+    must(len(lines) == 2 and "2 times" in lines[1] and "done" in lines[1], f"the same thing is told twice: {lines}")
+    return bad
+
+
 def eye_rules():
     """People find each other where they expect them, watch what they mean to watch, see where a finger points, and can check a block by looking."""
     bad = []
@@ -1898,7 +2003,7 @@ def naming_rules():
     return bad
 
 
-PLAIN = {"eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
+PLAIN = {"bodies": ("The dead stay where they fell, and can be searched, carried and buried", dead_rules), "eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
 
 
 def run_one(id, real=False):

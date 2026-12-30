@@ -78,10 +78,11 @@ class Arms:
         return max((k for k in p.arms if ARMS[k]["hurt"]), key=lambda k: ARMS[k]["hurt"], default=None)
 
     def drop_arms(self, q, t):
-        """Everything falls to the ground beside them."""
-        if q.arms:
-            self.lay_arms(t, (*self.lying, *((k, q.x + (i % 3 - 1) * .7, q.y + .4 + i // 3 * .5) for i, k in enumerate(q.arms))))
-            q.arms = ()
+        """What they hold falls to the ground beside them. Armour stays on."""
+        worn = tuple(k for k in q.arms if k == "armour")
+        if q.arms != worn:
+            self.lay_arms(t, (*self.lying, *((k, q.x + (i % 3 - 1) * .7, q.y + .4 + i // 3 * .5) for i, k in enumerate(k for k in q.arms if k != "armour"))))
+            q.arms = worn
             self.pack(q)
             self.packed(q, t)
 
@@ -148,6 +149,7 @@ class Arms:
         self.drop_arms(q, t)
         self.event(t, f"{q.name} {how}." if not by else f"{by.name} kills {q.name}.", 5, (q.x, q.y), (q.id,) if not by else (by.id, q.id))
         self.after_death(q, t)
+        self.fell_dead(q, t)
         self.let_dead_go()
         for w, *_ in self.near(q.x, q.y, t, 26, (q.id, by.id if by else "")):
             self.remember(w, t, f"{by.name} killed {q.name} in a fight." if by else f"{q.name} {how.replace('bleeds', 'bled')}.", 5)

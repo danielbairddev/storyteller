@@ -1176,5 +1176,6 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
         self.let_dead_go()
         self.event(t, f"{p.name} {how}, aged {p.age}.", 3, p.bed, (p.id,))
         self.after_death(p, t)
+        self.fell_dead(p, t)
         if not self.alive():
             self.event(t + .1, "The village is empty.", 3, self.fire)
