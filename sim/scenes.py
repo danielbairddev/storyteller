@@ -977,8 +977,8 @@ def deeds():
 
 def followed():
     """Whoever joins somebody goes where they go, also when the other one hasn't decided where yet. And people who are away aren't called dead."""
-    s = Scene("follow", "", "", "", {"Cob": (1, 3), "Edda": (3, 3)}, 6, lambda s: [("Cob ends up where Edda went", (t := s.did("Edda", "You walked")) and s.close(["Cob"], "Edda", 5, after=t)), ("Cob is told that they walked, not that Edda did nothing", s.did("Cob", r"went along with Edda (?!.*wasn't working)")), ("Edda hears that Maren is away", s.did("Edda", "Maren isn't in the village"))],
-              script={"Cob": [(None, do("join", "Edda", hours=1))], "Edda": [(None, do("say", "Maren", "Hello?")), (None, do("rest", hours=.1)), (None, do("go", None, "30 steps west"))]})
+    s = Scene("follow", "", "", "", {"Cob": (1, 3), "Edda": (3, 3)}, 6, lambda s: [("Cob ends up where Edda went", (t := s.did("Edda", "You walked")) and s.close(["Cob"], "Edda", 5, after=t)), ("Cob is told that they walked, not that Edda did nothing", s.did("Cob", r"went along with Edda (?!.*wasn't working)")), ("Edda hears that Maren is away", s.did("Edda", "Maren isn't in the village")), ("Edda hears that Tansy, who she looks for, is away", s.did("Edda", "Tansy isn't in the village"))],
+              script={"Cob": [(None, do("join", "Edda", hours=1))], "Edda": [(None, do("say", "Maren", "Hello?")), (None, do("go", "Tansy", "nearby")), (None, do("rest", hours=.1)), (None, do("go", None, "30 steps west"))]})
     got = play(s, name="test-follow")
     shutil.rmtree(os.path.join(ROOT, "test-follow"))
     return [c["text"] for c in got["checks"] if c["t"] is None]

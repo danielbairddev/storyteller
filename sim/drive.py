@@ -951,13 +951,17 @@ class Drive(Goals, Force, Lay, Digest, Repute, Design, Labels):
     def act_on(self, p, L, c, who, end):
         yield from self.pause(p, .1, "stand", "Standing about")
 
+    @staticmethod
+    def gone(who):
+        return f"{who.name} is dead." if who.left is None else f"{who.name} isn't in the village at the moment."
+
     def act_say(self, p, L, c, who, end):
         loud, far = c["loud"], REACH[c["loud"]]
         if who is p:
             who = None
         if who and not who.alive:
             yield from self.pause(p, .02, "stand", "Standing about")
-            return f"{who.name} is dead." if who.left is None else f"{who.name} isn't in the village at the moment."
+            return self.gone(who)
         if who and self.captive(p, p.t):  # they can't walk over, but they can raise their voice
             x, y, _ = self.at(who, p.t)
             loud = loud if math.hypot(x - p.x, y - p.y) < far - .3 and self.clear(p.x, p.y, x, y) else "shout"
@@ -1153,7 +1157,7 @@ class Drive(Goals, Force, Lay, Digest, Repute, Design, Labels):
         to = None if to is p or to is not None and hasattr(to, "alive") and not to.alive else to
         if to is None:
             yield from self.pause(p, .05, "stand", "Looking around")
-            return f"You don't know how to get to {name}."
+            return self.gone(who) if who and not who.alive else f"You don't know how to get to {name}."
         if hasattr(to, "name"):
             how = yield from self.walk_up(p, to, 3, f"Going to {to.name}")
             return f"You went to {to.name}. You are standing next to each other now.{self.meant(p, c, to)}" if how else f"You couldn't find {to.name}."
