@@ -1087,7 +1087,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             before = p.t
             if kind == "try" and p.plan is None:
                 p.plan = {"do": "try", "who": None, "about": why or "", "until": self.day, "tries": 0}
-            if not (yield from getattr(self, "do_" + kind)(p, max(end, p.t + (6.2 if job in ("fish", "explore", "hunt") else .6 if words.startswith("helping ") else .25 if job in ("craft", "mine") else 1.5)) if not n else end, low)):
+            if not (yield from getattr(self, "do_" + kind)(p, max(end, p.t + (6.2 if job in ("explore", "hunt") else .6 if words.startswith("helping ") else .25 if job in ("craft", "mine", "fish") else 1.5)) if not n else end, low)):
                 break
             self.practise(p, kind, p.t)
             n += 1

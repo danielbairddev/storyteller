@@ -78,8 +78,13 @@ const still = () => { const all = folk(); if (shown.length && A.$("panel").match
 const nearest = () => folk().find(q => q.d < 3.4 && q.p.race !== "goblin" && q.a.act !== "sleep" && A.ageOf(q.p, A.now()) >= 4);
 
 // ---- what you carry, and what you can do with it here ---------------------------------------------------------
-let grip = []; // like the list of people, the buttons stay put while the mouse is over them
-function pockets() {
+let grip = [], near = []; // like the list of people, the buttons stay put while the mouse is over them
+function toDo() { // work within reach. Walking off stops it
+  if (S.plan?.on) return ""; if (!A.$("panel").matches(":hover") || !near.length) near = S.jobs || [];
+  return near.length ? `<h3>What you can do here</h3><div class="hands">${near.map(([d, what, , label]) => `<button data-work="${d}" data-what="${A.esc(what)}">${A.esc(label)}</button>`).join("")}</div>` : "";
+}
+function pockets() { return toDo() + pack(); }
+function pack() {
   if (!S.carry) return ""; if (!A.$("panel").matches(":hover") || !grip.length) grip = S.hands || [];
   return `<h3>What you carry</h3><p>${A.esc(S.carry.replace(/^You carry (.)/, (_, c) => c.toUpperCase()))}</p><div class="hands">${grip.map(([d, what, to, label]) => `<button data-hand="${d}" data-what="${A.esc(what)}" data-to="${to || ""}">${A.esc(label)}</button>`).join("")}</div>`;
 }
@@ -156,7 +161,7 @@ async function become(to) { openTake(false); goal = null; path = []; allMem = fa
 function inside(p, f, house, who) {
   const q = mind, t = q.think, cap = s => s[0].toUpperCase() + s.slice(1), mem = allMem ? q.mem : q.mem.slice(0, 10), row = (k, v) => v ? `<p><b>${k}</b> ${A.esc(v)}</p>` : "";
   return `<h2>${A.esc(p.name)}</h2><p class="soft">${A.ageOf(p, A.now())}, ${p.race}, ${A.esc(A.jobOf(p, A.now()))}. ${house.length ? `Lives with ${A.esc(house.slice(0, 4).join(", "))}.` : "Lives alone."} Feels ${A.esc(q.body)}.</p>` +
-    `<h3>On their mind</h3><div class="mindnow"><p>${t?.text ? A.esc(t.text) : t?.asking ? "Listening in" : "Nothing yet."}</p><button data-think ${t?.asking ? "disabled" : ""}>${t?.asking ? "Thinking" : "Ask again"}</button>${t?.text ? `<small>${A.clock(t.t < 0 ? A.now() : t.t)}</small>` : ""}</div>` +
+    `<h3>On their mind</h3><div class="mindnow"><p>${t?.text ? A.esc(t.text) : t?.asking ? "Listening in" : "Nothing yet."}</p><button data-think ${t?.asking ? "disabled" : ""}>${t?.asking ? "Thinking" : "Ask again"}</button>${t?.text ? `<small>${A.clock(t.t < 0 ? A.now() : t.t)}</small>` : ""}</div>` + pockets() +
     (q.goals?.length ? `<h3>Goals</h3>${q.goals.map(g => `<p>${A.esc(g)}</p>`).join("")}` : "") + (q.digest ? `<h3>What has happened to them</h3>${q.digest.story.map(w => `<p>${A.esc(w)}</p>`).join("")}<h3>What they have learned</h3>${q.digest.learned.map(w => `<p>${A.esc(w)}</p>`).join("")}` : "") + row("Next step", q.plan) + row("Wants", q.want) + row("Fears", q.fear) + row("Hides", q.secret) + row("Is", q.nature) +
     `<h3>Close by</h3>${f.map(c => `<button class="who" data-walk="${c.p.id}"><span>${A.esc(c.p.name)}</span><span>${c.a.act === "gone" ? "out of sight" : c.a.act === "sleep" ? "asleep" : c.d < 3.4 ? "talk" : `${Math.round(c.d)} m, walk over`}</span></button>`).join("") || `<p class="soft">Nobody in sight.</p>`}` +
     (q.bonds.length ? `<h3>How they feel about people</h3>` + q.bonds.map(([, n, feel, why]) => `<div class="mem">${A.esc(cap(feel))} <b>${A.esc(n)}</b>${why ? `<small>${A.esc(why)}</small>` : ""}</div>`).join("") : "") +
@@ -226,7 +231,7 @@ const live = {
   },
   ask: mark => post("ask", { mark }),
   key() { return [me, S.state, S.mindver, allMem, Math.floor(performance.now() / 900), overheard.length].join(); },
-  click(b) { if (b.dataset.hand) { deed("hand", { do: b.dataset.hand, what: b.dataset.what, to: b.dataset.to || null }).then?.(() => { grip = []; A.panel(true); }); return true; } if ("think" in b.dataset) { act("think"); return true; } if ("mem" in b.dataset) { allMem = !allMem; A.panel(true); return true; } if (b.dataset.walk) { live.tap(b.dataset.walk); return true; } if (b.dataset.p || b.dataset.k || b.dataset.t || "follow" in b.dataset || "eyes" in b.dataset) { if (b.dataset.p) A.select(b.dataset.p); return true; } return false; },
+  click(b) { if (b.dataset.work) { path = []; goal = null; keys.clear(); near = []; act("work", { do: b.dataset.work, what: b.dataset.what }); return true; } if (b.dataset.hand) { deed("hand", { do: b.dataset.hand, what: b.dataset.what, to: b.dataset.to || null }).then?.(() => { grip = []; A.panel(true); }); return true; } if ("think" in b.dataset) { act("think"); return true; } if ("mem" in b.dataset) { allMem = !allMem; A.panel(true); return true; } if (b.dataset.walk) { live.tap(b.dataset.walk); return true; } if (b.dataset.p || b.dataset.k || b.dataset.t || "follow" in b.dataset || "eyes" in b.dataset) { if (b.dataset.p) A.select(b.dataset.p); return true; } return false; },
   html() {
     if (!me || !M.byId[me]) return `<h2>${S.state === "open" ? "Not in the village yet" : "Closing"}</h2><p class="soft">${S.state === "open" ? "Choose a name and walk in." : "The world carries on without you."}</p>`;
     const p = M.byId[me], m = A.mind.mindAt(me, 1e9), f = still(), house = M.people.filter(q => q.home === p.home && q.id !== me && A.isAlive(q, A.now())).map(q => q.name), told = m.mem.filter(r => r.src || / showed | overheard |talked with/.test(r.text)).slice(-14).reverse(), places = Object.entries(m.places), who = id => name(id);

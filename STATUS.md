@@ -18,7 +18,7 @@ Built or half built, and not proven yet.
 - **Build a castle, with one overseer** (Tests, #136): A long test case with one overseer who draws up the castle and hands out the work. With Qwen it reached 99% before time ran out. People lost many hours arguing over a block that was already in place, so now they can see for themselves.
 - **Get every test case green with Qwen** (Tests, #140): Each failed case is looked into, the simulation is improved, and the case is played again. Checks are not made easier.
 
-## Known problems (14)
+## Known problems (13)
 
 Good places to help.
 
@@ -31,7 +31,6 @@ Good places to help.
 - **Slots aren't full** (Qwen, #11): About 3.5 of 8 busy with two seasons recording. With one season it will be fewer.
 - **Some old-fashioned phrases still slip through** (Wording, #42): "Don't fret", and private thoughts can get poetic. Rule tightened for the next recording; not checked yet.
 - **Newcomers not yet seen talking with Qwen** (Races, #46): Tested only with canned replies so far. The dwarves arrive on day 6 of alderford3.
-- **You can do little by hand yet** (Player, #54): You can walk, look, talk, shout, lead people, hit, eat, give, load up and unload. Work such as fishing or building only happens through "Do it".
 - **Crowds take 10 to 40 seconds to decide** (Qwen, #64): Still about 20 seconds in a busy village: people share 8 slots, and each person's card is read afresh every time. More prompt cache on the server might help.
 - **People talk more than they do** (Minds, #78): Still true with Qwen: 54 of 90 decisions in a one-minute test were to say something. When somebody shouts, others pile on and repeat each other.
 - **People think a building is finished too early** (Minds, #120): Better: whoever leads a job is told what is still missing when they call it done too early, and the test page shows both what they said and what really stands. People still say it to each other.
@@ -46,13 +45,13 @@ Agreed, not started.
 - **Magic, ruins and key moments** (Magic, #14): The rest of the 80 to 100 discoveries.
 - **A long run, then branching history** (Recording, #15)
 - **A bigger map with two isolated settlements** (World, #50): After jump-in works. Needs a fresh world. Measure the speed before committing.
-- **Give your character things to do** (Player, #55): Buttons under "What you carry" let you eat, give, load up and unload. "Do it" handles the rest. Still missing: working by hand, and getting hungry.
 - **Compare thinking levels for decisions** (Qwen, #61): Off, low and medium on the same moments: quality and waiting time. Runs when nobody is playing.
 - **Should the world live on while you're away?** (Player, #65): Today it stands still. It could run at full speed until you come back.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
 - **Seeing a dead friend changes how people feel** (Combat, #149): They notice and remember a body, and it is up to Qwen what they make of it. It does not yet change their mood or their health, and nobody gets ill from a body that is left lying.
+- **Hunting and exploring ignore the hours somebody chose** (Minds, #165): The trip takes as long as it takes, sometimes hours longer than chosen. The chosen hours should count, like they do for fishing now.
 
-## Later (8)
+## Later (9)
 
 - **Hundreds of people or more** (Engine, #16): Shared routes, cheaper eyesight for routine work, and higher daily limits on talks.
 - **Let unrelated people run ahead separately** (Qwen, #17): Fills more slots than finishing each day together.
@@ -60,6 +59,7 @@ Agreed, not started.
 - **Layered people and equipment** (Art, #21): Bodies, clothes, armour and tools drawn separately. Elf, dwarf and orc art waits for this; they are tinted humans until then.
 - **Missing pictures** (Art, #22): Later buildings (sheet 10), workshop furniture (sheet 17) and four ruins.
 - **Send positions, weather and animals to the TV** (TV viewer, #23): Offered to the TV viewer's Claude. You decide.
+- **Your character gets hungry** (Player, #55): A traveller you walk in as never needs to eat. Everything else you can do now has a button or works through "Do it".
 - **Villagers write their own small routines** (Minds, #133): While thinking things over, a villager could write down a rule for themselves, such as what to do when raiders come, and follow it at once without thinking first. To be designed together.
 - **A second kind of world: climb the floors and beat the bosses** (World, #161): Inspired by Sword Art Online. Everyone starts at the edge of the map, pushes civilization further in, fights monsters and beats a boss on each floor. A mix of simple monsters, ones Qwen thinks for, and special ones whose AI can call set routines. Start with one basic floor and one boss, once combat is solid. Design it with the user first.
 
@@ -75,7 +75,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (112)
+## Built (115)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -107,6 +107,7 @@ These work, and wait for the owner to try them or decide something.
 - **Survives dropped connections with several requests open** (Qwen, #47)
 - **The clock slowed down for conversations** (Player, #52)
 - **The player's replies go first** (Speed, #53)
+- **Work with your own hands** (Player, #54)
 - **Debug view: every action villagers choose** (Player, #62)
 - **Test cases you can watch** (Tests, #63)
 - **You choose whether you walk in as a man or a woman** (Player, #66)
@@ -189,3 +190,5 @@ These work, and wait for the owner to try them or decide something.
 - **Things on the dead stay there** (World, #159)
 - **Builders no longer wall themselves in** (World, #160)
 - **Binding wounds and breaking free work in a crowd** (Combat, #162)
+- **Speech bubbles you can see through** (Player, #163)
+- **Fishing lasts as long as somebody chose** (Minds, #164)

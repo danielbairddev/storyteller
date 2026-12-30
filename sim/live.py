@@ -330,7 +330,7 @@ class Host:
         slow = {"to": 0, "why": "nobody has touched this page for a few minutes. Move the mouse to carry on"} if self.away else {"to": 0, "why": f"the model isn't answering ({self.waiting}). Everything waits until it is back"} if self.waiting and v.drive else {"to": 0, "why": "the village is working out what happens next"} if self.stuck > .4 and self.state == "open" else {"to": self.slow[0], "why": self.slow[1]} if self.slow and not self.skip else None
         chat = v.chat or v.said_last
         return {"now": round(self.now, 4), "rate": self.rate, "speed": self.speed, "skip": bool(self.skip), "busy": self.busy(), "pulse": self.pulse() if v.drive else None, "slow": slow, "state": self.state, "waiting": self.waiting, "today": v.frame(), "day": v.day,
-                "me": me and {"id": me.id, "x": v.at(me, self.now)[0], "y": v.at(me, self.now)[1], "jump": self.jump, "home": v.buildings[me.home]["kind"], "bed": me.bed, "villager": not me.player}, "mindver": self.mindver, "news": self.news, "talks": talks, "chat": v.heard_as(chat) if chat else None, "drive": v.drive, "feed": list(v.feed), "hint": v.idea, "plan": v.plan_seen() if v.drive else None, "deciding": [p.id for p in v.near_minds(self.now)], "health": round(me.health) if me else None, "carry": v.carrying(me) if me and v.drive else None, "hands": v.hands(self.now) if me and v.drive else [], "force": v.force_hands(self.now) if me else [], "bound": {"how": v.captive(me, self.now), "text": v.plight(me, self.now).split(" and could")[0], "led": me.led is not None} if me and v.drive and v.captive(me, self.now) else None, "walkver": self.walkver, "mver": self.mver}
+                "me": me and {"id": me.id, "x": v.at(me, self.now)[0], "y": v.at(me, self.now)[1], "jump": self.jump, "home": v.buildings[me.home]["kind"], "bed": me.bed, "villager": not me.player}, "mindver": self.mindver, "news": self.news, "talks": talks, "chat": v.heard_as(chat) if chat else None, "drive": v.drive, "feed": list(v.feed), "hint": v.idea, "plan": v.plan_seen() if v.drive else None, "deciding": [p.id for p in v.near_minds(self.now)], "health": round(me.health) if me else None, "carry": v.carrying(me) if me and v.drive else None, "hands": v.hands(self.now) if me and v.drive else [], "jobs": v.jobs(self.now) if me and v.drive else [], "force": v.force_hands(self.now) if me else [], "bound": {"how": v.captive(me, self.now), "text": v.plight(me, self.now).split(" and could")[0], "led": me.led is not None} if me and v.drive and v.captive(me, self.now) else None, "walkver": self.walkver, "mver": self.mver}
 
     looked = None
 
@@ -454,6 +454,11 @@ class Host:
                 return {"error": why}
         elif what == "halt":
             v.stop_plan(self.now)
+        elif what == "work" and v.drive:
+            v.stop_plan(self.now)
+            why = v.do_job(str(d.get("do")), str(d.get("what") or "")[:60], self.now)
+            if why:
+                return {"error": why}
         elif what == "hand" and v.drive:
             v.stop_plan(self.now)
             why = v.by_hand(str(d.get("do")), str(d.get("what") or "")[:60], d.get("to"), self.now)

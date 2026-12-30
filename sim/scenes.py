@@ -2179,6 +2179,55 @@ def naming_rules():
     return bad
 
 
+def hand_rules():
+    """The player can work with their own hands: what is within reach has a button, and it is done by the same rules as for everybody else."""
+    from village import Village
+    bad, must = [], lambda ok, what: None if ok else bad.append(what)
+    v = LiveVillage(5, strangers=False)
+    v.drive, v.legs, v.sunrise = True, {p.id: [] for p in v.people}, 0.0
+    me = next(p for p in v.people if p.name == "Garrick")
+    v.lives, v.line, v.order, v.me = {p.id: Life(False) for p in v.people}, [], 0, me.id
+    me.t, me.pack, me.bag, v.taken = 1.0, {}, "backpack", set()
+    must(v.player is me, "nobody is at the keyboard")
+    v.weather = {**v.weather, "sky": "clear"}
+    def stand(x, y):
+        me.x, me.y = x, y
+        v.look(me, x, y, 1.0)
+        return {j[0]: j for j in v.jobs(1.0)}
+    def work(job, most=9):
+        """Carry it out without the clock."""
+        L = v.lives[me.id]
+        g = v.carry_out(me, L, {"do": job[0], "who": None, "what": job[1], "hours": job[2], "loud": "normal", "thought": ""})
+        while True:
+            try:
+                next(g)
+            except StopIteration as e:
+                return e.value
+    v.host = None
+    for kind, do in (("oak", "wood"), ("iron ore", "mine")):
+        i = min((i for i, o in enumerate(v.objects) if o["k"] == kind), key=lambda i: math.hypot(v.objects[i]["x"] - v.fire[0], v.objects[i]["y"] - v.fire[1]))
+        got = stand(*v.beside(v.objects[i]))
+        must(do in got, f"no button for {kind}: {list(got)}")
+        if do in got:
+            how = work(got[do])
+            must(v.changed.get(int(got[do][1].split()[-1]) - 1) == "tree stump" if do == "wood" else me.pack.get("iron"), f"{do} by hand came to nothing: {how}")
+    y = int(v.fire[1])
+    x = next(x for x in range(int(v.world["river"][y]) - 8, 400) if v.terrain[y][x + 1] == 1 or v.terrain[y][x + 1] == __import__("world").SHALLOW)
+    got, t = stand(x + .5, y + .5), me.t
+    must("fish" in got, f"no button for fishing at the river: {list(got)}")
+    if "fish" in got:
+        how = work(got["fish"])
+        must(.9 < me.t - t < 1.6 and me.pack.get("fish"), f"an hour of fishing took {me.t - t:.1f} hours and brought {me.pack}: {how}")
+    must("fish" not in stand(*v.fire) and "mine" not in stand(*v.fire), "you can fish or mine at the village fire")
+    v.buildings[6]["goods"] = {"iron": 3.0}
+    got = stand(*v.door_of(v.buildings[7]))
+    must("craft" in got, f"no button for making things in the workshop: {list(got)}")
+    must(not v.jobs(1.0) or v.do_job("mine", "iron ore 99999", 1.0), "a button that isn't there still works")
+    v.weather = {**v.weather, "sky": "storm"}
+    must(not {"wood", "fish", "mine", "farm"} & set(stand(x + .5, y + .5)), "you can work outside in a storm")
+    return bad
+
+
 def goods_rules():
     """Tools make their owner quicker, metal takes iron, anything small can be made, and a swap happens as a whole or not at all."""
     from goods import thing_called
@@ -2414,7 +2463,7 @@ def rob_rules():
     return bad
 
 
-PLAIN = {"goods": ("Tools help, metal takes iron, anything small can be made, and swaps are fair", goods_rules), "robbing": ("Things can be taken by force, arrows run out, and a heavy load is slow to carry", rob_rules), "bodies": ("The dead stay where they fell, and can be searched, carried and buried", dead_rules), "eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
+PLAIN = {"hands": ("Your own hands can do the work that is within reach", hand_rules), "goods": ("Tools help, metal takes iron, anything small can be made, and swaps are fair", goods_rules), "robbing": ("Things can be taken by force, arrows run out, and a heavy load is slow to carry", rob_rules), "bodies": ("The dead stay where they fell, and can be searched, carried and buried", dead_rules), "eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
 
 
 def run_one(id, real=False):

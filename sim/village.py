@@ -884,15 +884,21 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
     def do_fish(self, p, end, low):
         y = int(self.fire[1] + self.r.uniform(-12, 22)) if not self.drive else self.fishing_spot(p)
         bank = next((x for x in range(int(self.world["river"][y]) - 8, W - 1) if self.terrain[y][x + 1] == SHALLOW), None)
+        if self.drive:  # as long as they chose to, and what they catch is in their pack at once, so stopping early doesn't lose it
+            if bank is None or not (yield from self.go(p, bank + .6, y + .6, f"Going fishing, because {low}")):
+                return False
+            end = max(end, p.t + .5)
+            while p.t < end - .05 and self.room(p) >= .3:
+                n = min(.5, end - p.t)
+                yield from self.stay(p, p.t + n, "fish", f"Fishing, because {low}")
+                self.bring(p, "fish", n * self.eff(p, "fish") * self.r.uniform(.1, .7) * (.4 if self.season == 3 else 1) * (1.6 if "weir" in p.knows else 1) * self.handy(p, "fish") * self.bounty)
+            return True
         if bank is None or p.t + 6 > end + 2.5 or not (yield from self.go(p, bank + .6, y + .6, f"Going fishing, because {low}")):
             return False
         n = max(0, end - p.t)
         (yield from self.stay(p, end, "fish", f"Fishing, because {low}"))
         got = n * self.eff(p, "fish") * self.r.uniform(.1, .7) * (.4 if self.season == 3 else 1) * (1.6 if "weir" in p.knows else 1) * self.handy(p, "fish")
-        if self.drive:
-            self.bring(p, "fish", got * self.bounty)
-        else:
-            self.food["fish"] += got
+        self.food["fish"] += got
         return True
 
     def do_wood(self, p, end, low):

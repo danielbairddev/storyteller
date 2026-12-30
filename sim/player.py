@@ -8,12 +8,14 @@ import time
 from drive import DRIVE, Life
 from force import GRIP
 from lay import way
-from goods import counted
+from goods import TOOLS, counted
+from labels import BUSHES, GONE, NEEDS, TREES
 from mind import FEEL, OWN_SECRET, SYSTEM, text
 from pack import BAGS, FOOD
 from peoples import RACES, hears
 from village import Person, Village, DAY, YEAR
-from world import ROAD
+from structures import USES
+from world import ROAD, SHALLOW
 
 ORDERS = """You turn what somebody asks of their character into steps. The character lives in a small village long ago. What is written below is everything the character knows.
 Rules:
@@ -274,6 +276,52 @@ class LiveVillage(Village):
                 out.append(["unload", at, None, f"Leave {'all of it' if food and wood else 'your food' if food else 'your firewood'} in {where}" if at == "granary" or not wood else "Leave your food on your shelves"])
         return out
 
+    def jobs(self, t):
+        """The work within reach of the player's hands: what, on what, for how many hours, and how to say it on a button. It is done by the same rules as for everybody else."""
+        me = self.player
+        if not me or not self.drive or not self.lives or self.led(me) or self.captive(me, t) or me.age < 8:
+            return []
+        out, off = [], lambda q: math.hypot(q["x"] - me.x, q["y"] - me.y)
+        if self.weather["sky"] not in ("storm", "blizzard"):
+            plot = min((i for i, f in enumerate(self.fields) if f["stage"] in NEEDS and (f["stage"] or self.season == 0) and off(f) < 5), key=lambda i: off(self.fields[i]), default=None)
+            if plot is not None:
+                f = self.fields[plot]
+                out.append(["farm", f"plot {plot + 1}", 1, {"harvest": f"Harvest the {f['crop']}", "plant": f"Sow {f['crop']}", "tend": f"Weed the {f['crop']}", "clear": "Clear the ground for sowing"}[NEEDS[f["stage"]]]])
+            near = {}
+            food = ("berry bush", "mushrooms") if self.season in (1, 2) else tuple(k for k in BUSHES if k not in ("berry bush", "oak"))
+            for i, o in enumerate(self.objects):
+                d = off(o)
+                job = d < 4 and ("wood" if o["k"] in TREES else "forage" if o["k"] in food else "mine" if o["k"] == "iron ore" else None)
+                if job and self.changed.get(i) not in GONE and i not in self.taken and self.known(me, o["x"], o["y"]) and d < near.get(job, (9, 0))[0]:
+                    near[job] = d, i
+            say = {"wood": "Cut down the {} and carry the wood back", "forage": "Look for food in the {}", "mine": "Break iron out of the rock"}
+            out += [[job, f"{self.objects[i]['k']} {i + 1}", 1, say[job].format(self.objects[i]["k"])] for job, (_, i) in near.items() if job == "wood" or self.room(me) >= (1 if job == "mine" else .3)]
+            y = int(me.y)
+            if self.room(me) >= .3 and any(self.terrain[y][x] == SHALLOW for x in range(max(0, int(me.x) - 4), min(len(self.terrain[y]), int(me.x) + 5))):
+                out.append(["fish", "right here", 1, "Fish for an hour"])
+            site = next((b for b in self.buildings if b["p"] < 1 and self.beside_building(me, b)), None)
+            if site:
+                out.append(["build", f"{site['kind']} {site['id']}", 1, f"Work on the {site['kind']} ({round(site['p'] * 100)}% done)"])
+        out += [["search", k, 1, f"Search {k}"] for _, k in self.ruins_here(me, 7) if not me.places[k].get("searched")][:1]
+        if self.beside_building(me, self.buildings[7]):
+            has, begun = self.pack(me), list(me.half or {})
+            for k in begun + [k for k in (*TOOLS, "spear", "sword", "shield", "bow", "backpack") if k not in begun and not has.get(k) and k not in me.arms and k != me.bag]:
+                if len(out) < 9 and not self.no_metal(me, k):
+                    out.append(["craft", k, 1 if k in begun else 2, f"Go on with {counted(k)}" if k in begun else f"Make {counted(k)}"])
+        at = min(((math.hypot(x - me.x, y - me.y), k) for k, x, y, _ in self.usable() if USES[k][3] != "make"), default=(9, ""))
+        if at[0] < 3.5:
+            name, look = USES[at[1]][:2]
+            out.append(["use", f"the {name}", 1, f"{name[0].upper()}{name[1:]}: {look}"])
+        return out
+
+    def do_job(self, do, what, t):
+        """A button for work. Returns why not, if it can't be done."""
+        me = self.player
+        job = next((j for j in self.jobs(t) if j[0] == do and j[1] == what), None)
+        if not job:
+            return "You can't do that here any more."
+        return self.take_orders(job[3], t, quiet=True, ready={"do": do, "who": None, "what": what, "loud": "normal", "hours": job[2], "thought": "", "aim": "", "goal": None, "remember": "", "feel": None})
+
     def by_hand(self, do, what, to, t):
         """The player does something with their pack. Returns why not, if it can't be done."""
         me = self.player
@@ -489,7 +537,7 @@ class LiveVillage(Village):
             L = self.lives[p.id] = new
         self.scheme = {"text": words, "steps": [], "at": 0, "asking": True, "on": False, "over": False, "note": "", "tries": 0, "more": False, "quiet": quiet}
         if ready:
-            self.scheme.update(asking=False, on=True, mark="", steps=[{"c": ready, "label": words, "state": "next", "how": ""}])
+            self.scheme.update(asking=False, on=True, one=True, mark="", steps=[{"c": ready, "label": words, "state": "next", "how": ""}])
             return self.next_step(p, L)
         self.host.spawn(self.work_out, p, L, self.scheme)
 
@@ -623,6 +671,8 @@ class LiveVillage(Village):
         step, wrong = s["steps"][s["at"]], bool(how and WENT_WRONG.search(how.split(': "')[0]))
         step.update(state="failed" if wrong else "done", how=how or "")
         s["at"] += 1
+        if s.get("one"):  # a button for one piece of work: nothing to think about, only to hear how it went
+            return self.plan_over(p, L, "" if wrong else how or "Done.")
         if wrong and s["tries"] >= 3:
             return self.plan_over(p, L, how)
         if wrong:  # think again, knowing what went wrong

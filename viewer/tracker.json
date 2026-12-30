@@ -524,19 +524,19 @@
   },
   {
    "id": 54,
-   "status": "weak",
+   "status": "built",
    "area": "Player",
-   "title": "You can do little by hand yet",
-   "note": "You can walk, look, talk, shout, lead people, hit, eat, give, load up and unload. Work such as fishing or building only happens through \"Do it\".",
+   "title": "Work with your own hands",
+   "note": "\"What you can do here\" shows a button for each piece of work within reach: fields, trees, wild food, ore, fishing, building sites, ruins, the workshop, wells and benches. Same rules as for villagers. Walk off to stop.",
    "stage": 3,
    "updated": "2026-12-29"
   },
   {
    "id": 55,
-   "status": "next",
+   "status": "later",
    "area": "Player",
-   "title": "Give your character things to do",
-   "note": "Buttons under \"What you carry\" let you eat, give, load up and unload. \"Do it\" handles the rest. Still missing: working by hand, and getting hungry.",
+   "title": "Your character gets hungry",
+   "note": "A traveller you walk in as never needs to eat. Everything else you can do now has a button or works through \"Do it\".",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -1455,6 +1455,33 @@
    "area": "Combat",
    "title": "Binding wounds and breaking free work in a crowd",
    "note": "In a busy fight, something new happened before anybody could finish binding a wound or breaking free, and each try started from zero. In one siege somebody died that way while a friend kept trying. Choosing the same thing again now carries on with it.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 163,
+   "status": "built",
+   "area": "Player",
+   "title": "Speech bubbles you can see through",
+   "note": "Bubbles are see-through, so you can follow what happens behind them while people talk.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 164,
+   "status": "built",
+   "area": "Minds",
+   "title": "Fishing lasts as long as somebody chose",
+   "note": "It always took over six hours, and stopping early lost the catch. Now the chosen hours count and the fish goes into the pack bit by bit.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 165,
+   "status": "next",
+   "area": "Minds",
+   "title": "Hunting and exploring ignore the hours somebody chose",
+   "note": "The trip takes as long as it takes, sometimes hours longer than chosen. The chosen hours should count, like they do for fishing now.",
    "stage": 3,
    "updated": "2026-12-29"
   }
