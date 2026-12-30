@@ -262,7 +262,10 @@ class Targets:
             return self.within(self.buildings[p.home], p.x, p.y)
         if ref == ("w", "the village fire"):
             return math.dist(self.fire, (p.x, p.y)) < 3.2
-        return ref[0] in ("b", "f") and math.dist(self.spot_of(p, ref), (p.x, p.y)) < 1.5
+        if ref[0] == "f":  # anywhere in the field, since the plots are where the work is
+            n = self.fields[ref[1]].get("of", 1)
+            return any(f.get("of", 1) == n and math.hypot(f["x"] + .5 - p.x, f["y"] + .5 - p.y) < 1.8 for f in self.fields)
+        return ref[0] == "b" and math.dist(self.spot_of(p, ref), (p.x, p.y)) < 1.5
 
     def goes_with(self, q, p):
         """Whether q has chosen to go along with p and is doing so."""

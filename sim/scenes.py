@@ -2988,6 +2988,10 @@ def told_why():
     must(v.owner_in(p, f"{q.name}'s cottage") == f" {q.name} is here.", "they aren't told that somebody is at home")
     must(v.owner_in(p, f"{r.name}'s cottage") == f" You don't see {r.name} here.", "they aren't told that nobody is at home")
     must(not v.owner_in(p, f"{p.name}'s cottage") and not v.owner_in(p, "well"), "they are told something about nobody")
+    f = v.fields[len(v.fields) // 3]
+    p.x, p.y = f["x"] + 1.4, f["y"] + .5
+    must(v.right_at(p, v.go_places(p)[f"field {f.get('of', 1)}"]), "somebody who stands among the plots is sent to the field again")
+    p.x, p.y = v.door_of(b)
     p.site, b["p"] = 0, 1
     must("finished" in v.why_no_block(p), "they aren't told that it is finished")
     job = ("wall", b["x"], b["y"], "timber")
