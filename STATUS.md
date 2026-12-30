@@ -2,7 +2,7 @@
 
 Made from `viewer/tracker.json` by `python3 status.py`, so change the tracker and not this file. "You" means whoever is playing.
 
-## Being worked on (11)
+## Being worked on (12)
 
 Built or half built, and not proven yet.
 
@@ -17,6 +17,7 @@ Built or half built, and not proven yet.
 - **A castle under siege** (Combat, #134): A test case: archers and warriors inside a castle, and an organised group that attacks it. It passes with Qwen: arrows, a gate that gets hacked down, wounded and dead on both sides.
 - **Build a castle, with one overseer** (Tests, #136): A long test case with one overseer who draws up the castle and hands out the work. With Qwen it reached 99% before time ran out. People lost many hours arguing over a block that was already in place, so now they can see for themselves.
 - **Get every test case green with Qwen** (Tests, #140): Each failed case is looked into, the simulation is improved, and the case is played again. Checks are not made easier.
+- **People get better at fighting** (Combat, #169): Blows and shots against somebody who can fight back teach a little, up to a limit. A fighter can give lessons, and people know how good they are. Written and past the scripted checks. It goes live once Qwen is back and has played it. New test case: A lesson in fighting.
 
 ## Known problems (13)
 

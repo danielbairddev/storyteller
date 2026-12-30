@@ -1511,6 +1511,15 @@
    "note": "Today a miss is pure luck. Monsters should announce their moves, and people should be able to step aside, learn a move and get better at fighting. The first step towards the floors and bosses.",
    "stage": 3,
    "updated": "2026-12-29"
+  },
+  {
+   "id": 169,
+   "status": "now",
+   "area": "Combat",
+   "title": "People get better at fighting",
+   "note": "Blows and shots against somebody who can fight back teach a little, up to a limit. A fighter can give lessons, and people know how good they are. Written and past the scripted checks. It goes live once Qwen is back and has played it. New test case: A lesson in fighting.",
+   "stage": 3,
+   "updated": "2026-12-29"
   }
  ]
 }
