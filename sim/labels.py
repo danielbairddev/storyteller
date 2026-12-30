@@ -161,7 +161,8 @@ class Labels:
                 continue
             part = "floor" if j[0] == "floor" else "roof" if j[0] == "roof" else re.split(" seen from| with ", j[1])[0] if j[0] == "item" else "door" if j[3].endswith(":door") else "rail or fence" if j[3].startswith("fence") else f"{self.side_of(b, j)} wall"
             parts.setdefault(part, []).append(no[j])
-        return ", ".join(f"{k} {ranges(n, 3)}" for k, n in sorted(parts.items(), key=lambda q: min(q[1])))
+        wait = " (only once all the walls stand)" if not only and any(j[0] == "wall" for j in b["todo"]) else ""
+        return ", ".join(f"{k} {ranges(n, 3)}{wait if k == 'roof' else ''}" for k, n in sorted(parts.items(), key=lambda q: min(q[1])))
 
     def site_named(self, what):
         """A building site somebody named by its number."""

@@ -10,6 +10,7 @@ from model import No
 FOLK = {"say", "join", "give", "teach", "court", "hit", "stop", "run", "tie", "lock", "free", "kill", "shoot", "rob", "trade", "tend"}  # done to people or animals
 BODY = {"search", "carry", "bury"}
 FIRST = "start a field"
+IN_PLACE = "it is in place already"
 MAYBE = {"explore", "watch", "hunt", "put", "guard"}  # these also work without a target
 THINGS = {"go", "farm", "wood", "forage", "mine", "build", "use", "take"}
 NEW, FIELD, ALL, SELF = "something new", "start another field", "everyone", "yourself"
@@ -268,11 +269,18 @@ class Targets:
     def block_state(self, b):
         """Every block of a building site by its number: None if it is still missing, otherwise why nothing can be put there."""
         left, laid = {tuple(j) for j in b["todo"]}, self.being_laid(b)
-        return {n: f"{laid[j].name} is putting it in place right now" if j in laid else None if j in left else "it is in place already" for j, n in self.block_numbers(b).items()}
+        return {n: f"{laid[j].name} is putting it in place right now" if j in laid else None if j in left else IN_PLACE for j, n in self.block_numbers(b).items()}
 
     def blocks_no(self, state, b, what):
         """Why none of the blocks they named can be put in place, or None."""
-        mine = [n for n in self.blocks_meant(b, what or "") if n in (state or {})]
+        state, words = state or {}, what or ""
+        mine = [n for n in self.blocks_meant(b, words) if n in state]
+        kinds = {n: j[0] for j, n in self.block_numbers(b).items()}
+        free = [n for n in mine if state[n] is None]
+        if all(kinds[n] == "roof" for n in free) if free else not mine and re.search(r"\broof", words.lower()) and not re.search(r"\b(walls?|floors?|doors?|everything|rest|remaining|missing)\b", words.lower()):
+            then = {**b, "todo": [j for j, n in self.block_numbers(b).items() if state.get(n) != IN_PLACE]}  # as it was when they were asked
+            if no := self.before_roof(then):
+                return no
         if not mine or any(state[n] is None for n in mine):
             return None
         why = {}

@@ -1844,6 +1844,15 @@
    "note": "People often thought \"I can drop that goal\", but it stayed on their list and later sent them off again. Partly they left the field empty, partly the engine threw away what it couldn't read without saying so. They now give every goal a word: keep, done, or drop with a reason. On the same eight real moments, finished goals were crossed off in 16 of 25 answers instead of 14 of 50, and none that was still open was given up.",
    "stage": 4,
    "updated": "2026-12-30"
+  },
+  {
+   "id": 206,
+   "status": "built",
+   "area": "Building",
+   "title": "Everybody knows that the roof comes last",
+   "note": "In the test with the pile of supplies, two settlers kept ordering Dunstan onto the roof of a house that had no walls yet. The game knew that couldn't work, but the villagers couldn't read it anywhere. Now it stands next to the missing roof, and whoever tries it anyway is told at once.",
+   "stage": 4,
+   "updated": "2026-12-30"
   }
  ]
 }
