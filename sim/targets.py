@@ -32,6 +32,8 @@ class Choices(dict):
     along = frozenset()    # people who are going along with them
     stood = None           # where they stood
     bare = False           # no berries on the bushes at this time of year
+    foes = ()              # goblins, animals and the other side in a battle, when they are close
+    friends = frozenset()  # everybody else around who hasn't attacked them
     metal = {}             # why something made of iron can't be made
     picked = frozenset()   # bushes, trees and ore somebody is at, or has seen to today
     sites = {}             # for each building site its blocks: {number: None if it is missing, or why nothing can be put there}
@@ -74,6 +76,9 @@ class Targets:
         if "join" in can:
             can.along = frozenset(w for w in can["join"] if self.goes_with(self.named(w), p))
             can["join"] = {w: r for w, r in can["join"].items() if w not in can.along}
+        against = self.enemies(p, t) if p.age >= 13 else []
+        can.foes = tuple(q.name for q in against if q.wild or q.side and p.side)
+        can.friends = frozenset(q.name for q in folk if q not in against)
         can.picked, can.stood, can.bare = frozenset(self.taken), (p.x, p.y), self.season not in (1, 2)
         if "craft" in do:
             can.metal = {q: w for q in IRON if (w := self.no_metal(p, q))}

@@ -982,16 +982,24 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
 
     def checker(self, p, sees, can, do):
         """Looks at what they chose. Whatever can't be done is turned down with the reason. The scripts of the test cases name things the way people do."""
-        mine, tries = [dict(g) for g in p.goals], []
+        mine, tries, asked = [dict(g) for g in p.goals], [], set()
+
+        def sure(what):
+            """Whether they have been asked about this before. Everybody is asked once, and never when it could cost them their turn."""
+            if what in asked or len(tries) > 2:
+                return True
+            asked.add(what)
+            return False
         def check(d):
             if d.get("script"):
                 return self.check_act(self.goblin_meant(d, sees, p), do)
             got = self.read_target(p, d, can, do, CALLED)
-            tries.append(0)
+            tries.append(1)
             got = got if isinstance(got, No) else self.check_act(got, do)
-            if got and not isinstance(got, No) and (no := self.no_reason(got["goal"], mine)):
-                if not any(tries) and len(tries) < 3:  # asked for the reason once. Whoever drops it again means it
-                    tries[-1] = 1
+            if got and not isinstance(got, No) and can.foes and got["do"] in ("hit", "shoot", "kill") and got["who"] in can.friends and not sure(got["who"]):  # small models name the friend they want to help
+                return No(f"{got['who']} is not attacking you. You are up against {" and ".join(can.foes[:4])}. If you want to help {got['who']}, the target is the one you want to stop. If you really want to attack {got['who']}, choose it again.")
+            if got and not isinstance(got, No) and not can.foes and (no := self.no_reason(got["goal"], mine)):  # in a fight nobody is asked about their plans
+                if not sure("goal"):
                     return No(no)
                 got["goal"]["sure"] = True
             return got

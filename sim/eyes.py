@@ -42,7 +42,7 @@ class Eyes:
             out.append(f"{q.name} (you last {spot[3] if len(spot) > 3 else 'saw'} them {self.back(t - spot[2])}, {round(d)} steps {way(spot[0] - p.x, spot[1] - p.y)} of here)" if d > 2 else f"{q.name} (was right here {self.back(t - spot[2])})")
         lines = ["Not in sight: " + "; ".join(out[:4]) + "."] if out else []
         L = self.lives.get(p.id) if self.lives else None
-        if L and self.goblins() and not any(q.wild for q, *_ in sees) and any(t - a < 2 and "goblin" in w.lower() for a, w in L.diary):  # the talk is of goblins, so they need to know that there are none here
+        if L and self.goblins() and not foes and not any(q.wild for q, *_ in sees) and any(t - a < 2 and "goblin" in w.lower() for a, w in L.diary):  # the talk is of goblins, so they need to know that there are none here
             lines.append("There are no goblins in sight from where you are.")
         return lines
 

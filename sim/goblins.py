@@ -222,7 +222,7 @@ class Goblins:
             t, home, how = p.t, self.band["at"], self.captive(p, p.t)
             p.felt = (how, round(p.health))
             if how == "down":
-                yield from self.pause(p, max(.05, p.down - t), "sleep", "Lying on the ground")
+                yield from self.pause(p, max(.05, p.down - t), "rest", "Lying on the ground")  # not "sleep": sleepers aren't seen by anybody
                 p.mood = "home" if p.mood else None
                 continue
             if how:  # held, tied or locked in

@@ -1808,6 +1808,24 @@
    "note": "Alder walked to the same berry bush five times while standing next to it, and nobody told him that bushes are bare in spring. People can now see that from a distance, and going where they already stand is turned down for bushes, trees and plots too. The goal case also got ten hours instead of three, because it ended before Alder could answer.",
    "stage": 4,
    "updated": "2026-12-30"
+  },
+  {
+   "id": 202,
+   "status": "built",
+   "area": "Decisions",
+   "title": "Friends no longer stab each other by mistake",
+   "note": "In the goblin raid, Edric began hitting Garrick, and three friends ended up fighting each other. A goblin that had been knocked down disappeared from everybody's view, so \"keep hitting him\" could only mean Garrick. Beaten goblins now stay visible. And whoever goes for a friend in the middle of a fight is told who the enemy is and asked once if they mean it. They still can, if they insist.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 203,
+   "status": "built",
+   "area": "Tests",
+   "title": "The goal case tests letting go, and nothing else",
+   "note": "It failed when Alder simply did as he was asked without writing it down as a goal. He now starts with the goal on his list and has to cross it off himself. Rewording it no longer counts.",
+   "stage": 4,
+   "updated": "2026-12-30"
   }
  ]
 }

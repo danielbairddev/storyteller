@@ -97,7 +97,7 @@ class Beasts:
         while self.host or p.t < self.sunrise + 23.8:
             t, p.move = p.t, None
             if self.captive(p, t):
-                yield from self.pause(p, max(.05, p.down - t), "sleep", "Lying on the ground")
+                yield from self.pause(p, max(.05, p.down - t), "rest", "Lying on the ground")  # not "sleep": sleepers aren't seen by anybody
                 continue
             self.show_beast(p, t)
             q = self.quarry(p, t)
