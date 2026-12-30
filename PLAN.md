@@ -95,6 +95,16 @@ Every person always keeps their own mind and is never simulated in less detail. 
 - After a day a body starts to rot. People who live or stay within 12 steps can fall ill from it until it is buried or only bones are left. Whoever sees such a body is told so.
 - What the prompt tells them: only these facts. It doesn't say they should grieve or bury anybody.
 
+## Spirits: good and bad surroundings and deeds
+The rules are in `sim/spirits.py`.
+- What is around people and what they have done makes them a little stronger or weaker at work and in fights, by 12% at the very most.
+- **Wears them down:** a rotting body close to them or their home, somebody dear to them lying unburied, a body in the middle of the village, and having robbed, killed or hit somebody without cause. Goblins, war and defending yourself don't count.
+- **Lifts them:** burying somebody, giving something, binding wounds, teaching, keeping a promise, finishing a building. A deed lasts about a day.
+- **Not worth chasing:** the same kind of deed counts only once, so handing out bread all day does nothing extra. They hear a feeling and its reason, never a number.
+- What the prompt tells them: "You are in low spirits and a little weaker for it, because …". It never says what to do about it.
+- With Qwen, a rotting goblin in the square was cleared away in 3 of 3 runs, and afterwards people went back to their work. The smell and the risk of illness are also mentioned, so it isn't known how much of that is due to spirits.
+- Later: tidy rooms and good-looking towns. That needs a way to measure them first.
+
 ## Tools, iron and swaps
 The rules are in `sim/goods.py`.
 - **Tools make their own job quicker:** hoe for the fields, hammer for building, pickaxe for ore, axe for wood. A fishing net brings in a bigger catch. Farmers, builders, smiths and foragers start with one.

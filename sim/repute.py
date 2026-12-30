@@ -46,6 +46,7 @@ class Repute:
 
     def deed(self, p, t, kind, what, to=None):
         """Somebody did something, and whoever was there knows it from now on. to: the one it was done to."""
+        self.stays_with(p, t, kind, what, to)
         x, y, _ = self.at(p, t) if self.legs.get(p.id) else (p.x, p.y, "")
         saw = [w for w, *_ in self.near(x, y, t, SIGHT, (p.id,))]
         if to and to.alive and to not in saw:
@@ -117,6 +118,7 @@ class Repute:
         if l and any(e["key"] == f"said {g['id']}" for e in l) and self.legs.get(p.id) and any(w is q for w, *_ in self.near(p.x, p.y, t, SIGHT, (p.id,))):
             was = next(e for e in l if e["key"] == f"said {g['id']}")
             q.known = {**q.known, p.id: [e for e in l if e is not was]}
+            self.stays_with(p, t, "kept", f"kept your word to {q.name}")
             self.hears_of(q, p, t, f"did what they said they would: {g['what'][:100]}", f"kept {g['id']}")
 
     # ---- what they are told -----------------------------------------------------------------------------------

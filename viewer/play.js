@@ -83,7 +83,7 @@ function toDo() { // work within reach. Walking off stops it
   if (S.plan?.on) return ""; if (!A.$("panel").matches(":hover") || !near.length) near = S.jobs || [];
   return near.length ? `<h3>What you can do here</h3><div class="hands">${near.map(([d, what, , label]) => `<button data-work="${d}" data-what="${A.esc(what)}">${A.esc(label)}</button>`).join("")}</div>` : "";
 }
-function pockets() { return toDo() + pack(); }
+function pockets() { return (S.spirits ? `<p>${A.esc(S.spirits)}</p>` : "") + toDo() + pack(); }
 function pack() {
   if (!S.carry) return ""; if (!A.$("panel").matches(":hover") || !grip.length) grip = S.hands || [];
   return `<h3>What you carry</h3><p>${A.esc(S.carry.replace(/^You carry (.)/, (_, c) => c.toUpperCase()))}</p><div class="hands">${grip.map(([d, what, to, label]) => `<button data-hand="${d}" data-what="${A.esc(what)}" data-to="${to || ""}">${A.esc(label)}</button>`).join("")}</div>`;

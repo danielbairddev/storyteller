@@ -28,7 +28,7 @@ class Force:
     def brawn(self, p):
         """How hard somebody hits, and how hard they are to hold."""
         k = {"fighter": 1.45, "smith": 1.25, "hunter": 1.15, "builder": 1.15}.get(p.role, 1.0) * {"orc": 1.25, "dwarf": 1.1, "elf": .95, "goblin": .7}.get(p.race, 1)
-        return k * (.3 if p.age < 9 else .55 if p.age < 14 else .7 if p.frail else 1) * (.45 + .55 * p.health / 100)
+        return k * (.3 if p.age < 9 else .55 if p.age < 14 else .7 if p.frail else 1) * (.45 + .55 * p.health / 100) * self.vigour(p)
 
     def holders(self, q, t):
         return [w for i, until in q.grip.items() if until > t and (w := self.by_id(i)).alive]

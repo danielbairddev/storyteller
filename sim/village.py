@@ -8,6 +8,7 @@ from pack import Pack
 from structures import STRUCTURES, Structures
 from peoples import RACES
 from sight import Sight
+from spirits import Spirits
 from world import make_world, W, H, DEEP, SHALLOW, ROCK, FOREST, SAND, GRASS, MARSH, ROAD, EARTH, FIELD, BRIDGE
 
 DAY, YEAR = 24.0, 96
@@ -46,6 +47,7 @@ class Person:
     diary, news = (), ()  # what they did and noticed lately
     shown, shown_at, struck_at = None, 0, -9.0  # their state as last written down for whoever is watching, and when they were last struck
     hurt_by = {}  # who has gone for them: since when, when last, and how often
+    marks = {}  # deeds that still lift or weigh on them: kind -> (when, what)
     lost, widow_of = {}, None  # the dead they know of and when they heard, and the husband or wife who died
     wild, mood, felt, blows, goal_spot, foes, last_seen = False, None, None, 0, None, {}, {}  # a goblin, what it is up to, how it was when it last looked, how many it has hit in this raid, where the food is, and who hit or grabbed it when
     loot = {}  # what they took from somebody by force and still have: {that person: (what, when)}
@@ -67,7 +69,7 @@ class Person:
     infant = property(lambda s: s.age < 3)
 
 
-class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
+class Village(Spirits, Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
     PLANS, HOMES = PLANS, HOMES
     real_time, host, piece, today = False, None, None, None
     nightless = None  # the day from which on there is no day and night any more
@@ -1011,6 +1013,7 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
         if b["p"] < 1 and b.get("placed", 0) >= total:
             b["p"] = 1
             self.event(p.t, f"The {name} is finished.", 3, self.door_of(b), (p.id,))
+            self.stays_with(p, p.t, "built", f"finished the {name}")
             self.settled(p, b)
         return done > 0
 

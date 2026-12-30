@@ -49,7 +49,7 @@ Agreed, not started.
 - **Should the world live on while you're away?** (Player, #65): Today it stands still. It could run at full speed until you come back.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
 
-## Later (9)
+## Later (10)
 
 - **Hundreds of people or more** (Engine, #16): Shared routes, cheaper eyesight for routine work, and higher daily limits on talks.
 - **Let unrelated people run ahead separately** (Qwen, #17): Fills more slots than finishing each day together.
@@ -60,6 +60,7 @@ Agreed, not started.
 - **Your character gets hungry** (Player, #55): A traveller you walk in as never needs to eat. Everything else you can do now has a button or works through "Do it".
 - **Villagers write their own small routines** (Minds, #133): While thinking things over, a villager could write down a rule for themselves, such as what to do when raiders come, and follow it at once without thinking first. To be designed together.
 - **A second kind of world: climb the floors and beat the bosses** (World, #161): Inspired by Sword Art Online. Everyone starts at the edge of the map, pushes civilization further in, fights monsters and beats a boss on each floor. A mix of simple monsters, ones Qwen thinks for, and special ones whose AI can call set routines. Start with one basic floor and one boss, once combat is solid. Design it with the user first.
+- **Tidy rooms and good-looking towns lift people** (World, #167): The same system could reward homes and towns that look good, and not a heap of things in one room. First the game needs a way to measure that.
 
 ## Waiting for the owner (7)
 
@@ -73,7 +74,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (117)
+## Built (118)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -192,3 +193,4 @@ These work, and wait for the owner to try them or decide something.
 - **Speech bubbles you can see through** (Player, #163)
 - **Fishing lasts as long as somebody chose** (Minds, #164)
 - **Hunting and exploring last as long as somebody chose** (Minds, #165)
+- **Good and bad deeds and surroundings lift people or wear them down** (Minds, #166)

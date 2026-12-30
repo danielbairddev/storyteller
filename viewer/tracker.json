@@ -1484,6 +1484,24 @@
    "note": "They used to stop after one try or take as long as they took. A hunt that has begun is still finished.",
    "stage": 3,
    "updated": "2026-12-29"
+  },
+  {
+   "id": 166,
+   "status": "built",
+   "area": "Minds",
+   "title": "Good and bad deeds and surroundings lift people or wear them down",
+   "note": "A rotting body nearby, a loved one left unburied, or having robbed somebody makes people a little weaker. Burying, giving, teaching or keeping a promise makes them a little stronger. They are told why, never as a score. New test case: A body in the square.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 167,
+   "status": "later",
+   "area": "World",
+   "title": "Tidy rooms and good-looking towns lift people",
+   "note": "The same system could reward homes and towns that look good, and not a heap of things in one room. First the game needs a way to measure that.",
+   "stage": 3,
+   "updated": "2026-12-29"
   }
  ]
 }

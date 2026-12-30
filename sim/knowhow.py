@@ -53,7 +53,7 @@ class Knowhow:
 
     def eff(self, p, k):
         """How well someone does a job: their own knack, times what they've learned."""
-        return p.skill * (.72 + .7 * p.skills[k])
+        return p.skill * (.72 + .7 * p.skills[k]) * self.vigour(p)
 
     def note(self, k, t, who, **rest):
         self.lore_log.append({"k": k, "t": round(t, 2), "who": who, **rest})

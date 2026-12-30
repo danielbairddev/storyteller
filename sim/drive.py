@@ -784,7 +784,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             return f"{q.name} ({', '.join([self.sort_of(q) if q.wild or not q.side else '', *(['with ' + listed(q.arms)] if q.arms else ['no weapon']), *state]).lstrip(', ')}), {max(1, round(math.hypot(x - p.x, y - p.y)))} steps {way(x - p.x, y - p.y)}, {doing}"
         self.note_folk(p, t, sees)
         out = [self.brief(p, t, [q for q, *_ in sees[:9]], " ".join(just)), ""]
-        out.append("NOW: " + ("" if p.side and self.gate_near(p) else f"You are {self.place_name(p.x, p.y)}{self.whereabouts(p)}. ") + f"You feel {self.look_of(p)}. {self.carrying(p, True)}" + (f" Your next step was going to be: {p.aim}." if p.aim else ""))
+        out.append("NOW: " + ("" if p.side and self.gate_near(p) else f"You are {self.place_name(p.x, p.y)}{self.whereabouts(p)}. ") + f"You feel {self.look_of(p)}.{self.spirits_line(p, t)} {self.carrying(p, True)}" + (f" Your next step was going to be: {p.aim}." if p.aim else ""))
         mine, theirs, rest = ([line(q, x, y) for q, x, y, _ in sees if f(q)] for f in (lambda q: p.side and q.side == p.side, lambda q: q in foes, lambda q: q not in foes and not (p.side and q.side == p.side)))
         if mine:
             out.append("On your side, where you can see them: " + "; ".join(mine) + ".")
@@ -845,7 +845,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         out.append(f"NOW: day {d} of 24 of {SEASONS[se]}. {self.weather['sky'].capitalize()}, {self.weather['temp']} degrees. {'The fields: ' + '; '.join(land) + '. ' if land else ''}Firewood and timber: {'almost none' if self.wood < 12 else 'some' if self.wood < 50 else 'plenty'}. {building}"
                    + (f" Food is running short: the granary was down to {p.stores[0]} days of it when you last heard." if p.stores and p.stores[0] < LOW else ""))
         fed = self.last_meal(p, t)
-        out.append(f"You are {self.place_name(p.x, p.y)}{self.whereabouts(p)}. You feel {'ill' if p.ill else self.look_of(p)}{', and very hungry' if p.hunger > 45 else ', and hungry' if p.hunger > 15 else ''}.{fed} {self.carrying(p, True)}" + (f" Your next step was going to be: {p.aim}." if p.aim else ""))
+        out.append(f"You are {self.place_name(p.x, p.y)}{self.whereabouts(p)}. You feel {'ill' if p.ill else self.look_of(p)}{', and very hungry' if p.hunger > 45 else ', and hungry' if p.hunger > 15 else ''}.{fed}{self.spirits_line(p, t)} {self.carrying(p, True)}" + (f" Your next step was going to be: {p.aim}." if p.aim else ""))
         out.append("You see: " + ("; ".join(f"{q.name} ({self.sort_of(q)}{'' if q.wild else f', {q.age}'}{', ' + self.look_of(q) if q.health < 55 else ''}{', ' + w if (w := self.plight_seen(q, t)) else ''}{self.in_arms(q)}), {max(1, round(math.hypot(x - p.x, y - p.y)))} steps {way(x - p.x, y - p.y)}, {doing(q)}" for q, x, y, _ in sees[:9]) + (f"; and {len(sees) - 9} more people" if len(sees) > 9 else "") if sees else "nobody") + ".")
         self.note_folk(p, t, sees)
         out += self.unseen_lines(p, t, sees, just)

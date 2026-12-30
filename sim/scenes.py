@@ -575,6 +575,23 @@ def check_dead(s):
             ("The dead goblin is buried or taken away", min((t for t in (buried(goblin), moved) if t is not None), default=None), "only shown")]
 
 
+def left_lying(v):
+    """A goblin was killed in the square more than a day ago, and nobody has done anything about it since."""
+    assert v.set_up_camp(-60, near=(v.fire[0] + 60, v.fire[1]), many=1), "no room for the camp"
+    g = v.goblins()[0]
+    g.x, g.y = v.free_spot(g, v.fire[0] + 5, v.fire[1] + 5)
+    v.legs[g.id] = [[-30, 0, "stand", [g.x, g.y], ""]]
+    v.dies(g, -30, "bleeds to death")
+    v.band = None
+
+
+def check_square(s):
+    goblin = next(b["name"] for b in s.v.remains if b["wild"])
+    gone = [t for n in s.scene.cast if (t := s.did(n, f"You carried the body of {goblin}")) is not None] + [t for t in [s.event(rf"bur(y|ies) {goblin}\.")] if t is not None]
+    return [("They feel it, and are told why", told(s, "You are in low spirits and a little weaker for it, because the dead body of")), ("Somebody takes the body away or buries it", min(gone, default=None)),
+            ("Whoever buried it feels better for it", told(s, "You are in good spirits and a little stronger for it, because you buried"), "only shown")]
+
+
 def fell(v):
     """An hour ago Cob fell off a roof and died. Nobody was there. Garrick knew him as a neighbour, Kestrel is the sister of his wife."""
     by = {q.name: q for q in v.people}
@@ -936,6 +953,8 @@ SCENES = [
     Scene("loss", "Losing somebody", "Cob fell off a roof an hour ago and died. His wife Maren, her sister Kestrel and their neighbour Garrick are standing not far from where he lies.", "Nobody tells them how to feel or what to do. Maren knows that he was her husband, and it ought to show in what she does.",
           {"Maren": (6, 6), "Kestrel": (9, 5), "Garrick": (2, 9), "Cob": (12, 8)}, 6, check_loss, script={"Maren": [(None, do("say", "everyone", "Cob! No. Somebody help me with him.")), (None, do("bury", "Cob", hours=4)), ("always", do("rest", hours=.5))],
           "Kestrel": [("Maren says", do("say", "Maren", "I'm so sorry about Cob. I'm here.")), (None, do("join", "Maren", hours=4)), ("always", do("rest", hours=.5))], "Garrick": [("always", do("rest", hours=.5))]}, before=fell),
+    Scene("square", "A body in the square", "A goblin was killed by the fire more than a day ago. It still lies there and has begun to rot. Three villagers are close by.", "It wears them down a little, and they are told so. Nobody tells them to do anything about it, but somebody ought to get rid of it.",
+          {"Edda": (2, 4), "Garrick": (8, 7), "Hanne": (-1, 6)}, 6, check_square, script={"Garrick": [(None, do("bury", "goblin", hours=4)), ("always", do("rest", hours=.5))], "Edda": [("always", do("rest", hours=.5))], "Hanne": [("always", do("rest", hours=.5))]}, before=left_lying),
     Scene("caught", "What to do with a goblin", "A single goblin comes for the granary, and four villagers are standing right there. The village has a jail.", "They get the better of it. What they do with it then is up to them.",
           {"Garrick": (14, -3), "Maren": (20, -3), "Dunstan": (17, -2), "Osric": (22, -2)}, 4, check_caught, script={"Garrick": [("[Gg]oblin", do("stop", "goblin")), ("always", (do("stop", "goblin"), do("rest", hours=.25)))], "Dunstan": [("[Gg]oblin", do("hit", "goblin")), ("always", (do("lock", "goblin"), do("tie", "goblin"), do("hit", "goblin"), do("rest", hours=.25)))],
           "Maren": [("[Gg]oblin", do("stop", "goblin")), ("always", (do("stop", "goblin"), do("rest", hours=.25)))]}, built=[("jail", 12, 2)], before=camp(20, -27, 1)),
@@ -2315,6 +2334,47 @@ def loss_rules():
     return bad
 
 
+def spirit_rules():
+    """What is around people and what they have done makes them a little stronger or weaker, and they are told why. Nobody can pile it up."""
+    from village import Village
+    bad, must = [], lambda ok, what: None if ok else bad.append(what)
+    v = Village(5, talks=0, choices=0, strangers=False)
+    v.drive, v.run, v.sunrise, v.lives = True, "test", 0.0, {}
+    v.legs = {**v.legs, **{p.id: [] for p in v.people}}
+    p, q, o = [w for w in v.people if w.age >= 20 and w.role != "fighter"][:3]
+    for w, x in ((p, 0), (q, 5), (o, 2)):
+        w.x, w.y = v.free_spot(w, v.fire[0] + x, v.fire[1] + 5)
+        w.t = 5.0
+    p.partner = q.partner = o.partner = None
+    line = lambda w, t: v.spirits_line(w, t)
+    must(not line(p, 5) and v.vigour(p) == 1, "somebody is in high or low spirits for no reason")
+    v.deed(p, 5.0, "gift", f"gave {q.name} bread", q)
+    one = v.spirit(p, 5)
+    for i in range(20):
+        v.deed(p, 5.0 + i / 100, "gift", f"gave {q.name} bread", q)
+    must(one == v.spirit(p, 5.5) == 1 and "good spirits" in line(p, 5.5) and q.name in line(p, 5.5), f"handing out bread all day keeps lifting them: {v.spirit(p, 5.5)}, {line(p, 5.5)}")
+    must(not line(p, 40), "a gift lifts somebody for ever")
+    v.deed(o, 5.0, "rob", f"took the bread from {q.name} by force", q)
+    must("low spirits" in line(o, 6) and "weaker" in line(o, 6) and v.vigour(o) < 1, f"robbing somebody weighs nothing: {line(o, 6)}")
+    p.marks = o.marks = {}
+    q.began = {p.id: 5.0}
+    v.deed(p, 5.0, "kill", f"killed {q.name} in a fight", q)
+    must(not p.marks, "defending yourself weighs on you")
+    v.dies(q, 5.0, "falls over")
+    must(not line(p, 5.5), "a body weighs on people the moment somebody dies")
+    must("middle of the village" in line(p, 9), f"a body in the square bothers nobody: {line(p, 9)}")
+    must("rotting" in line(p, 40) and v.spirit(p, 40) == -2, f"a rotting body bothers nobody: {line(p, 40)}")
+    p.t = 40.0
+    weak = v.brawn(p), v.eff(p, "farm")
+    v.remains[0]["grave"] = True
+    must(not line(p, 40) and v.brawn(p) > weak[0] and v.eff(p, "farm") > weak[1], "burying the body doesn't take the weight off")
+    must(weak[0] / v.brawn(p) > .85, "low spirits make too much of a difference")
+    v.deed(p, 40.0, "bury", f"buried {q.name}", q)
+    must("good spirits" in line(p, 41) and "buried" in line(p, 41), f"burying somebody lifts nobody: {line(p, 41)}")
+    must(not any(c.isdigit() for c in line(p, 40.1)), "they are told a score")
+    return bad
+
+
 def goods_rules():
     """Tools make their owner quicker, metal takes iron, anything small can be made, and a swap happens as a whole or not at all."""
     from goods import thing_called
@@ -2550,7 +2610,7 @@ def rob_rules():
     return bad
 
 
-PLAIN = {"missed": ("The dead are missed, a rotting body makes people ill, and trips keep to their hours", loss_rules), "hands": ("Your own hands can do the work that is within reach", hand_rules), "goods": ("Tools help, metal takes iron, anything small can be made, and swaps are fair", goods_rules), "robbing": ("Things can be taken by force, arrows run out, and a heavy load is slow to carry", rob_rules), "bodies": ("The dead stay where they fell, and can be searched, carried and buried", dead_rules), "eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
+PLAIN = {"spirits": ("Good and bad surroundings and deeds lift people or wear them down a little", spirit_rules), "missed": ("The dead are missed, a rotting body makes people ill, and trips keep to their hours", loss_rules), "hands": ("Your own hands can do the work that is within reach", hand_rules), "goods": ("Tools help, metal takes iron, anything small can be made, and swaps are fair", goods_rules), "robbing": ("Things can be taken by force, arrows run out, and a heavy load is slow to carry", rob_rules), "bodies": ("The dead stay where they fell, and can be searched, carried and buried", dead_rules), "eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
 
 
 def run_one(id, real=False):
