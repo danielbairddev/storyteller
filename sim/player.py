@@ -13,17 +13,22 @@ from peoples import RACES, hears
 from village import Person, Village, DAY, YEAR
 from world import ROAD
 
-ORDERS = """You work out how one person in a small village long ago gets something done. They have already decided what they want. You turn it into steps they can carry out. What is written below is everything they know.
+ORDERS = """You turn what somebody asks of their character into steps. The character lives in a small village long ago. What is written below is everything the character knows.
 Rules:
-- As few steps as will do, 1 to 6, in order. Do only what was asked, nothing extra.
-- Every step includes the walking it needs. Only use "go" when getting somewhere is the point.
-- Use only people and places that are written below. If something they need to know is missing, the first step is to ask somebody close by, or to go and look, and "more" is true.
-- Words they say are plain, everyday modern English, 1-2 short sentences.
+- One step for each thing that was asked, in the same order, at most 6. Then stop. What people answer, and what might be useful afterwards, is not your business.
+- Every step does its own walking. To speak to somebody, hand them something, or work on something, use that step straight away. A step "go" is only for when they asked to go or come somewhere, or to somebody.
+- Use only people and places that are written below.
+- They can only give away or unload what they carry by then. If they don't have it, the step before is to take it.
+- Usually nothing is missing. But if they name a person or a place that is written nowhere below, the character doesn't know where that is. Name it in "missing". Then the steps are only: walk to where people live, and ask there.
 - If it can't be done at all, give no steps and say why in "note".
 What the steps mean:
 """ + "\n".join(l for l in DRIVE.split('What the choices for "do" mean:\n')[1].split("\nReply with")[0].split("\n") if not l.startswith("- on:")) + """
 Reply with one JSON object and nothing else:
-{"steps": [{"do": one of the steps they can use now, "who": a name, "everyone" or null, "what": see above, or null, "loud": "quiet", "normal" or "shout", "hours": how long, 0.25 to 4}], "more": true only if the rest can be worked out after these steps, "note": null, or one short sentence if there is something they should know}"""
+{"finished": true if all they asked for stands under DONE SO FAR, otherwise false, "steps": [{"do": one of the steps they can use now, "who": a name, "everyone" or null, "what": see above, or null, "loud": "quiet", "normal" or "shout", "hours": how long, 0.25 to 4}], "missing": null, or what has to be found out before the rest can be done, @UNSAID@"note": null, or one short sentence on why it can't be done}"""
+SILENT = """- The character never speaks. Whenever they asked to tell, ask, greet, thank or answer somebody, leave that out of the steps and write it in "unsaid". It isn't written down or passed on in any other way either. There may be no steps left at all.
+"""
+UNSAID = '"unsaid": null, or who still has to be told or asked what, '
+ALOUD, HUSHED = ORDERS.replace("@UNSAID@", ""), ORDERS.replace("@UNSAID@", UNSAID).replace("What the steps mean:\n", SILENT + "What the steps mean:\n").replace(re.search(r"- say: .*\n", ORDERS)[0], "")
 WENT_WRONG = re.compile(r"couldn't|don't know how|isn't there|isn't in the village|nothing you could do|found no way|didn't work out|is asleep|is dead|nothing to eat|nothing to give|wasn't right|too busy|didn't stay")
 
 REACH, PART, CRAWL = 4.2, 6.5, 1.5  # tiles to start talking, tiles that end a talk, most hours two villagers stand talking
@@ -418,8 +423,8 @@ class LiveVillage(Village):
     def led(self, p):
         return self.host is not None and p is not None and p.id == self.me and (p.led is not None or self.scheme is not None and self.scheme["on"])
 
-    def take_orders(self, words, t):
-        """The player says in their own words what they want done."""
+    def take_orders(self, words, t, quiet=False):
+        """The player says in their own words what they want done. quiet: their character does it without a word, since the player wants to do the talking."""
         p = self.player
         if not self.drive or not self.lives:
             return "The village is only just waking up. Try again in a moment."
@@ -429,7 +434,7 @@ class LiveVillage(Village):
             new = Life(False)
             new.token = L.token + 1 if L else 0
             L = self.lives[p.id] = new
-        self.scheme = {"text": words, "steps": [], "at": 0, "asking": True, "on": False, "over": False, "note": "", "tries": 0, "more": False}
+        self.scheme = {"text": words, "steps": [], "at": 0, "asking": True, "on": False, "over": False, "note": "", "tries": 0, "more": False, "quiet": quiet}
         self.host.spawn(self.work_out, p, L, self.scheme)
 
     def stop_plan(self, t, note="You stopped."):
@@ -470,8 +475,11 @@ class LiveVillage(Village):
         lately = self.heard_lately()
         told = " ".join(lately + [m["text"] for m in p.mem])
         lines = self.brief(p, t, [q for q, *_ in sees[:9]]).split("\n")
-        do = [k for k in self.choices(p, L, t, sees) if k not in ("on", "court", "accept", "play")]
+        do = [k for k in self.choices(p, L, t, sees) if k not in ("on", "court", "accept", "play") and not (s.get("quiet") and k == "say")]
+        do += [k for k in ("give", "put") if "take" in do and k not in do]  # they may load up first
         spots = {"the granary": self.door_of(self.buildings[6]), "the workshop": self.door_of(self.buildings[7]), "the village fire": self.fire, "the fields": (self.fields[0]["x"], self.fields[0]["y"])}
+        if any(i["k"] == "stone well" for i in self.items):
+            spots["the well"] = self.find_place(p, "the well")
         if p.player:  # a traveller only knows who and what they have come across
             wide = len(self.cost[0])
             knows = [k for k, (a, b) in spots.items() if p.seen >> (int(b) * wide + int(a)) & 1 or k.split()[-1] in told.lower()]
@@ -482,14 +490,17 @@ class LiveVillage(Village):
             lines = [f"People you know of: {', '.join(met) or 'nobody yet'}." if l.startswith("Others here:") else l for l in lines]
         else:
             knows = list(spots)
+        far = lambda k: (lambda a, b: f"{k} ({round(math.hypot(a - x, b - y))} steps {way(a - x, b - y)})")(*spots[k][:2])
         out = ["\n".join(lines), "", f"NOW: {self.weather['sky']}. You are {self.place_name(x, y)}." + (f" You last heard the granary held {p.stores[0]} days of food." if p.stores else "") + f" {self.carrying(p)}",
-               f"Places you know in the village: {', '.join(knows + ['your home'])}.",
+               f"Places you know in the village: {', '.join([far(k) for k in knows] + ['your home'])}.",
                "You see: " + (", ".join(f"{q.name} ({self.sort_of(q)}, {max(1, round(math.hypot(a - x, b - y)))} steps {way(a - x, b - y)})" for q, a, b, _ in sees[:9]) or "nobody") + ".", *self.around(p, t)]
         if lately:
             out.append("LATELY:\n" + "\n".join(f"- {w}" for w in lately))
         out.append(f"WHAT THEY WANT DONE: {s['text']}")
         if s["at"]:
-            out.append("DONE SO FAR:\n" + "\n".join(f"- {q['label']}: {q['how'] or 'done'}" for q in s["steps"][:s["at"]]) + "\nGive only the steps still to come. No steps if it is finished, or if it has become impossible.")
+            out.append("DONE SO FAR:\n" + "\n".join(f"- {q['label']}: {q['how'] or 'done'}" for q in s["steps"][:s["at"]]) + "\nGive only the steps still to come. If all of it is done, it is finished and there are none.")
+        if s.get("quiet"):
+            out.append("The character doesn't speak. Whatever has to be said goes in \"unsaid\".")
         out.append("Steps they can use now: " + ", ".join(do) + "." + self.ref() + "\nKIND:order")
 
         def check(d):
@@ -497,8 +508,14 @@ class LiveVillage(Village):
             if not isinstance(l, list) or not all(isinstance(q, dict) for q in l):
                 return None
             got = [self.check_act(q, do) for q in l[:6]]
-            return None if None in got else {"steps": got, "more": d.get("more") is True and bool(got), "note": text(d.get("note"), 200)}
-        return ORDERS, "\n".join(out), "none", check
+            if None in got:
+                return None
+            got = [c for c in got if not any(q["c"] and c["do"] == "say" == q["c"]["do"] and c["who"] == q["c"]["who"] and q["state"] == "done" for q in s["steps"][:s["at"]])]  # said once is enough
+            over, untold = d.get("finished") is True and s["at"] > 0, text(d.get("unsaid"), 200) if s.get("quiet") else ""
+            if s.get("quiet") and not untold and re.search(r"\b(tell|ask|say|answer|greet|thank|invite|warn|apolog\w+)\b", s["text"].lower()):
+                untold = "it"  # the small model forgets this now and then, and the player would wait for words that never come
+            return {"steps": [] if over else got, "more": bool(got) and not over and bool(text(d.get("missing"), 200)), "note": ("You still have to say it yourself, with /say" + (f": {untold.rstrip('.')}." if " " in untold else ".")) if untold else "" if got else text(d.get("note"), 200)}
+        return HUSHED if s.get("quiet") else ALOUD, "\n".join(out), "none", check
 
     def work_out(self, p, L, s):
         s["asking"], job, got = True, self.plan_job(p, L, s), None

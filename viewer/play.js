@@ -2,7 +2,7 @@
 let A, me = null, S = {}, M = null, rows = {}, have = {}, walk = null, wide = 0, clockAt = 0, polled = false, hour = 20, note = "", noteUntil = 0, seenGrid = null, spoil = false;
 const cid = Math.random().toString(36).slice(2), pos = { x: 0, y: 0, dx: 0, dy: 1, dist: 0, moving: false, jump: -1 }, keys = new Set(), WALK = 2.6, RUN = 5.2;
 let mind = null, touched = performance.now(), news = null, allMem = false, ideaAt = "";
-let path = [], goal = null, said = "", folkKey = "", lastSay = "", typing = -1e9, drawn = "", heads = new Map(), overheard = [], shownChat = 0;
+let path = [], goal = null, said = "", folkKey = null, lastSay = "", typing = -1e9, drawn = "", heads = new Map(), overheard = [], shownChat = 0;
 const post = async (what, d = {}) => { const r = await fetch("/live/" + what, { method: "POST", body: JSON.stringify({ cid, ...d }) }); return r.json(); };
 const tell = (s, sec = 6) => { note = s; noteUntil = performance.now() + sec * 1000; };
 const act = async (what, d) => { const r = await post(what, d); if (r.error) tell(r.error); return r; };
@@ -118,23 +118,33 @@ function planned() {
   el.innerHTML = `<div class="chathead"><b>${A.esc(p.text)}</b><button type="button" data-plan="${p.over ? "close" : "stop"}">${p.over ? "Close" : "Stop"}</button></div>` + p.steps.map(q => `<p class="${q.state}"><span>${mark[q.state]}</span> ${A.esc(q.label)}${q.how && q.state === "failed" ? `<small>${A.esc(q.how)}</small>` : ""}</p>`).join("") + (p.asking ? `<p class="soft">Working out ${p.steps.length ? "what to do next" : "how to do that"}</p>` : p.note ? `<p class="soft">${A.esc(p.note)}</p>` : "");
   el.dataset.id = id;
 }
-function order() { const v = A.$("say").value.trim(); if (!v) { A.$("say").focus(); return tell("Write what you want done first, such as: get food from the granary."); } A.$("say").value = ""; typing = -1e9; A.$("say").blur(); path = []; goal = null; keys.clear(); act("plan", { text: v }); }
+const direct = () => !!S.drive && S.plan !== undefined; // what you write is what your character does, and /say speaks
+const mayTalk = () => localStorage.getItem("mayspeak") !== "0";
+const cleared = () => { A.$("say").value = ""; typing = -1e9; };
+function order(v) { cleared(); A.$("say").blur(); path = []; goal = null; keys.clear(); act("plan", { text: v, quiet: !mayTalk() }); }
+function utter(v, loud = "normal") { cleared(); deed("say", S.drive ? { text: v, to: A.$("sayto").value || null, loud } : { text: v }); }
+function send(aloud) { // aloud: say it as it stands, instead of doing it
+  const v = A.$("say").value.trim(); if (!S.drive) { if (v && !S.chat?.asking) utter(v); return; }
+  if (v[0] === "/") { const [, how, rest] = v.match(/^\/(\S*)\s*(.*)$/s), w = how.toLowerCase(), loud = { say: "normal", shout: "shout", whisper: "quiet" }[w]; if (!loud) return tell(`Speak with /say, /shout or /whisper.${direct() ? " Anything else you write is what your character does." : ""}`); return rest ? utter(rest, loud) : tell(`Write what you want to ${w} after /${w}.`); }
+  if (!v) { A.$("say").focus(); return direct() && tell(aloud ? "Write what you want to say first." : "Write what your character should do, such as: get food from the granary."); }
+  return direct() && !aloud ? order(v) : utter(v);
+}
 
 // ---- speaking to anyone, when everybody decides for themselves ------------------------------------------------
-function address(to) { const s = A.$("sayto"); fillTo(true, to); s.value = to || ""; if (s.value !== (to || "")) s.value = ""; A.$("say").focus(); }
+function address(to) { const s = A.$("sayto"); fillTo(true, to); s.value = to || ""; if (s.value !== (to || "")) s.value = ""; if (direct() && !A.$("say").value.trim()) A.$("say").value = "/say "; A.$("say").focus(); }
 function fillTo(force, plus) {
   const s = A.$("sayto"), l = folk().filter(q => q.d < 14 && A.ageOf(q.p, A.now()) >= 4).slice(0, 14), key = l.map(q => q.p.id).sort().join() + (plus || ""); if (!force && (key === folkKey || document.activeElement === s)) return; folkKey = key; const old = s.value, ids = [...new Set([...l.map(q => q.p.id), ...[plus || old].filter(Boolean)])];
   s.innerHTML = `<option value="">to everyone near</option>` + ids.map(i => `<option value="${i}">to ${A.esc(M.byId[i]?.name)}</option>`).join(""); s.value = ids.includes(old) ? old : "";
 }
 const target = () => folk().find(q => q.d < 2.3 && q.a.act !== "gone");
 function voices() { // what has been heard, said and seen around you, and a box to speak that is always there
-  const $ = A.$, on = !!me && S.state === "open" && !S.skip && !taking, box = $("chat"); box.hidden = !on; box.classList.add("open"); $("sayhow").hidden = false; $("trustbox").hidden = false; if (!on) { $("punch").hidden = true; $("force").hidden = true; $("hint").hidden = true; lines.reading = false; said = ""; $("plan").hidden = true; return; }
+  const $ = A.$, on = !!me && S.state === "open" && !S.skip && !taking, box = $("chat"); box.hidden = !on; box.classList.add("open"); document.body.classList.toggle("beside", on); $("sayhow").hidden = false; $("trustbox").hidden = false; if (!on) { $("punch").hidden = true; $("force").hidden = true; $("hint").hidden = true; lines.reading = false; said = ""; $("plan").hidden = true; return; }
   fillTo(); const now = A.now(), l = lines.reading ? S.feed.filter(r => r.n >= lines.first) : S.feed.filter(r => now - r.t < 2.5).slice(-14), wait = S.deciding.map(name), h = S.hint, key = JSON.stringify([l.map(r => [r.n, now - r.t > .8]), wait, spoil, h?.asking]);
   if (key !== said) { said = key; pour(l, r => { const old = now - r.t > .8 ? " old" : ""; if (r.text) return `<p data-n="${r.n}" class="note${r.big ? " big" : ""}${old}">${A.esc(r.text)}</p>`; const how = `${r.loud === "shout" ? "shouting" : r.loud === "quiet" ? "whispering" : ""}${r.to && r.to !== me ? ` to ${name(r.to)}` : r.to ? " to you" : r.who === me ? " to everyone" : ""}`.trim(); return `<p data-n="${r.n}" class="${r.who === me ? "mine" : ""}${old}">${spoil && r.thought ? `<i>Thinks: ${A.esc(r.thought)}</i>` : ""}<b>${name(r.who)}</b>${how ? ` <span class="soft">${how}</span>` : ""}<b>:</b> ${A.esc(r.say)}${r.in ? ` <span class="soft">(in ${A.esc(M.tongues[r.in])})</span>` : ""}</p>`; }, wait.length ? `<p class="soft">${wait.slice(0, 5).join(", ")}${wait.length > 5 ? ` and ${wait.length - 5} more` : ""} ${wait.length > 1 ? "are" : "is"} deciding what to do</p>` : ""); }
   force(); planned(); const sug = $("suggest"); sug.hidden = !own(); sug.disabled = !!h?.asking; { const w = h?.asking ? "Thinking" : `What would ${M.byId[me].name} say?`; if (sug.textContent !== w) sug.textContent = w; }
-  if (h?.say) { const id = h.n + h.say; if (id !== ideaAt) { ideaAt = id; address(h.to); $("say").value = h.say; typing = performance.now(); } }
+  if (h?.say) { const id = h.n + h.say; if (id !== ideaAt) { ideaAt = id; address(h.to); $("say").value = (direct() ? "/say " : "") + h.say; typing = performance.now(); } }
   const n = nearest(), t = target(); live.near = n?.p.id ?? null; $("hint").hidden = true; const p = $("punch"); p.hidden = !t || !!S.bound; if (t) { const w = `Hit ${t.p.name} (F)`; if (p.textContent !== w) p.textContent = w; p.dataset.to = t.p.id; }
-  const ph = n ? "Say something, or start with /shout or /whisper" : "Nobody is right beside you. /shout to be heard far away"; if ($("say").placeholder !== ph) $("say").placeholder = ph; A.panel(false);
+  const ph = direct() ? "What do you do? /say to speak" : n ? "Say something, or start with /shout or /whisper" : "Nobody is right beside you. /shout to be heard far away"; if ($("say").placeholder !== ph) $("say").placeholder = ph; A.panel(false);
 }
 
 // ---- taking someone over -------------------------------------------------------------------------------
@@ -185,10 +195,8 @@ const live = {
     $("takelist").onclick = e => { const b = e.target.closest("[data-be]"); if (b) become(b.dataset.be); };
     for (const k of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(k, () => { touched = performance.now(); }, { passive: true, capture: true });
     $("chatlines").onscroll = bubble; $("more").onclick = () => { $("more").blur(); toEnd(); };
-    $("sayform").onsubmit = e => { e.preventDefault(); let v = $("say").value.trim(), loud = "normal"; if (!v || !S.drive && S.chat?.asking) return;
-      if (S.drive && v[0] === "/") { const [, how, rest] = v.match(/^\/(\S*)\s*(.*)$/s); loud = { shout: "shout", whisper: "quiet" }[how.toLowerCase()]; if (!loud) return tell("Start with /shout or /whisper, or just write what you want to say."); if (!rest) return tell(`Write what you want to ${how.toLowerCase()} after /${how.toLowerCase()}.`); v = rest; }
-      $("say").value = ""; typing = -1e9; deed("say", S.drive ? { text: v, to: $("sayto").value || null, loud } : { text: v }); }; $("force").onclick = e => { const b = e.target.closest("[data-force]"); if (b) { b.blur(); deed("force", { do: b.dataset.force, to: b.dataset.to }); } }; $("punch").onclick = () => deed("hit", { to: $("punch").dataset.to }); $("say").oninput = () => typing = performance.now();
-    $("order").hidden = S.plan === undefined; if (S.plan === undefined) $("jointrust").querySelector("[value=god]").remove(); $("order").onclick = order; $("say").onkeydown = e => { if (S.drive && e.key === "Enter" && e.shiftKey) { e.preventDefault(); order(); } };
+    $("sayform").onsubmit = e => { e.preventDefault(); send(false); }; $("force").onclick = e => { const b = e.target.closest("[data-force]"); if (b) { b.blur(); deed("force", { do: b.dataset.force, to: b.dataset.to }); } }; $("punch").onclick = () => deed("hit", { to: $("punch").dataset.to }); $("say").oninput = () => typing = performance.now();
+    $("aloud").hidden = $("chatty").hidden = !direct(); $("send").textContent = direct() ? "Do it" : "Say"; $("mayspeak").checked = mayTalk(); $("mayspeak").onchange = e => { localStorage.setItem("mayspeak", e.target.checked ? "1" : "0"); e.target.blur(); }; if (S.plan === undefined) $("jointrust").querySelector("[value=god]").remove(); $("aloud").onclick = () => send(true); $("say").onkeydown = e => { if (S.drive && e.key === "Enter" && e.shiftKey) { e.preventDefault(); send(true); } };
     $("plan").onclick = e => { const k = e.target.dataset.plan; if (k === "stop") act("halt"); else if (k) { planOff = $("plan").dataset.id; $("plan").hidden = true; } }; $("tied").onclick = () => { $("tied").blur(); pace(!tied); }; pace(tied);
     $("bye").onclick = () => { act("bye"); $("say").blur(); }; $("sleep").onclick = () => act("sleep"); $("pspeed").onclick = e => e.target.dataset.speed && act("speed", { speed: +e.target.dataset.speed });
     $("myeyes").onclick = () => { $("myeyes").textContent = `Only what I see: ${A.eyes(!A.eyes()) ? "on" : "off"}`; }; $("spoil").onclick = () => { spoil = !spoil; A.all(spoil); document.body.classList.toggle("spoil", spoil); $("spoil").textContent = `Secrets: ${spoil ? "shown" : "hidden"}`; if (!spoil) tabs[0].click(); A.panel(true); };
@@ -196,7 +204,7 @@ const live = {
     $("leave").onclick = () => { act("leave"); tell("You walked out. The village carries on, and you can come back whenever you like.", 12); };
     $("again").onclick = async e => { const b = e.target.closest("[data-back]"); if (b) { await act("join", { back: b.dataset.back }); document.activeElement?.blur(); } };
     $("recs").hidden = false; $("recs").onclick = () => { location.href = `http://localhost:8420/?run=${encodeURIComponent(M.name)}`; };
-    addEventListener("keydown", e => { if (e.key === "Escape" && taking) return openTake(false); if (e.key === "Escape" && S.chat && !S.chat.over) { act("bye"); $("say").blur(); return; } if (e.key === "Escape" && S.drive) { $("say").blur(); typing = -1e9; return; } if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.toLowerCase(); if (k.startsWith("arrow") || k === " ") e.preventDefault(); if (S.drive && (k === "enter" || k === "t")) { e.preventDefault(); address(null); } else if (S.drive && k === "f" && !e.repeat && !$("punch").hidden) deed("hit", { to: $("punch").dataset.to }); else if (k === "e" && live.near) { e.preventDefault(); if (S.drive) address(live.near); else act("talk", { to: live.near }); } else keys.add(k); });
+    addEventListener("keydown", e => { if (e.key === "Escape" && taking) return openTake(false); if (e.key === "Escape" && S.chat && !S.chat.over) { act("bye"); $("say").blur(); return; } if (e.key === "Escape" && S.drive) { if (/^\/\w*\s*$/.test($("say").value)) $("say").value = ""; $("say").blur(); typing = -1e9; return; } if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.toLowerCase(); if (k.startsWith("arrow") || k === " ") e.preventDefault(); if (S.drive && (k === "enter" || k === "t")) { e.preventDefault(); if (k === "enter" && direct()) $("say").focus(); else address(null); } else if (S.drive && k === "f" && !e.repeat && !$("punch").hidden) deed("hit", { to: $("punch").dataset.to }); else if (k === "e" && live.near) { e.preventDefault(); if (S.drive) address(live.near); else act("talk", { to: live.near }); } else keys.add(k); });
     addEventListener("keyup", e => { keys.delete(e.key.toLowerCase()); }); addEventListener("blur", () => keys.clear()); setInterval(poll, 130); return h;
   },
   step(dt, t) { // time as the world tells it, smoothed between messages
@@ -228,7 +236,7 @@ const live = {
       (overheard.length && !S.drive ? `<h3>You heard</h3>` + overheard.slice(-10).reverse().map(l => `<div class="mem"><small>${A.clock(l.t)}</small><b>${who(l.who)}:</b> ${A.esc(l.say)}</div>`).join("") : "") +
       (told.length ? `<h3>What you know</h3>` + told.map(r => `<div class="mem"><small>${r.src ? `From ${who(r.src)}` : A.dateOf(r.t)}</small>${A.esc(r.text)}</div>`).join("") : "") +
       (places.length ? `<h3>Places you know</h3>` + places.map(([k, q]) => `<div class="mem">${A.esc(k[0].toUpperCase() + k.slice(1))}${q.by ? ` <span class="soft">heard from ${who(q.by)}</span>` : ""}</div>`).join("") : "") +
-      `<h3>Controls</h3><p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows to walk, <kbd>Shift</kbd> to run</p><p>Click the ground to go there, or someone to talk to them</p>${S.drive ? "<p><kbd>Enter</kbd> speak to everyone near, <b>/shout</b> or <b>/whisper</b> first to change your voice, <kbd>E</kbd> to whoever is closest, <kbd>F</kbd> hit whoever is right beside you, <kbd>Esc</kbd> stop writing</p><p>Write what you want done and press <b>Do it</b>, or <kbd>Shift</kbd> <kbd>Enter</kbd>, and your character works out how. Walk anywhere to take over again</p>" : "<p><kbd>E</kbd> talk, <kbd>Esc</kbd> goodbye, scroll to zoom</p>"}`;
+      `<h3>Controls</h3><p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows to walk, <kbd>Shift</kbd> to run</p><p>Click the ground to go there, or someone to talk to them</p>${S.drive ? "<p><kbd>Enter</kbd> write what your character should do, such as <i>get food from the granary</i>. They work out how. Walk anywhere to take over again</p><p><b>/say</b>, <b>/shout</b> or <b>/whisper</b> and your words to speak, or <kbd>T</kbd>. <kbd>E</kbd> speak to whoever is closest, <kbd>F</kbd> hit whoever is right beside you, <kbd>Esc</kbd> stop writing</p>" : "<p><kbd>E</kbd> talk, <kbd>Esc</kbd> goodbye, scroll to zoom</p>"}`;
   },
 };
 export default live;

@@ -261,7 +261,7 @@ class Design:
             up = sorted(self.can_grow(), key=lambda b: self.how_near(p, b))[:8]
             out.append("BUILDINGS IT COULD GO ON: " + ", ".join(f"{'your home, ' if b['id'] == p.home else ''}{b['kind']} {b['id']} ({round(self.how_near(p, b))} steps {way(b['x'] + b['w'] / 2 - p.x, b['y'] + b['d'] / 2 - p.y)})" for b in up) + ".")
         if form in ("house", "room", "bridge", "line"):
-            out.append(f"There is timber for about {int(self.wood)} blocks of wall. For comparison: a plain cottage of 9 by 7 steps takes one person around 35 hours, or four people 9. A hall of 12 by 10 takes one person around 70 hours. There are no nights here, but nobody works for more than a few hours at a stretch.")
+            out.append(f"There is timber for about {int(self.wood)} blocks of wall. For comparison: a plain cottage of 9 by 7 steps takes one person around 35 hours, or four people 9. A hall of 12 by 10 takes one person around 70 hours. An open floor without walls takes one person around 28 hours at 12 by 12, and around 7 at 6 by 6. There are no nights here, but nobody works for more than a few hours at a stretch.")
         return SYSTEMS[form], "\n".join(q for q in out if q) + self.ref() + "\nKIND:design", "none", read(form)
 
     def can_grow(self):

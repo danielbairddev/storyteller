@@ -93,3 +93,7 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
 .scene.inner #side{display:flex!important;width:360px;height:100vh}.scene.inner .tabs,.scene.inner #which{display:none}.scene.inner #map{width:calc(100vw - 360px)}
 details summary{cursor:pointer;margin:14px 0 6px;color:var(--accent)}
 #force{padding:8px 0 0}#force p{margin:0 0 6px}#force .hands{margin:0 0 6px}
+/* what you do and say sits in the column on the right, so the village stays in view */
+#sayhow{flex:1 1 130px!important}#sayhow select{width:100%;max-width:none!important}#chatty{flex:1 0 100%;display:flex;gap:7px;align-items:center;color:var(--soft);font-size:13px}#chatty input{width:auto}
+@media(min-width:821px){.beside #side{height:calc(46vh - 31px)}.beside #chat{left:auto;right:0;bottom:62px;transform:none;width:320px;height:calc(54vh - 31px);display:flex;flex-direction:column;border-radius:0;border-width:2px 0 0 1px;box-shadow:none;background:var(--panel)}
+.beside #chat.open #chatlines{flex:1;max-height:none;min-height:0}.beside #plan,.beside #force{flex:none;max-height:20vh;overflow:auto}.beside #chat.open #say{flex:1 0 100%}}

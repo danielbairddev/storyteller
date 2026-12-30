@@ -61,7 +61,7 @@
   <div id="chatlines" aria-live="polite"></div>
   <div id="morebox"><button type="button" id="more" hidden title="Go to the newest message"></button></div>
   <div id="force" hidden></div>
-  <form id="sayform"><span id="sayhow" hidden><select id="sayto" aria-label="Who you speak to"></select><button type="button" id="punch" hidden></button></span><input id="say" maxlength="400" autocomplete="off" aria-label="What you say" placeholder="Say something"><button type="button" id="suggest" hidden title="Ask what they would say themselves. You can change it before you say it">What would they say?</button><button type="button" id="order" hidden title="Your character works out how to do what you wrote, and does it (Shift Enter)">Do it</button><button class="go">Say</button></form>
+  <form id="sayform"><input id="say" maxlength="400" autocomplete="off" aria-label="What you do or say" placeholder="Say something"><button type="button" id="suggest" hidden title="Ask what they would say themselves. You can change it before you say it">What would they say?</button><button class="go" id="send">Say</button><button type="button" id="aloud" hidden title="Say exactly what you wrote (Shift Enter)">Say it</button><span id="sayhow" hidden><select id="sayto" aria-label="Who you speak to"></select></span><button type="button" id="punch" hidden></button><label id="chatty" hidden title="Off: they do what you write without a word, and you do all the talking"><input type="checkbox" id="mayspeak"> May speak on their own while doing it</label></form>
 </section>
 <div id="hint" hidden></div>
 <footer id="playbar" hidden aria-label="Playing">

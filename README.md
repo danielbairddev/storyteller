@@ -60,8 +60,9 @@ Open http://localhost:8420. It opens the same world every time, right where you 
 
 - Villagers choose everything they do themselves. Each one is told only what they see, hear, feel and remember, picks an action, and the engine carries it out.
 - Walk with WASD, the arrow keys or by clicking. Hold Shift to run.
-- Press Enter to speak to everyone near, or E for whoever is closest. Pick who you speak to. Start with `/shout` to be heard across the village, or `/whisper` for only those right beside you. F hits whoever is right beside you.
-- Write what you want done, such as "get food from the granary", and press **Do it** (Shift Enter). Qwen works out the steps from what your character knows, and they carry them out. Walk anywhere to take over again.
+- Press Enter and write what your character should do, such as "get food from the granary". Qwen works out the steps from what they know, and they carry them out. Walk anywhere to take over again.
+- Start with `/say` to speak exact words (or press Shift Enter), `/shout` to be heard across the village, or `/whisper` for only those right beside you. E picks whoever is closest. F hits whoever is right beside you.
+- Untick **May speak on their own while doing it** to direct the actions and keep the words to yourself.
 - **My pace** ties your walking and actions to the village's clock when you speed it up, or keeps you at a normal pace.
 - Walk in as a stranger, as someone they trust, or, for testing, as a god.
 - People who go along with you keep up with your pace.

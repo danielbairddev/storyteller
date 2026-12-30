@@ -187,7 +187,7 @@ def plan_seat():
 def qwen_small(system, prompt, effort, spare=0, way=None, limit=300):
     """The same request, put the way small models need it."""
     way = WAY if way is None else way
-    body = {"model": "qwen", "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}], "stream": False, "temperature": .8}
+    body = {"model": "qwen", "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}], "stream": False, "temperature": .2 if "KIND:order" in prompt[-60:] else .8}  # orders are to be followed, not interpreted
     if effort == "none":
         shape = act_shape(prompt) if "fixed" in way else None
         body.update(max_tokens=limit if shape else 700, chat_template_kwargs={"enable_thinking": False}, **({"response_format": shape} if shape else {}))

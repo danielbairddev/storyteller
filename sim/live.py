@@ -449,7 +449,7 @@ class Host:
                 return {"error": why}
         elif what == "plan" and v.drive:
             words = " ".join(str(d.get("text", "")).split())[:400]
-            why = v.take_orders(words, self.now) if words else None
+            why = v.take_orders(words, self.now, bool(d.get("quiet"))) if words else None
             if why:
                 return {"error": why}
         elif what == "halt":

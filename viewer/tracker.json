@@ -659,10 +659,10 @@
   },
   {
    "id": 74,
-   "status": "now",
+   "status": "built",
    "area": "Player",
    "title": "Tell your character what to do, and Qwen plans it",
-   "note": "Write \"get food from the granary\" and press Do it. Steps show as they happen, using only what your character knows. Walking takes back control. Works with canned replies; not yet tried with Qwen, which was offline.",
+   "note": "Write \"get food from the granary\" and press Enter. Steps show as they happen, using only what your character knows. Works with Qwen. Now and then it still picks an odd step or wanders on after an order that was already done.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -851,16 +851,16 @@
    "status": "now",
    "area": "Minds",
    "title": "Villagers forget what they were just asked",
-   "note": "Better, not solved. The one sent now nearly always finds the person. Passing on the message mostly works, but they often forget to cross it off. Bringing somebody back to the square worked in only 3 of the last 10 tries. When a hall is asked for, a good part of it got built in all of the last 4 tries, but rarely with three people helping.",
+   "note": "Better, not solved. Whoever is stopped on an errand is now told why they had set out, and that they haven't passed it on yet. Passing on a message worked in 3 of 3 tries. Bringing somebody back to the square is still hard: 1 of the last 3.",
    "stage": 3,
    "updated": "2026-12-29"
   },
   {
    "id": 96,
-   "status": "now",
+   "status": "built",
    "area": "Minds",
    "title": "Goals that villagers set, change and give up",
-   "note": "Everybody keeps up to four goals and sees them with every decision, so a chat no longer makes them forget an errand. They can finish or drop a goal whenever they like. Starts in your world after a restart.",
+   "note": "Everybody keeps up to four goals and sees them with every decision, so a chat no longer makes them forget an errand. They can finish or drop a goal whenever they like.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -956,19 +956,19 @@
   },
   {
    "id": 107,
-   "status": "later",
+   "status": "built",
    "area": "Player",
    "title": "Typing directs your character, /say speaks",
-   "note": "By default what you type is what your character should do. /say speaks exact words. An option keeps them from speaking on their own, so you direct the actions and choose the words yourself.",
+   "note": "Enter does what you wrote, /say speaks your exact words, and so does Shift Enter. Untick \"May speak on their own while doing it\" to direct only the actions. The page then tells you what is still left to say.",
    "stage": 3,
    "updated": "2026-12-29"
   },
   {
    "id": 108,
-   "status": "later",
+   "status": "built",
    "area": "Player",
    "title": "Move the chat box to the side",
-   "note": "It sits in the bottom middle of the screen and covers a lot of the world.",
+   "note": "The chat sits in the lower right corner now and leaves the map free. On narrow screens it is still along the bottom.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -1001,10 +1001,10 @@
   },
   {
    "id": 112,
-   "status": "now",
+   "status": "built",
    "area": "Tests",
    "title": "Start a village in an empty field",
-   "note": "Eight people, a fire, a pile of supplies and a leader. Do they build houses and sow a field by themselves?",
+   "note": "Eight people, a fire, a pile of supplies and a leader. In the first try with Qwen they sowed a field, built a house and moved in within 14 hours.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -1082,10 +1082,10 @@
   },
   {
    "id": 121,
-   "status": "now",
+   "status": "built",
    "area": "Tests",
    "title": "Fairer situations in the test cases",
-   "note": "Some tests fail because nobody has a reason to do what the test waits for, such as a fight that gets talked down. Each failed one is being looked at.",
+   "note": "Situations where nobody had a reason to do what the test waited for were changed. The latest: somebody owed money to a man who wasn't in the test and kept going off to look for him.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -1172,10 +1172,28 @@
   },
   {
    "id": 131,
-   "status": "weak",
+   "status": "built",
    "area": "Minds",
-   "title": "Villagers aren't told when a home is crowded",
-   "note": "Houses used to get marked out for couples and full homes without anyone deciding it. That has stopped, but nobody hears about the need yet, so they may not build enough homes.",
+   "title": "Villagers know when a home is crowded",
+   "note": "People are told how many live under their roof, or that they and their partner live apart, as long as no house stands empty. What they do about it is up to them.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 132,
+   "status": "now",
+   "area": "World",
+   "title": "A goblin camp that raids the village",
+   "note": "A few goblins with simple rules come now and then to steal food and fight. Villagers defend themselves with the actions they already have. Goblins react as slowly as a villager thinks, so they get no free hits.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 133,
+   "status": "later",
+   "area": "Minds",
+   "title": "Villagers write their own small routines",
+   "note": "While thinking things over, a villager could write down a rule for themselves, such as what to do when raiders come, and follow it at once without thinking first. To be designed together.",
    "stage": 3,
    "updated": "2026-12-29"
   }

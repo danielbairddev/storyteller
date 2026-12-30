@@ -225,12 +225,11 @@ class Kin:
             p.bed = None
             self.give_bed(p, t, "baby's cradle" if p.infant else None)
 
-    def housing(self, t):
-        """Couples living under someone else's roof, and crowded houses, get a place of their own when there is one."""
+    def wanting_homes(self):
+        """Who needs a place of their own, the most pressing first: couples who live apart, couples under somebody else's roof, and crowded houses."""
         lives = {}
         for p in self.alive():
             lives.setdefault(p.home, []).append(p)
-        ready = [b for b in self.buildings if b["kind"] in self.HOMES and b["p"] >= 1 and b["id"] not in lives]
         need = []
         for h, folk in lives.items():
             if self.drive and self.buildings[h]["kind"] not in self.HOMES:  # settlers without a roof have to build one themselves
@@ -246,6 +245,26 @@ class Kin:
                 need.append((2, [max((p for p in grown if not p.partner), key=lambda p: p.age, default=grown[-1])]))
             if self.buildings[h]["kind"] == "shelter":
                 need.append((1, folk))
+        return lives, need
+
+    def cramped(self, p):
+        """Said to somebody whose home is too small, as long as no house stands empty."""
+        lives, need = self.wanting_homes()
+        if p.child or p not in lives.get(p.home, ()) or not any(p in group for _, group in need) and not (len(lives[p.home]) > 7 and self.buildings[p.home]["kind"] in self.HOMES) or any(b["kind"] in self.HOMES and b["p"] >= 1 and b["id"] not in lives for b in self.buildings):
+            return ""
+        q = self.by_id(p.partner) if p.partner else None
+        if q and q.home != p.home and q.alive:
+            return f" You and {q.name} live in separate homes, and no house stands empty."
+        if len(lives[p.home]) > 7:
+            return f" That is {len(lives[p.home])} people under one roof, and no house stands empty."
+        if self.buildings[p.home]["kind"] == "shelter":
+            return " Your home is only a shelter, and no house stands empty."
+        return f" You and {q.name} have no home of your own, and no house stands empty." if q else ""
+
+    def housing(self, t):
+        """Couples living under someone else's roof, and crowded houses, get a place of their own when there is one."""
+        lives, need = self.wanting_homes()
+        ready = [b for b in self.buildings if b["kind"] in self.HOMES and b["p"] >= 1 and b["id"] not in lives]
         for _, group in sorted(need, key=lambda n: (n[0], n[1][0].id)):
             if ready:
                 b = ready.pop(0)

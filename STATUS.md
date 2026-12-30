@@ -2,24 +2,21 @@
 
 Made from `viewer/tracker.json` by `python3 status.py`, so change the tracker and not this file. "You" means whoever is playing.
 
-## Being worked on (12)
+## Being worked on (9)
 
 Built or half built, and not proven yet.
 
 - **Qwen in the driver's seat: villagers choose every action themselves** (Minds, #56): Works in live worlds and new seasons: villagers over four choose every action from what they see, hear and remember. The very young, the ill and people on arrival day still follow simple rules. Not yet run for a whole season with Qwen.
 - **Pick a fight with someone who fights back** (Minds, #58): Works in the scripted test case. In the first tries with Qwen, one villager begged and held the attacker back but never hit back.
 - **Fork the timeline: jump into a recording at any moment, hop out, and carry on from there** (Player, #49): Works: jump in from a recording's latest save, leave, and let the season carry on from there. Missing: picking any moment in seasons started before today, and switching timelines in the viewer.
-- **Tell your character what to do, and Qwen plans it** (Player, #74): Write "get food from the granary" and press Do it. Steps show as they happen, using only what your character knows. Walking takes back control. Works with canned replies; not yet tried with Qwen, which was offline.
-- **Villagers forget what they were just asked** (Minds, #95): Better, not solved. The one sent now nearly always finds the person. Passing on the message mostly works, but they often forget to cross it off. Bringing somebody back to the square worked in only 3 of the last 10 tries. When a hall is asked for, a good part of it got built in all of the last 4 tries, but rarely with three people helping.
-- **Goals that villagers set, change and give up** (Minds, #96): Everybody keeps up to four goals and sees them with every decision, so a chat no longer makes them forget an errand. They can finish or drop a goal whenever they like. Starts in your world after a restart.
+- **Villagers forget what they were just asked** (Minds, #95): Better, not solved. Whoever is stopped on an errand is now told why they had set out, and that they haven't passed it on yet. Passing on a message worked in 3 of 3 tries. Bringing somebody back to the square is still hard: 1 of the last 3.
 - **Overpowering, tying up, locking up or killing somebody** (Player, #101): Somebody hurt or outnumbered can be held, tied up, led away and locked in a jail, or killed as a decision of its own. The same rules hold for you, with buttons above the chat, and nobody is stuck for ever. In the last three tries, Qwen's villagers locked up the attacker twice.
 - **Villagers see the real land around them** (Minds, #102): They are told what lies in each direction, which buildings, plants and animals they can see and how far away, and which places they know. They can walk to any of it. Try it in your world.
 - **Lasting memory: what happened and what they learned** (Minds, #103): When a dozen older things have piled up, Qwen boils them down to a few lines that stay with that person. Click somebody and open Mind to read them. In the test case, all three tries refused bread to somebody who had stolen it two days before.
 - **Reputations: what people say about each other** (Minds, #104): Everybody remembers what others did in front of them and what they were told about it, with who said it. In 3 of 4 tries with Qwen, somebody was turned away over something the other had only heard about. People rarely bring it up by themselves: 1 of 4 did when asked for news.
-- **Start a village in an empty field** (Tests, #112): Eight people, a fire, a pile of supplies and a leader. Do they build houses and sow a field by themselves?
-- **Fairer situations in the test cases** (Tests, #121): Some tests fail because nobody has a reason to do what the test waits for, such as a fight that gets talked down. Each failed one is being looked at.
+- **A goblin camp that raids the village** (World, #132): A few goblins with simple rules come now and then to steal food and fight. Villagers defend themselves with the actions they already have. Goblins react as slowly as a villager thinks, so they get no free hits.
 
-## Known problems (15)
+## Known problems (14)
 
 Good places to help.
 
@@ -37,7 +34,6 @@ Good places to help.
 - **People talk more than they do** (Minds, #78): Still true with Qwen: 54 of 90 decisions in a one-minute test were to say something. When somebody shouts, others pile on and repeat each other.
 - **People think a building is finished too early** (Minds, #120): Some say it is done when only the floor is laid.
 - **"Call everyone together" proves little** (Tests, #126): It passes easily, so it says little about whether villagers can be won over. It needs a harder version.
-- **Villagers aren't told when a home is crowded** (Minds, #131): Houses used to get marked out for couples and full homes without anyone deciding it. That has stopped, but nobody hears about the need yet, so they may not build enough homes.
 
 ## Next (11)
 
@@ -55,7 +51,7 @@ Agreed, not started.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
 - **Combat beyond fists** (World, #87): Today people can hit, hold each other back and run away. Missing: weapons, armour, blocking, wounds that heal slowly, and fighting side by side. Not yet tried with Qwen.
 
-## Later (8)
+## Later (7)
 
 - **Hundreds of people or more** (Engine, #16): Shared routes, cheaper eyesight for routine work, and higher daily limits on talks.
 - **Let unrelated people run ahead separately** (Qwen, #17): Fills more slots than finishing each day together.
@@ -63,8 +59,7 @@ Agreed, not started.
 - **Layered people and equipment** (Art, #21): Bodies, clothes, armour and tools drawn separately. Elf, dwarf and orc art waits for this; they are tinted humans until then.
 - **Missing pictures** (Art, #22): Later buildings (sheet 10), workshop furniture (sheet 17) and four ruins.
 - **Send positions, weather and animals to the TV** (TV viewer, #23): Offered to the TV viewer's Claude. You decide.
-- **Typing directs your character, /say speaks** (Player, #107): By default what you type is what your character should do. /say speaks exact words. An option keeps them from speaking on their own, so you direct the actions and choose the words yourself.
-- **Move the chat box to the side** (Player, #108): It sits in the bottom middle of the screen and covers a lot of the world.
+- **Villagers write their own small routines** (Minds, #133): While thinking things over, a villager could write down a rule for themselves, such as what to do when raiders come, and follow it at once without thinking first. To be designed together.
 
 ## Waiting for the owner (7)
 
@@ -78,7 +73,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (78)
+## Built (85)
 
 - **People who see something react on the spot** (Minds, #59)
 - **Season with Qwen: alderford3** (Recording, #48)
@@ -119,6 +114,7 @@ These work, and wait for the owner to try them or decide something.
 - **Public repository without anything private** (Project, #71)
 - **The chat stays where you scrolled** (Player, #72)
 - **Choose your own pace: free, or tied to village time** (Player, #73)
+- **Tell your character what to do, and Qwen plans it** (Player, #74)
 - **Walk in as a god, for testing** (Player, #75)
 - **/shout and /whisper** (Player, #76)
 - **The village no longer hangs while people decide** (Qwen, #77)
@@ -134,15 +130,19 @@ These work, and wait for the owner to try them or decide something.
 - **Stop going over the same memory** (Minds, #91)
 - **Everybody showed as asleep in Qwen test cases** (Tests, #92)
 - **People gave up on somebody who was walking towards them** (Engine, #93)
+- **Goals that villagers set, change and give up** (Minds, #96)
 - **See what Qwen was told, and what it wasn't** (Viewer, #97)
 - **Qwen was told only 8 of up to 60 memories** (Minds, #98)
 - **Everybody ran off to build** (Minds, #99)
 - **Going to look for somebody led back to the square** (Minds, #100)
 - **Everybody was told about the bare fields** (Minds, #105)
 - **Test page hides checks with nothing to watch** (Tools, #106)
+- **Typing directs your character, /say speaks** (Player, #107)
+- **Move the chat box to the side** (Player, #108)
 - **The bigger Qwen points at where a test failed** (Tests, #109)
 - **Villagers design what they build, block by block** (World, #110)
 - **Villagers pick the exact tree, plot or part of a building** (Minds, #111)
+- **Start a village in an empty field** (Tests, #112)
 - **Bystanders in test cases answer when spoken to** (Tests, #113)
 - **Show which tests are being rerun** (Tests, #114)
 - **Villagers no longer miss what is said while they think** (Minds, #115)
@@ -150,6 +150,7 @@ These work, and wait for the owner to try them or decide something.
 - **A fresh village with one button** (Tests, #117)
 - **Two crashes in the live village** (Minds, #118)
 - **Rooms go where the villagers want them** (Minds, #119)
+- **Fairer situations in the test cases** (Tests, #121)
 - **Standing next to somebody idle no longer eats an hour** (Minds, #122)
 - **A bench by the well is a bench** (World, #123)
 - **People who are away are no longer called dead** (Minds, #124)
@@ -158,3 +159,4 @@ These work, and wait for the owner to try them or decide something.
 - **A garden is no longer turned into a cottage** (World, #128)
 - **Nobody hits first and gets tied up afterwards** (Minds, #129)
 - **Every action takes at least a moment** (Minds, #130)
+- **Villagers know when a home is crowded** (Minds, #131)

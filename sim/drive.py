@@ -68,7 +68,7 @@ What the choices for "do" mean:
 - go: walk somewhere, or look for somebody. "what" is anything you can see or know the way to, or a direction and how far, such as "the forest to the north" or "30 steps east". "who" is the person you are looking for
 - farm, forage, fish, hunt, wood, craft, watch, explore: do that work. "what" says exactly what you work on. Every tree, bush and plot has its own number: name the ones you want, in your order, with its kind and number, and for a plot what to do there. With null you take whatever is closest. The food you forage, fish or hunt goes into what you carry, and the others only get to eat it if you put it in the granary or give it to them. With craft, "what" can be a basket or a backpack, which lets you carry more. try: follow up something odd you noticed
 - build: work on something that is being built, or start something new. "what" says what it is and where it goes. It can be anything made of walls, floors and furniture, a room added to a building that stands, or one of these: @BUILD@. Whoever starts it decides its size, shape and materials, and is asked about that next. For something half done, "what" is its name and number. Every missing block has a number too: add the ones you want to put up, in your order, by part and number, or leave them out and take whatever comes next. Nobody says such numbers aloud. Anyone may start one, for any reason. Big ones need many hands, so get others to join
-- use: do something with a thing close to you, or one you name in "what". To write something down for others to read, put it after a colon: "notice board: meeting at the fire"
+- use: do something with a thing close to you, or one you name in "what". To write something down for others to read, write "notice board", a colon and then the words
 - eat: sit down to a proper meal, for the company or because you are hungry. rest: sit or lie down where you are. play: have fun
 - give: hand "who" something you carry. take: load up from the granary to carry with you. put: leave what you carry in the granary. For these "what" says what and how much, such as "two days of food" or "firewood", and "at home" if you mean your own shelves. count: see how full the granary is. teach: teach "who"
 - court: ask "who" to share a home and a life with you, in the words of "what". accept: say yes to somebody who asked you that
@@ -456,13 +456,19 @@ class Drive(Goals, Force, Lay, Digest, Repute, Design, Labels):
         if c["do"] != "say":
             self.answered(p, p.t)
             if L.held:
-                self.jot(L, p.t, f"You left off {self.short(L.held['why'])}.")
+                self.jot(L, p.t, f"You left off {self.short(L.held['why'])} before it was done.{self.reason(L.held)}")
                 self.drop(L)
         if not self.host and c["do"] in LASTING and self.sunrise + 24 - p.t < .5:  # it is nearly a new day, and they start on it then
             L.choice, L.until, L.done = c, self.sunrise + 24 + c["hours"], True
             return
         L.doing, L.gen = c["do"], self.set_out(p, L, c)
         self.turn_at(p, L)
+
+    @staticmethod
+    def reason(h):
+        """Why they had set out on what was broken off, in their own thoughts. Without it an errand is soon only a walk to somewhere."""
+        c = h.get("choice")
+        return f" What you thought when you set out: \"{c['thought']}\"" if c and c.get("thought") and c["do"] not in ("rest", "play") else ""
 
     def drop(self, L):
         if L.held:
@@ -596,7 +602,7 @@ class Drive(Goals, Force, Lay, Digest, Repute, Design, Labels):
         out = [f"YOU ARE {p.name}, {p.age}, {'girl' if p.child and p.sex == 'f' else 'boy' if p.child else 'woman' if p.sex == 'f' else 'man'}, {job}.{'' if p.race == 'human' else f' You are an {p.race}.' if p.race[0] in 'eo' else f' You are a {p.race}.'}{f' You are {p.nature}.' if p.nature else ''}"]
         fam = ([f"{names[p.partner]} ({'husband' if self.by_id(p.partner).sex == 'm' else 'wife'})"] if p.partner else []) + [f"{names[i]} (parent)" for i in p.parents if self.by_id(i).alive] + [f"{q.name} (your child, {q.age})" for q in self.alive() if p.id in q.parents]
         house = [q.name for q in self.alive() if q.home == p.home and q is not p]
-        out.append(f"Family: {', '.join(fam) or 'none living'}. You live with {', '.join(house) or 'nobody'}.")
+        out.append(f"Family: {', '.join(fam) or 'none living'}. You live with {', '.join(house) or 'nobody'}.{self.cramped(p)}")
         if p.story:
             out.append(f"Your life: {p.story}")
         if p.want:
@@ -735,7 +741,7 @@ class Drive(Goals, Force, Lay, Digest, Repute, Design, Labels):
         if just:
             out.append("JUST NOW:\n" + "\n".join(f"- {w}" for w in just))
         if L.held:
-            out.append(f"You were in the middle of {self.short(L.held['why'])}.")
+            out.append(f"You were in the middle of {self.short(L.held['why'])}.{self.reason(L.held)}")
         if L.offer:
             out.append(f"{self.by_id(L.offer).name} has asked you to share a home and a life, and is waiting for an answer.")
         out.append(self.aims_of(p, t, list(dict.fromkeys(m[1] for w in just if (m := re.match(r"(\w+) (?:quietly )?(?:says|shouts) to (?:you|everyone):", w))))))
@@ -1145,7 +1151,8 @@ class Drive(Goals, Force, Lay, Digest, Repute, Design, Labels):
     def meant(self, p, c, to):
         """What they came for, since a small model forgets it on the way."""
         why = next((g["what"] for g in reversed(p.goals) if to.name in g["what"]), "") or c["aim"]
-        return f" You came because you meant to: {why.rstrip('.')}." if why and len(why) > 6 else ""
+        why = f" You came because you meant to: {why.rstrip('.')}." if why and len(why) > 6 else ""
+        return why + (f" What you thought when you set out: \"{c['thought']}\" You haven't said anything to {to.name} yet." if c.get("thought") else "")
 
     def act_go(self, p, L, c, who, end):
         name = re.sub(r"^(to|at|by|in) (?=\w)", "", c["what"] or c["who"] or "home")
