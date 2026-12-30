@@ -667,6 +667,29 @@ def names():
     return bad
 
 
+def rooms():
+    """Whoever adds a room decides which building it goes on, and on which side."""
+    from design import read
+    v, bad = Village(5, talks=0, choices=0, strangers=False), []
+    v.drive, v.taken, v.claimed = True, set(), set()
+    p = next(p for p in v.people if p.name == "Cob")
+    ask = {"shape": "box", "wide": 6, "deep": 5, "walls": "timber", "floor": "planks", "roof": "thatch", "doors": [], "windows": [], "inside": []}
+    tried = 0
+    for b in v.can_grow():
+        for side in ("north", "south"):
+            no, new = v.plan_site(p, "a kitchen")
+            v.start_site(p, new, read("room")({**ask, "building": f"{b['kind']} {b['id']}", "side": side}))
+            n = v.buildings[-1]
+            tried += 1
+            if n.get("of") != b["id"]:
+                bad.append(f"asked for {b['kind']} {b['id']}, got building {n.get('of')}")
+            elif n.get("changed") is None and f"on the {side} side" not in n["text"]:
+                bad.append(f"asked for the {side} side, got {n['text']}, and nobody is told")
+            v.buildings.remove(n)
+            p.site = None
+    return bad if tried > 3 else [*bad, "there were no buildings to try it on"]
+
+
 def midnight():
     """In a live world somebody dies shortly before midnight, while it was still their turn. The next day begins all the same."""
     v = LiveVillage(5, strangers=False)
@@ -1013,7 +1036,7 @@ def force_rules():
     return bad
 
 
-PLAIN = {"midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
+PLAIN = {"rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
 
 
 def run_one(id, real=False):

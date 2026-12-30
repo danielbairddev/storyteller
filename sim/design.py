@@ -5,6 +5,7 @@ import math
 import re
 
 from goals import text
+from lay import way
 from structures import SMALL, THINGS, one
 from world import BRIDGE, DEEP, FIELD, SHALLOW
 
@@ -23,7 +24,7 @@ INSIDE = f"""- The outer blocks are the walls, so 7 by 6 leaves 5 by 4 inside. A
 - Things you can put in it: {', '.join(THINGS)}. A place is the middle, a side such as north, or a corner such as south-east."""
 SYSTEMS = {
     "house": HEAD + INSIDE + "\n- Rooms are built on to a side of it, with a door between. Only add one if there is a use for it." + TAIL + '"name": what kind of thing it is, 1 to 3 words, ' + ROOM + ', "rooms": [up to 3, each {"for": what it is for, "side": "north", "south", "east" or "west", "wide": steps, "deep": steps, "walls": as above, "inside": [as above]}]}',
-    "room": HEAD + INSIDE + "\n- It is built on to a building that already stands, with a door between." + TAIL + ROOM + ', "side": the side of the building it goes on}',
+    "room": HEAD + INSIDE + "\n- It is built on to a building that already stands, with a door between. You choose which one." + TAIL + '"building": the number of the building it goes on, ' + ROOM + ', "side": the side of the building it goes on}',
     "bridge": HEAD + "- Whatever it is like, it reaches from bank to bank. It can be straight or slanted, narrow or wide, and it can have places to stand along the way." + TAIL
     + '"wide": steps from rail to rail, 1 to 5, "slant": how many steps further north (below 0) or south (above 0) it ends on the other bank, -8 to 8, "rails": true or false, "places": [up to 3, each {"for": what it is for, "at": "start", "middle" or "end", "side": "north" or "south", "wide": steps, "deep": steps, "things": [any of "bench", "lantern", "barrel"]}]}',
     "line": HEAD + "- It is laid in straight stretches, one after the other. Each one goes on where the last one ended." + TAIL + '"of": "fence", "timber" or "stone", "stretches": [up to 8, each {"way": "north", "south", "east" or "west", "steps": how many}], "gate": true or false}',
@@ -91,6 +92,7 @@ def read(form):
             out |= part(d)
             out["name"] = re.sub(r"^(the |a |an |my |our |\w+['’]s )+", "", (text(d.get("name"), 30) or "").lower()).strip(" .\"'")
             out["side"] = pick(d.get("side"), SIDES)
+            out["building"] = int(m[0]) if (m := re.search(r"\d+", str(d.get("building")))) else None
             out["rooms"] = [{**part(r, out), "for": text(r.get("for"), 40) or "room", "side": pick(r.get("side"), SIDES, "east")} for r in many(d.get("rooms"))[:3] if isinstance(r, dict) and "wide" in r] if form == "house" else []
         elif form == "bridge":
             if "wide" not in d:
@@ -255,9 +257,21 @@ class Design:
                f"WHAT YOU ARE ABOUT TO BUILD: {one(kind) if kind else words}. Your words for it were: \"{words}\"."]
         if form == "bridge" and where:
             out.append(f"The river is about {self.bridge_at(int(where[1]))[1]} steps wide there, and runs from north to south.")
+        if form == "room":
+            up = sorted(self.can_grow(), key=lambda b: self.how_near(p, b))[:8]
+            out.append("BUILDINGS IT COULD GO ON: " + ", ".join(f"{'your home, ' if b['id'] == p.home else ''}{b['kind']} {b['id']} ({round(self.how_near(p, b))} steps {way(b['x'] + b['w'] / 2 - p.x, b['y'] + b['d'] / 2 - p.y)})" for b in up) + ".")
         if form in ("house", "room", "bridge", "line"):
             out.append(f"There is timber for about {int(self.wood)} blocks of wall. For comparison: a plain cottage of 9 by 7 steps takes one person around 35 hours, or four people 9. A hall of 12 by 10 takes one person around 70 hours. There are no nights here, but nobody works for more than a few hours at a stretch.")
         return SYSTEMS[form], "\n".join(q for q in out if q) + self.ref() + "\nKIND:design", "none", read(form)
+
+    def can_grow(self):
+        """The buildings that a room can be added to."""
+        roofed = lambda b: any((x, y) in self.roof for x in range(b["x"], b["x"] + b["w"]) for y in range(b["y"], b["y"] + b["d"]))
+        return [b for b in self.buildings if b["p"] >= 1 and b["kind"] not in SMALL and b.get("of") is None and roofed(b)]
+
+    @staticmethod
+    def how_near(p, b):
+        return math.hypot(b["x"] + b["w"] / 2 - p.x, b["y"] + b["d"] / 2 - p.y)
 
     def ask_for_plan(self, job, box):
         try:

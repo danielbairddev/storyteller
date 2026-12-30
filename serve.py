@@ -1,5 +1,5 @@
 """Serves the viewer on this Mac only.  python3 serve.py  then open http://localhost:8420"""
-import json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+import json, os, re, signal, subprocess, sys, time, urllib.parse, urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -27,6 +27,27 @@ def live_world():
             return json.load(r)
     except (OSError, ValueError):
         return None
+
+
+def close_world():
+    """Close the live world, even one that is stuck. Returns it if it is still there afterwards."""
+    live = live_world()
+    if not live:
+        return None
+    try:
+        urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8421/live/quit", b"{}"), timeout=3).read()
+    except OSError:
+        pass
+    for n in range(20):
+        time.sleep(.25)
+        if not live_world():
+            return None
+        if n == 10 and live.get("pid"):
+            try:
+                os.kill(live["pid"], signal.SIGTERM)
+            except OSError:
+                pass
+    return live
 
 
 def my_world():
@@ -164,7 +185,17 @@ class Handler(SimpleHTTPRequestHandler):
                     TELLERS[run] = subprocess.Popen([sys.executable, os.path.join(ROOT, "sim", "story.py"), "--name", run, "--once"], stdout=log, stderr=log)
             return self.reply(teller(run))
         live = live_world()
-        if self.path == "/api/world":
+        if self.path == "/api/world" and d.get("fresh"):  # the old world stays among the recordings
+            run = my_world()
+            try:
+                seed = json.load(open(os.path.join(base, run, "manifest.json")))["seed"]
+            except (OSError, ValueError, KeyError, TypeError):
+                seed = 27
+            live = close_world()
+            if live:
+                return self.reply({"error": "The old world doesn't want to close."}, 500)
+            args = ["--fresh", str(seed)]
+        elif self.path == "/api/world":
             run = my_world()
             if not run and not live:
                 return self.reply({"error": "There is no world yet. Start one with: python3 sim/run.py --days 2 --minds qwen --name first"}, 400)
@@ -177,12 +208,7 @@ class Handler(SimpleHTTPRequestHandler):
             if live and not d.get("switch"):
                 return self.reply({"open": live.get("name"), "error": "Another world is open. It goes back to its last midnight if you switch now."}, 409)
             if live:
-                try:
-                    urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8421/live/quit", b"{}"), timeout=3).read()
-                except OSError:
-                    pass
-                time.sleep(1)
-                live = live_world()
+                live = close_world()
             args = ["--copy", run, "--day", str(day)]
         if not live:
             log = open(os.path.join(base, ".live.log"), "w")

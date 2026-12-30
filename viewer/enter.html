@@ -1,13 +1,19 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><title>Alderford</title><meta name="viewport" content="width=device-width">
-<style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;background:#1c211b;color:#ece7d8;font:16px/1.5 "Avenir Next",system-ui,sans-serif;text-align:center}h1{margin:0;font-size:30px}p{margin:0;color:#b9b6a6;max-width:44ch}a{color:#d9b25a}</style>
-<h1>Alderford</h1><p id="say" role="status">Opening the village</p><p><a href="/?run=">Look back at recordings</a></p>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;background:#1c211b;color:#ece7d8;font:16px/1.5 "Avenir Next",system-ui,sans-serif;text-align:center}h1{margin:0;font-size:30px}p{margin:0;color:#b9b6a6;max-width:44ch}a{color:#d9b25a}button{font:inherit;padding:8px 16px;border-radius:7px;border:1px solid #4a5347;background:#2c332a;color:inherit;cursor:pointer}</style>
+<h1>Alderford</h1><p id="say" role="status">Opening the village</p><button id="go" hidden>Start a fresh village</button><p><a href="/?run=">Look back at recordings</a></p>
 <script type="module">
-const say = document.getElementById("say");
+const say = document.getElementById("say"), go = document.getElementById("go"), fresh = location.hash === "#fresh";
 // The server may be restarting, so keep trying instead of leaving an empty page behind.
-for (let n = 0; ; n++) {
-  try { const r = await fetch("/api/world", { method: "POST", body: "{}" }), d = await r.json(); if (!r.ok) { say.textContent = d.error; break; } location.replace("http://localhost:8421/play"); break; }
-  catch { say.textContent = n < 20 ? "The server isn't answering yet. Trying again." : "The server still isn't answering. It is started with: python3 serve.py"; await new Promise(r => setTimeout(r, 1500)); }
+async function open() {
+  go.hidden = true; say.textContent = fresh ? "Starting a fresh village. The old one stays among the recordings." : "Opening the village";
+  for (let n = 0; ; n++) {
+    try { const r = await fetch("/api/world", { method: "POST", body: JSON.stringify({ fresh }) }), d = await r.json(); if (!r.ok) { say.textContent = d.error; break; } location.replace("http://localhost:8421/play"); break; }
+    catch { say.textContent = n < 20 ? "The server isn't answering yet. Trying again." : "The server still isn't answering. It is started with: python3 serve.py"; await new Promise(r => setTimeout(r, 1500)); }
+  }
 }
+// Only a click in the village itself starts over at once. Anybody who gets here by a link or a reload is asked first.
+if (fresh) history.replaceState(null, "", "/");
+if (fresh && !/^http:\/\/localhost:8421\//.test(document.referrer)) { say.textContent = "Start again on day 1 with the same people, all healthy? The old village stays among the recordings."; go.hidden = false; go.onclick = open; } else open();
 </script>
 </html>

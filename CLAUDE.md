@@ -23,7 +23,8 @@ A viewer on the desktop's TV shows the village live by reading our requests to Q
 
 ## Live worlds
 
-- `sim/live.py` (port 8421) runs a copy of a recording against a clock, with the user inside it (`sim/player.py`). Before restarting or stopping it, check that nobody is playing: `lsof -nP -iTCP:8421`.
+- `sim/live.py` (port 8421) runs a copy of a recording against a clock, with the user inside it (`sim/player.py`). It may be restarted for development at any time, even while the user is in it. Stop it with `POST /live/quit`.
+- `--fresh 27` starts a new village on day 1. The button "Fresh village" does the same and keeps the old one.
 - http://localhost:8420 opens the world named in `recordings/.world`. That is the user's own. Never test in it: copy a recording under a name starting with `test-`, on another port, with `--behind`.
 - `sim/drive.py` lets villagers choose every action (`KIND:act`). `--rules` brings back the old routine in `run.py` and `live.py`.
 - `python3 sim/scenes.py` runs the test cases in a few seconds. Run it after every change to the engine, and add a scene for every new behaviour. `--real` lets Qwen decide; it refuses while somebody is playing.

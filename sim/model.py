@@ -273,6 +273,7 @@ def fake(system, prompt, effort):
          "chapter": {"title": "(canned) The season", "text": "(canned) A lot changed, and a lot didn't."}, "cast": {"now": "(canned) Busy, and a bit worried."},
          "decide": {"thought": "(canned) Something must be done.", "do": ["forage", "talk", "gather", "hoard", "give", "explore", "nothing", "teach", "court", "try", "try"][n % 11], "who": ["Osric", "Edda", "Cob", "Edric", "Sunniva", "Kestrel", "Tyra"][n % 7], "about": "(canned) food", "days": 3, "remember": "(canned) I made up my mind."},
          "digest": {"story": re.findall(r"^- \(.*? ago\) (.*)$", prompt, re.M)[:2], "learned": ["(canned) The river is close."]},
+         "design": {"thought": "(canned) Plain and sturdy.", "name": "shed", "shape": "box", "wide": 6, "deep": 5, "walls": "timber", "floor": "planks", "roof": "thatch", "doors": ["south"], "windows": [], "inside": ["bench, north"], "rooms": [], "rails": True, "slant": 0, "crop": "wheat"},
          "year": {"thought": "(canned) The days turn.", "story": "(canned) A life so far.", "want": "(canned) peace", "do": "fish", "days": 4, "remember": "(canned) I looked back."}}[kind]
     return "```json\n" + json.dumps(d) + "\n```", 60
 

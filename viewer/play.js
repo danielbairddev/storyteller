@@ -192,6 +192,7 @@ const live = {
     $("plan").onclick = e => { const k = e.target.dataset.plan; if (k === "stop") act("halt"); else if (k) { planOff = $("plan").dataset.id; $("plan").hidden = true; } }; $("tied").onclick = () => { $("tied").blur(); pace(!tied); }; pace(tied);
     $("bye").onclick = () => { act("bye"); $("say").blur(); }; $("sleep").onclick = () => act("sleep"); $("pspeed").onclick = e => e.target.dataset.speed && act("speed", { speed: +e.target.dataset.speed });
     $("myeyes").onclick = () => { $("myeyes").textContent = `Only what I see: ${A.eyes(!A.eyes()) ? "on" : "off"}`; }; $("spoil").onclick = () => { spoil = !spoil; A.all(spoil); document.body.classList.toggle("spoil", spoil); $("spoil").textContent = `Secrets: ${spoil ? "shown" : "hidden"}`; if (!spoil) tabs[0].click(); A.panel(true); };
+    $("fresh").onclick = e => { const b = e.currentTarget; if (b.dataset.sure) return location.assign("http://localhost:8420/#fresh"); b.dataset.sure = 1; b.textContent = "Really start again?"; setTimeout(() => { delete b.dataset.sure; b.textContent = "Fresh village"; }, 4000); };
     $("leave").onclick = () => { act("leave"); tell("You walked out. The village carries on, and you can come back whenever you like.", 12); };
     $("again").onclick = async e => { const b = e.target.closest("[data-back]"); if (b) { await act("join", { back: b.dataset.back }); document.activeElement?.blur(); } };
     $("recs").hidden = false; $("recs").onclick = () => { location.href = `http://localhost:8420/?run=${encodeURIComponent(M.name)}`; };

@@ -983,7 +983,7 @@
   },
   {
    "id": 110,
-   "status": "now",
+   "status": "built",
    "area": "World",
    "title": "Villagers design what they build, block by block",
    "note": "Whoever starts something decides its size, shape, materials, rooms and furniture: bridges, houses, fences, fields, or something on no list. The engine only checks that it can stand, be entered and be crossed.",
@@ -992,10 +992,10 @@
   },
   {
    "id": 111,
-   "status": "now",
+   "status": "built",
    "area": "Minds",
    "title": "Villagers pick the exact tree, plot or part of a building",
-   "note": "\"The pine 9 steps west\", \"weed the cabbages\", \"the north wall of the hall\". Afterwards they are told what they really did.",
+   "note": "They say which one they want, and are told afterwards what they really did.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -1028,7 +1028,7 @@
   },
   {
    "id": 115,
-   "status": "now",
+   "status": "built",
    "area": "Minds",
    "title": "Villagers no longer miss what is said while they think",
    "note": "If something happened while somebody was thinking, they were asked again, but the first message was then only listed as something from earlier. People on their way to talk to somebody else also ignored everyone. Both are fixed, and a test keeps interrupting somebody to check it.",
@@ -1037,10 +1037,55 @@
   },
   {
    "id": 116,
-   "status": "now",
+   "status": "built",
    "area": "Minds",
    "title": "Everything has its own number, and villagers pick by it",
-   "note": "\"Pine 412\", \"plot 7\", \"north wall, blocks 3 to 9\". Until now they chose in words and the code guessed which one they meant.",
+   "note": "In 206 choices to build, cut wood or farm, Qwen named the exact number 179 times. The rest mostly started something new. The right tree is now cut in 3 of 3 tries, it was 1 of 3.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 117,
+   "status": "built",
+   "area": "Tests",
+   "title": "A fresh village with one button",
+   "note": "\"Fresh village\" at the bottom of the village starts again on day 1 with the same people, all healthy. The old village stays among the recordings.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 118,
+   "status": "built",
+   "area": "Minds",
+   "title": "Two crashes in the live village",
+   "note": "The village stopped when somebody passed on a skill, or when somebody died shortly before midnight. Both are fixed and have a test.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 119,
+   "status": "built",
+   "area": "Minds",
+   "title": "Rooms go where the villagers want them",
+   "note": "My code used to move a new room to another side or another building without telling anybody. Now they choose the building, and a room that does not fit gets smaller.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 120,
+   "status": "weak",
+   "area": "Minds",
+   "title": "People think a building is finished too early",
+   "note": "Some say it is done when only the floor is laid.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 121,
+   "status": "now",
+   "area": "Tests",
+   "title": "Fairer situations in the test cases",
+   "note": "Some tests fail because nobody has a reason to do what the test waits for, such as a fight that gets talked down. Each failed one is being looked at.",
    "stage": 3,
    "updated": "2026-12-29"
   }

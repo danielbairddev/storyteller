@@ -505,7 +505,7 @@ class Page(Handler):
     def do_GET(self):
         path = self.path.split("?")[0]
         if path == "/live/info":
-            return self.reply({"name": self.host.name, "state": self.host.state, "origin": self.host.origin})
+            return self.reply({"name": self.host.name, "state": self.host.state, "origin": self.host.origin, "seed": self.host.v.seed, "pid": os.getpid()})
         if path == "/" and "run=" not in self.path:  # the front page belongs to serve.py. Here there is only the village itself
             self.send_response(302)
             self.send_header("Location", "/play")
@@ -564,9 +564,23 @@ def fork(source, name, day):
     return {"run": source, "day": v.day}
 
 
+def fresh(name, seed):
+    """A new village on its first day of spring: everybody healthy, the stores full and nothing remembered yet."""
+    out = os.path.join(RECORDINGS, name)
+    os.makedirs(out)
+    v = LiveVillage(seed)
+    v.drive, v.run, v.origin = True, name, None
+    record.write(os.path.join(out, "map.json"), record.map_of(v))
+    for f in record.LOGS:
+        open(os.path.join(out, f), "w").close()
+    record.write(os.path.join(out, "manifest.json"), {"name": name, "seed": seed, "chunks": 0, "chunkHours": 2 * DAY, "end": 0, "complete": False, "stopped": True, "yearDays": YEAR, "minds": "Qwen", "goal": 0, **record.describe(v)})
+    record.save(v, out, 0, 0, 2)
+
+
 def main():
     a = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=__doc__)
     a.add_argument("--copy", help="the recording to start from")
+    a.add_argument("--fresh", type=int, metavar="SEED", help="start a new village on its first day. The same number always gives the same people")
     a.add_argument("--day", type=int, help="start from the last save at or before this day")
     a.add_argument("--name", help="what to call the new timeline")
     a.add_argument("--minds", choices=list(KINDS), default="qwen")
@@ -574,6 +588,13 @@ def main():
     a.add_argument("--behind", action="store_true", help="for tests: only use Qwen's spare slots while somebody is playing elsewhere")
     a.add_argument("--port", type=int, default=PORT)
     a = a.parse_args()
+    if not a.name and a.fresh is not None:
+        i = 1
+        while os.path.exists(os.path.join(RECORDINGS, f"fresh{i}")):
+            i += 1
+        a.name = f"fresh{i}"
+    if a.fresh is not None and not os.path.exists(os.path.join(RECORDINGS, a.name)):
+        fresh(a.name, a.fresh)
     if not a.name:
         i = 1
         while os.path.exists(os.path.join(RECORDINGS, f"{a.copy}-visit{i}")):

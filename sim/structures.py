@@ -187,12 +187,12 @@ class Structures:
         host = None
         if form == "room":
             kind = re.search(STRUCTURES["room"]["words"], thing)[0].replace("rooms", "room").replace("extension", "room")
-            up = [b for b in self.buildings if b["p"] >= 1 and b["kind"] not in SMALL and b.get("of") is None]
+            up = self.can_grow()
             words = what.replace(kind, "", 1)
             named = [b for b in up if re.search(STRUCTURES[b["kind"]]["words"] if b["kind"] in STRUCTURES else re.escape(b["kind"]), words)]
             if re.search(r"\bmy\b|\bour\b|\bhome\b|\bhouse\b", words):
                 named = [self.buildings[p.home]] if self.buildings[p.home] in up else named
-            host = min(named or [b for b in up if math.hypot(b["x"] + b["w"] / 2 - p.x, b["y"] + b["d"] / 2 - p.y) < 14], key=lambda b: math.hypot(b["x"] + b["w"] / 2 - p.x, b["y"] + b["d"] / 2 - p.y), default=None)
+            host = min(named or up, key=lambda b: self.how_near(p, b), default=None)  # only if they don't choose one themselves
             if not host:
                 return "There is no finished building there to add it to.", None
         if kind and "thing" in STRUCTURES.get(kind, ()):
@@ -216,7 +216,8 @@ class Structures:
             kind = plan["name"]
         if plan and kind == "jail":  # it has to hold somebody
             plan = {**plan, "walls": plan["walls"] if plan["walls"] in ("stone", "timber") else "stone", "doors": plan["doors"][:1]}
-        b = self.put_down(kind, plan, p.t, at, new["host"]) if plan else None
+        host = next((b for b in self.can_grow() if plan and b["id"] == plan.get("building")), new["host"]) if form == "room" else new["host"]
+        b = self.put_down(kind, plan, p.t, at, host) if plan else None
         if not b and kind in STRUCTURES and form not in ("room", "field"):
             w, d = STRUCTURES[kind]["size"]
             b = self.lay_bridge(p.t, at) if kind == "bridge" else self.break_ground(kind, *new["room"], w, d, p.t) if new["room"] else self.lay_out(kind, p.t, beside=at)
