@@ -33,7 +33,7 @@ from labels import NEEDS, Labels, in_order
 from lay import DIRECTION, WAYS, Lay, way
 from mind import FEEL, OWN_SECRET, SEASONS, spoken, text
 from pack import ABOUT_FOOD
-from targets import Targets
+from targets import Targets, bare
 from structures import NAMES, STRUCTURES, form_of
 from repute import Repute
 from peoples import RACES, TONGUES, hears
@@ -1246,6 +1246,11 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
             return "There is no timber left to build with. Somebody has to cut wood first."
         return laid + (job == "wood" and self.why_not(only) or job == "farm" and self.why_no_plot(only) or f"You tried {doing}, but there was nothing you could do.")
 
+    def arrived(self, p, name):
+        """Where they are after a walk. A thing on the land or a building site isn't named by the place around it, so it is said that they reached it."""
+        at = self.place_name(p.x, p.y)
+        return f"You are standing at it now, {at}." if re.search(r"[a-z] \d+$", name) and bare(name) not in at else f"You are now {at}."
+
     def why_no_plot(self, only):
         """What was wrong with the plots somebody named, or with all of them if they named none."""
         if not self.fields:
@@ -1597,7 +1602,7 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
         if (at := self.wall_meant(p, name.lower())) and at[0]["p"] < 1:  # what there is to do here
             b, side, no = at
             return f"You are at {f'the {side} wall' if side else f'block {no}'} of the {b['kind']} now. The {b['kind']} is {round(b['p'] * 100)}% done, {self.how_far(b)}.{behind}"
-        return f"You walked {'' if name[0].isdigit() or name.split()[0].lower() in WAYS else 'to '}{name}. You are now {self.place_name(p.x, p.y)}.{behind}"
+        return f"You walked {'' if name[0].isdigit() or name.split()[0].lower() in WAYS else 'to '}{name}. {self.arrived(p, name)}{behind}"
 
     def act_rest(self, p, L, c, who, end):
         yield from self.stay(p, end if not self.captive(p, p.t) else min(end, p.t + 1), "rest", "Sitting down for a rest" if not self.captive(p, p.t) else "Waiting, " + self.plight(p, p.t))

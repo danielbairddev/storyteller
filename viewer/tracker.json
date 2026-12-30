@@ -1799,6 +1799,15 @@
    "note": "Whoever wanted to sow plots 5 to 40 gave up on all of them when somebody else was already at plot 5. Now they go on with the next free one, or hear that others are at all of them.",
    "stage": 4,
    "updated": "2026-12-30"
+  },
+  {
+   "id": 201,
+   "status": "built",
+   "area": "Decisions",
+   "title": "Seeing that a bush has no berries, and that they are already there",
+   "note": "Alder walked to the same berry bush five times while standing next to it, and nobody told him that bushes are bare in spring. People can now see that from a distance, and going where they already stand is turned down for bushes, trees and plots too. The goal case also got ten hours instead of three, because it ended before Alder could answer.",
+   "stage": 4,
+   "updated": "2026-12-30"
   }
  ]
 }

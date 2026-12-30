@@ -78,7 +78,7 @@ class Lay:
                 trees.append(f"{o['k']} {i + 1} ({spot(o['x'], o['y'])})")
             if (o["k"] in WORTH or o["k"] in self.ruin_xy) and o["k"] not in had:
                 had.add(o["k"])
-                things.append((d, f"{o['k']} {i + 1} ({spot(o['x'], o['y'])})" if o["k"] in BUSHES else f"{o['k']} {spot(o['x'], o['y'])}"))
+                things.append((d, f"{o['k']} {i + 1} ({spot(o['x'], o['y'])}{', no berries at this time of year' if o['k'] == 'berry bush' and self.season not in (1, 2) else ''})" if o["k"] in BUSHES else f"{o['k']} {spot(o['x'], o['y'])}"))
         herd = {}
         for a in self.animals:
             if a["alive"] and self.legs.get(a["id"]) and a["k"] in ("deer", "wolf", "bear", "boar"):

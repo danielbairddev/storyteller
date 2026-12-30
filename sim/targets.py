@@ -30,6 +30,8 @@ class Choices(dict):
     """The targets of every choice, together with what was already known not to work when they were asked."""
     at = frozenset()       # places they are standing at
     along = frozenset()    # people who are going along with them
+    stood = None           # where they stood
+    bare = False           # no berries on the bushes at this time of year
     metal = {}             # why something made of iron can't be made
     picked = frozenset()   # bushes, trees and ore somebody is at, or has seen to today
     sites = {}             # for each building site its blocks: {number: None if it is missing, or why nothing can be put there}
@@ -72,7 +74,7 @@ class Targets:
         if "join" in can:
             can.along = frozenset(w for w in can["join"] if self.goes_with(self.named(w), p))
             can["join"] = {w: r for w, r in can["join"].items() if w not in can.along}
-        can.picked = frozenset(self.taken)
+        can.picked, can.stood, can.bare = frozenset(self.taken), (p.x, p.y), self.season not in (1, 2)
         if "craft" in do:
             can.metal = {q: w for q in IRON if (w := self.no_metal(p, q))}
         can.sites = {b["id"]: self.block_state(b) for b in self.buildings if b["p"] < 1} if "build" in do else {}
@@ -192,7 +194,7 @@ class Targets:
             return self.told_as(p, k, out, ref, next(w for w, r in have.items() if r == ref), what)
         nums = [(q[1].replace("bushe", "bush").replace("mushroom", "mushrooms"), q[2]) for q in NUMBERED.finditer(named)]
         if nums and k in ("wood", "forage", "mine", "farm", "go"):
-            return self.by_number(p, k, word, out, nums, what, list_, can.picked)
+            return self.by_number(p, k, word, out, nums, what, list_, can)
         if k == "go":
             way = re.fullmatch(rf"(?:(\d+) ?(?:steps?)?,? ?(?:to the )?)?({'|'.join(sorted(WAYS, key=len, reverse=True))})(?:,? (\d+)(?: ?steps?)?)?", named)
             if way:
@@ -274,9 +276,9 @@ class Targets:
         left = [n for n, w in state.items() if w is None]
         return f"Nothing can be put there. {' '.join(f'Block {ranges(l, 6)}: {w}.' for w, l in why.items())} " + (f"These blocks of the {b['kind']} are free to work on: {ranges(sorted(left), 8)}." if left else f"Somebody is at work on every block the {b['kind']} still needs.")
 
-    def by_number(self, p, k, word, out, nums, what, list_, busy=frozenset()):
+    def by_number(self, p, k, word, out, nums, what, list_, can=None):
         """Trees, bushes, ore and plots. Each number has to belong to what they call it, and to fit the job."""
-        picked = []
+        picked, can = [], can or Choices()
         for kind, said in nums:
             for a, b in re.findall(r"(\d+)(?:\s*(?:to|-)\s*(\d+))?", said):
                 for n in range(int(a), min(int(b or a), int(a) + 300) + 1):
@@ -290,12 +292,17 @@ class Targets:
                     if o and self.changed.get(n - 1) in GONE:
                         return No(f"There is nothing left of {kind} {n}.{list_}")
                     picked.append((kind, n))
-        if k in ("forage", "wood") and picked and all(n - 1 in busy for _, n in picked):
+        if k in ("forage", "wood") and picked and all(n - 1 in can.picked for _, n in picked):
             return No(f"{' and '.join(f'{a} {n}' for a, n in picked[:3]).capitalize()} {'has' if len(picked) == 1 else 'have'} been seen to by somebody today, so there is nothing to get there now.{list_}")
         if not picked:
             return No(f"Name it by its number.{list_}")
+        if k == "forage" and can.bare and all(a == "berry bush" for a, _ in picked):
+            return No(f"There are no berries on the bushes at this time of year, only in summer and autumn.{list_}")
         if k == "go":
             kind, n = picked[0]
+            x, y = (self.fields if kind == "plot" else self.objects)[n - 1]["x"], (self.fields if kind == "plot" else self.objects)[n - 1]["y"]
+            if can.stood and math.dist(can.stood, (x, y)) < 2:
+                return No(f"You are there already: you are standing at {kind} {n}. Going there changes nothing. If you want to do something with it, choose that.")
             return {**out, "what": f"{kind} {n}", "ref": ["f", n - 1] if kind == "plot" else ["o", n - 1]}
         if k == "farm":
             ok = [n for _, n in picked if (s := self.fields[n - 1]["stage"]) in NEEDS and (s or self.season == 0)]

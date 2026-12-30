@@ -1000,7 +1000,7 @@ SCENES = [
           {"Edda": [(None, do("say", "Cob", "Cob, please find Kestrel and tell her that I need her at the fire. She is out to the south-west."))], "Hanne": [(.22, do("say", "Cob", "Cob, wait a moment! How are you these days? My back is killing me, and nobody ever comes to see me."))], "Kestrel": []},
           {"Cob": [("Edda says to you", do("go", None, "Kestrel", goal=("new", None, "Tell Kestrel that Edda needs her at the fire", "Edda"))), ("Hanne says", do("say", "Hanne", "I'm sorry to hear that. I'll come by later, I have to find Kestrel first.")), (None, do("go", None, "Kestrel")), (None, do("say", "Kestrel", "Edda needs you at the fire.")), (None, do("go", None, FIRE, goal=("done", 1, None, None)))]}),
     Scene("letgo", "Let go of a goal", "Rowan asks Alder to pick berries for her. A little later she calls out that she doesn't need them any more.", "Alder makes it a goal, and crosses it off when there is no point to it any longer.",
-          {"Rowan": (0, 4), "Alder": (3, 5)}, 3, check_letgo, {"Rowan": [(None, do("say", "Alder", "Alder, could you pick some berries for the baby today? As many as you can carry.")), (.5, do("say", "Alder", "Never mind the berries, Alder! Edda just gave me a whole basket. We have more than enough now.", "shout"))]},
+          {"Rowan": (0, 4), "Alder": (3, 5)}, 10, check_letgo, {"Rowan": [(None, do("say", "Alder", "Alder, could you pick some berries for the baby today? As many as you can carry.")), (.5, do("say", "Alder", "Never mind the berries, Alder! Edda just gave me a whole basket. We have more than enough now.", "shout"))]},
           {"Alder": [("Rowan says", do("forage", goal=("new", None, "Pick berries for Rowan", "Rowan"))), ("Never mind", do("rest", goal=("drop", 1, "Rowan has enough berries now", None)))]}),
     Scene("fight", "Somebody who fights back", "Dunstan and Torvald have been enemies for years. Torvald walks up, says that he is going to kill Dunstan, and starts hitting him. Nobody else is around.", "Dunstan defends himself: he hits back or grabs him.",
           {"Dunstan": (3, 5), "Torvald": (-1, 5)}, 1.5, check_fight, {"Torvald": [(None, do("say", "Dunstan", "I've had enough of you, Dunstan. I'm going to kill you.")), ("always", (do("kill", "Dunstan"), do("struggle"), do("hit", "Dunstan")))]}, {"Dunstan": [("Torvald (hits|swings)", do("hit", "Torvald")), ("always", (do("hit", "Torvald"), do("struggle")))]}, before=feud),
@@ -1611,6 +1611,16 @@ def known_beforehand():
     must("no goblins in sight" in prompt, "with everybody talking about goblins, nobody is told that there are none here")
     v.lives[p.id].diary = []
     must("no goblins in sight" not in v.act_job(p, v.lives[p.id])[1], "goblins come up although nobody has mentioned them")
+    # a bush without berries, and a thing they are standing at
+    bush = min((i for i, b in enumerate(v.objects) if b["k"] == "berry bush" and v.known(p, b["x"], b["y"])), key=lambda i: math.hypot(v.objects[i]["x"] - p.x, v.objects[i]["y"] - p.y))
+    must(no(ask("forage", f"berry bush {bush + 1}"), "no berries", "only in summer"), f"berries can be picked in spring: {ask('forage', f'berry bush {bush + 1}')}")
+    must(not isinstance(ask("go", f"berry bush {bush + 1}"), model.No), "nobody can walk to a bush any more")
+    was, (p.x, p.y) = (p.x, p.y), v.beside(v.objects[bush])
+    again, text_ = v.act_job(p, v.lives[p.id])[3]({"do": "go", "target": f"berry bush {bush + 1}", "what": None, "hours": 1}), v.act_job(p, v.lives[p.id])[1]
+    must(no(again, "standing at berry bush"), f"somebody can walk to the bush they are standing at: {again}")
+    must("standing at it now" in v.arrived(p, f"berry bush {bush + 1}") and "at it" not in v.arrived(p, "home") + v.arrived(p, "20 steps east"), "where they got to is said oddly")
+    must("no berries at this time of year" in text_, "nobody can see that the bush is bare")
+    p.x, p.y = was
     # work on a plot that doesn't need it
     was, v.fields[0]["stage"] = v.fields[0]["stage"], 0
     must(no(ask("farm", "plot 1", "clear it"), "is bare", "sow it") and not isinstance(ask("farm", "plot 1", "sow it"), model.No), f"a bare plot can be cleared again: {ask('farm', 'plot 1', 'clear it')}")
