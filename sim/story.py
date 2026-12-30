@@ -81,6 +81,8 @@ class Teller:
                 said = " / ".join(f"{nm(l['who'])}: {text(l['say'], 170)}" for l in r["lines"])
                 felt = " ".join(f"({nm(q['who'])} will remember: {text(q['remember'], 150)})" for q in r["after"])
                 out.append((r["t"], 7 if r["kind"] != "talk" else 6, f"{' and '.join(nm(i) for i in r['who'])} talk{' about ' + text(r['about'], 80) if r['about'] else ''}. {said} {felt}", r["at"]))
+            elif r["k"] == "thought" and r["kind"] == "looking back" and not r["do"]:
+                out.append((r["t"], 5, f"{nm(r['who'])} looks back: {text(r['thought'], 300)}", None))
             elif r["k"] == "thought" and r["do"]:
                 out.append((r["t"], 5, f"{nm(r['who'])} thinks: {text(r['thought'], 220)} Decides to {r['do']}{' ' + nm(r['with']) if r['with'] else ''}{': ' + text(r['about'], 80) if r['about'] else ''}.", None))
             elif r["k"] == "deed":

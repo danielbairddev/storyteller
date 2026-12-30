@@ -1236,14 +1236,16 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
         return " ".join(out)
 
     @staticmethod
-    def listed(q):
+    def listed(q, most=4):
         """2 oaks and a birch"""
         def some(k, n):
             if n == 1:
                 return f"{'an' if k[0] in 'aeio' else 'a'} {k}"
             head, of, rest = k.partition(" of ")
+            if head in ("sheep", "deer", "fish"):
+                return f"{n} {k}"
             return f"{n} {head[:-1] + 'ie' if head.endswith('rry') else head}{'es' if head.endswith(('sh', 'ch')) else 's'}{of}{rest}"
-        w = [some(k, n) for k, n in sorted(q.items(), key=lambda q: -q[1])[:4]]
+        w = [some(k, n) for k, n in sorted(q.items(), key=lambda q: -q[1])[:most]]
         return " and ".join(([", ".join(w[:-1])] if w[:-1] else []) + w[-1:])
 
     def act_on(self, p, L, c, who, end):

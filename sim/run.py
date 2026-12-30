@@ -74,6 +74,8 @@ def main():
             v.drop_plots()
         if a.floor:
             first_floor(v)
+    if model and v.level:  # also when it is carried on
+        model.words = v.local_words
     end = a.days if a.days else int(a.years * YEAR)
     end = -(-end // chunk) * chunk  # whole pieces only, so a later --resume lines up
     began, first = time.time(), v.day

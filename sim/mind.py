@@ -293,7 +293,7 @@ class Minds:
             out.append("Places you know of across the river: " + ", ".join(k + (f" (only heard of, from {names[q['by']]})" if q["by"] else "") for k, q in p.places.items()) + ".")
         homes, site = [b for b in self.buildings if b["p"] >= 1 and b["kind"] in ("long hut", "cottage", "stone cottage")], next((b for b in self.buildings if 0 < b["p"] < 1), None)
         sheep = sum(a["alive"] and a["k"] == "sheep" for a in self.animals)
-        out.append(f"THE VILLAGE: {len(homes)} timber, wattle or stone houses, one granary that is never locked and that everyone eats from, a workshop with a forge but no iron ore, a pen with {sheep} sheep, some chickens, a dog, a well, a fire in the middle, fields of wheat, roots and cabbages, woods, and a river with one old bridge."
+        out.append(self.standing_here() if self.drive else f"THE VILLAGE: {len(homes)} timber, wattle or stone houses, one granary that is never locked and that everyone eats from, a workshop with a forge but no iron ore, a pen with {sheep} sheep, some chickens, a dog, a well, a fire in the middle, fields of wheat, roots and cabbages, woods, and a river with one old bridge."
                    + (f" A {site['kind']} is being built out of timber." if site else " Nothing is being built now."))
         body = "ill" if p.ill else "very hungry" if p.hunger > 45 else "hungry" if p.hunger > 15 else "well fed"
         usual = (18, 14, 24, 14)[self.season]
@@ -304,6 +304,16 @@ class Minds:
         next_season = f"{SEASONS[(se + 1) % 4]} comes in {25 - d} days"
         out.append(f"NOW: day {d} of 24 of {SEASONS[se]}, {next_season}, {'' if self.nightless is not None else 'morning, ' if t % 24 < 11 else 'midday, ' if t % 24 < 14 else 'afternoon, ' if t % 24 < 18 else 'evening, '}{self.weather['sky']}, {self.weather['temp']} degrees. You are {body}. {st}")
         return "\n".join(x for x in out if x)
+
+    def standing_here(self):
+        """What there really is around the fire: finished buildings, what is being put up, animals and fields."""
+        x, y = self.fire
+        near = [b for b in self.buildings if b["kind"] != "nothing" and math.hypot(b["x"] + b["w"] / 2 - x, b["y"] + b["d"] / 2 - y) < 60]
+        all_of = lambda l: self.listed({k: l.count(k) for k in l}, 12) if l else ""
+        done, begun = (all_of([b["kind"] for b in near if ok(b["p"])]) for ok in (lambda n: n >= 1, lambda n: 0 < n < 1))
+        tame = [a["k"] for a in self.animals if a["alive"] and a["k"] in ("sheep", "chicken", "dog")]
+        land = f"{len(self.fields)} plots of field" if self.fields else "no fields yet"
+        return f"THE VILLAGE: {done or 'no buildings'}, {all_of(tame) + ', ' if tame else ''}{land}, and a fire in the middle." + (f" Being built: {begun}." if begun else " Nothing is being built now.")
 
     # ---- talk --------------------------------------------------------------------------
     def interrupt(self, p, t0, t1, why):
@@ -515,6 +525,11 @@ class Minds:
         plan, th = self.check_plan(d), text(d.get("thought"), 500)
         return {"thought": th, "plan": plan, "remember": text(d.get("remember"), 300), "story": text(d.get("story"), 900), "want": text(d.get("want"), 140)} if plan and th else None
 
+    def check_life(self, d):
+        """Looking back over their life when they decide for themselves what to do anyway (drive.py): nothing has to come of it."""
+        th, story = text(d.get("thought"), 500), text(d.get("story"), 900)
+        return {"thought": th, "plan": None, "remember": text(d.get("remember"), 300), "story": story, "want": text(d.get("want"), 140)} if th and story else None
+
     def set_plan(self, p, plan, t, why):
         if plan["do"] == "nothing" or plan["do"] == "count" and self.fresh_count(p) or plan.get("who") == p.id or p.child and plan["do"] not in ("talk", "explore", "forage") or plan["do"] == "try" and not p.clues:
             return
@@ -554,6 +569,11 @@ class Minds:
                          + '\nReply with JSON: {"thought": your private reasoning, 1-3 sentences; "do": one choice; "who": a name or null; "about": a few words; "days": 1-6; "remember": one sentence, third person with names, about what you decided}' + self.ref() + "\nKIND:decide", "low", self.check_choice))
             who.append((p, "choice", why))
         for p in back:
+            if self.drive:
+                jobs.append((SYSTEM, self.person_card(p, t) + "\n\nIt is quiet for once, and you look back over the last days."
+                             + '\nReply with JSON: {"thought": what is truly on your mind, 1-3 sentences; "story": your life so far retold in 3-5 sentences, third person, keeping what still matters and letting the rest go; "want": what you want most now, as a short phrase that completes "You want ..."; "remember": one sentence, third person, or null}' + self.ref() + "\nKIND:year", "high", self.check_life))
+                who.append((p, "looking back", ""))
+                continue
             jobs.append((SYSTEM, self.person_card(p, t) + f"\n\nIt is {'quiet for once' if self.nightless is not None else 'early and quiet'}, and you look back over the last {'days' if often < 24 else 'season'}. {self.menu(p)}"
                          + '\nReply with JSON: {"thought": what is truly on your mind, 1-3 sentences; "story": your life so far retold in 3-5 sentences, third person, keeping what still matters and letting the rest go; "want": what you want most now, as a short phrase that completes "You want ..."; "do": one choice for the coming days; "who": a name or null; "about": a few words; "days": 1-6; "remember": one sentence, third person}' + self.ref() + "\nKIND:year", "high", self.check_choice))
             who.append((p, "looking back", ""))
@@ -567,13 +587,15 @@ class Minds:
             if not got:
                 self.log.append({"k": "miss", "t": round(t, 2), "who": p.id})
                 continue
+            plan = got["plan"]
             if got["story"]:
                 p.story, p.want = got["story"], got["want"] or p.want
                 self.log.append({"k": "story", "t": round(t, 2), "who": p.id, "story": p.story, "want": p.want})
-            self.log.append({"k": "thought", "t": round(t, 2), "who": p.id, "kind": kind, "cause": why, "thought": got["thought"], "do": got["plan"]["do"], "with": got["plan"]["who"], "about": got["plan"]["about"]})
+            self.log.append({"k": "thought", "t": round(t, 2), "who": p.id, "kind": kind, "cause": why, "thought": got["thought"], "do": plan["do"] if plan else None, "with": plan["who"] if plan else None, "about": plan["about"] if plan else ""})
             if got["remember"]:
-                self.remember(p, t, got["remember"], 3, about=[got["plan"]["who"]] if got["plan"]["who"] else [], secret=True)
-            self.set_plan(p, got["plan"], t, why or "looking back")
+                self.remember(p, t, got["remember"], 3, about=[plan["who"]] if plan and plan["who"] else [], secret=True)
+            if plan:
+                self.set_plan(p, plan, t, why or "looking back")
 
     # ---- carrying out what someone decided -------------------------------------------------
     def deeds(self, p, end):

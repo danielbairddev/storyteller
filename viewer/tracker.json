@@ -1691,6 +1691,24 @@
    "note": "A recording uses about a third of what Qwen could do. The next question could go out before somebody finishes what they are doing, and be asked again if something happens in between.",
    "stage": 4,
    "updated": "2026-12-30"
+  },
+  {
+   "id": 189,
+   "status": "built",
+   "area": "Minds",
+   "title": "Looking back on their life starts from what is really there",
+   "note": "Every few days villagers take stock of their life. They were told about sheep, a workshop and a bridge that didn't exist on the first floor, and had to pick a plan nobody followed. Now they get the real buildings, animals and fields, and only retell their life and say what they want.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 190,
+   "status": "built",
+   "area": "Recording",
+   "title": "A recording that was stopped carries on exactly the same",
+   "note": "Checked by stopping a test recording halfway: every file comes out the same as in one that ran through. On a floor, the first answers after carrying on used the words of the old village; that is fixed. Not yet tried with Qwen's own answers.",
+   "stage": 4,
+   "updated": "2026-12-30"
   }
  ]
 }

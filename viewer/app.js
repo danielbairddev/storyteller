@@ -420,7 +420,7 @@ function panel(force, s = S) {
     if (show === "now" || show === "all") {
       if (a && alive) { h += `<p>${esc(a.why || "")}</p>`; if (st) h += meter("Health", st[1], st[1] < 40) + meter("Fed", 100 - st[0], st[0] > 40) + (st[2] ? "<p>Ill in bed</p>" : ""); const c = mind.carries(p.id, t); if (c) h += `<p>Carries ${esc(c)}.</p>`; }
       if (m && (m.goals.length || m.past.length)) h += "<h3>Goals</h3>" + (m.goals.map(goalHtml).join("") || `<p class="soft">None right now.</p>`);
-      if (m?.thought) h += `<h3>${m.thought.kind === "choice" ? "Last big decision" : "Looking back"}</h3><p class="soft">${dateOf(m.thought.t)}${m.thought.cause ? ". " + esc(m.thought.cause) : ""}</p><p class="think">${esc(m.thought.thought)}</p><p>Decided ${esc(mind.deedText(m.thought, id => M.byId[id]?.name))}.</p>`;
+      if (m?.thought) h += `<h3>${m.thought.kind === "choice" ? "Last big decision" : "Looking back"}</h3><p class="soft">${dateOf(m.thought.t)}${m.thought.cause ? ". " + esc(m.thought.cause) : ""}</p><p class="think">${esc(m.thought.thought)}</p>${m.thought.do ? `<p>Decided ${esc(mind.deedText(m.thought, id => M.byId[id]?.name))}.</p>` : ""}`;
       if (a && alive) { const d0 = Math.floor(t / DAY) * DAY, day = []; for (const l of a.L) if (l[1] > d0 && l[0] < d0 + DAY && l[2] !== "walk" && l[4] !== day.at(-1)?.[4]) day.push(l); h += `<h3>Today</h3><div class="day">${day.map(l => `<div class="${l[0] <= t && t < l[1] ? "on" : ""}"><time>${clock(Math.max(l[0], d0))}</time><span>${esc(l[4])}</span></div>`).join("")}</div>`; }
     }
     if (show === "mind") {
