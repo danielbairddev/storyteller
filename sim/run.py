@@ -68,6 +68,8 @@ def main():
     v.run = a.name
     if a.minds != "none" and not a.resume:
         v.drive = not a.rules
+        if v.drive:
+            v.drop_plots()
     end = a.days if a.days else int(a.years * YEAR)
     end = -(-end // chunk) * chunk  # whole pieces only, so a later --resume lines up
     began, first = time.time(), v.day

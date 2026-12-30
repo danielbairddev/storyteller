@@ -24,7 +24,7 @@ What the steps mean:
 """ + "\n".join(l for l in DRIVE.split('What the choices for "do" mean:\n')[1].split("\nReply with")[0].split("\n") if not l.startswith("- on:")) + """
 Reply with one JSON object and nothing else:
 {"steps": [{"do": one of the steps they can use now, "who": a name, "everyone" or null, "what": see above, or null, "loud": "quiet", "normal" or "shout", "hours": how long, 0.25 to 4}], "more": true only if the rest can be worked out after these steps, "note": null, or one short sentence if there is something they should know}"""
-WENT_WRONG = re.compile(r"couldn't|don't know how|isn't there|nothing you could do|found no way|didn't work out|is asleep|is dead|nothing to eat|nothing to give|wasn't right|too busy|didn't stay")
+WENT_WRONG = re.compile(r"couldn't|don't know how|isn't there|isn't in the village|nothing you could do|found no way|didn't work out|is asleep|is dead|nothing to eat|nothing to give|wasn't right|too busy|didn't stay")
 
 REACH, PART, CRAWL = 4.2, 6.5, 1.5  # tiles to start talking, tiles that end a talk, most hours two villagers stand talking
 

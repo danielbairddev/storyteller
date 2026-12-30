@@ -976,8 +976,8 @@
    "id": 109,
    "status": "built",
    "area": "Tests",
-   "title": "The bigger Qwen explains failed tests",
-   "note": "When a case fails, the 9B model reads the run and writes what went wrong, within about a minute. \"Show that moment\" jumps there. It nearly always picks a sensible moment. Its reasons are an opinion.",
+   "title": "The bigger Qwen points at where a test failed",
+   "note": "When a case fails, the 9B model picks the moment it went wrong, and the page shows what that person was thinking and what came of it. It mostly finds the right moment. It was usually wrong about the cause, so it is no longer asked for one.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -1086,6 +1086,96 @@
    "area": "Tests",
    "title": "Fairer situations in the test cases",
    "note": "Some tests fail because nobody has a reason to do what the test waits for, such as a fight that gets talked down. Each failed one is being looked at.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 122,
+   "status": "built",
+   "area": "Minds",
+   "title": "Standing next to somebody idle no longer eats an hour",
+   "note": "Villagers often answered a request by joining the person who asked, then both stood there. They now notice after about half an hour, and are told that joining means doing what the other one does.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 123,
+   "status": "built",
+   "area": "World",
+   "title": "A bench by the well is a bench",
+   "note": "Asking for a bench \"by the well\" could be taken as a part of the nearest unfinished house. Now a new bench gets started.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 124,
+   "status": "built",
+   "area": "Minds",
+   "title": "People who are away are no longer called dead",
+   "note": "Somebody looking for a person who wasn't in the village was told that person had died.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 125,
+   "status": "built",
+   "area": "Minds",
+   "title": "Going along with somebody works when they set off later",
+   "note": "Whoever joined a person that was still deciding could be left standing when they walked away.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 126,
+   "status": "weak",
+   "area": "Tests",
+   "title": "\"Call everyone together\" proves little",
+   "note": "It passes easily, so it says little about whether villagers can be won over. It needs a harder version.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 127,
+   "status": "built",
+   "area": "Minds",
+   "title": "Nobody is nudged to build things no one asked for",
+   "note": "Every village started with a marked-out cottage and barn, and nearly everybody was told about them all the time. That is one reason why people kept grabbing timber. Now something is only being built once a villager starts it.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 128,
+   "status": "built",
+   "area": "World",
+   "title": "A garden is no longer turned into a cottage",
+   "note": "\"Small round garden\" without the word \"a\" was taken for the unfinished cottage nearby, and the same happened to a stone wall and a chair. They now get what they said. Any piece of furniture can also stand by itself.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 129,
+   "status": "built",
+   "area": "Minds",
+   "title": "Nobody hits first and gets tied up afterwards",
+   "note": "In test cases an attacker could be a few minutes ahead of the people stopping them, and strike while already tied up. During a fight everyone now moves in step.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 130,
+   "status": "built",
+   "area": "Minds",
+   "title": "Every action takes at least a moment",
+   "note": "Tying up somebody who was tied already took no time, so a villager could be asked the same thing over and over.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 131,
+   "status": "weak",
+   "area": "Minds",
+   "title": "Villagers aren't told when a home is crowded",
+   "note": "Houses used to get marked out for couples and full homes without anyone deciding it. That has stopped, but nobody hears about the need yet, so they may not build enough homes.",
    "stage": 3,
    "updated": "2026-12-29"
   }

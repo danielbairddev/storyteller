@@ -888,6 +888,14 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
         """What is being built now. Homes come before barns."""
         return min((b for b in self.buildings if b["p"] < 1), key=lambda b: (b["kind"] not in HOMES, not b["seen"], b["id"]), default=None)
 
+    def drop_plots(self):
+        """The first village comes with a cottage and a barn marked out that nobody asked for. Where people decide for themselves they would only be told about them all the time, and drift off to build them."""
+        while self.buildings[-1]["p"] == 0 and not self.buildings[-1].get("by") and not self.buildings[-1].get("placed") and not self.buildings[-1].get("stock"):
+            self.buildings.pop()
+        for p in self.people:
+            if p.site is not None and p.site >= len(self.buildings):
+                p.site = None
+
     def do_build(self, p, end, low):
         if self.drive and p.site is not None and p.site < len(self.buildings) and self.buildings[p.site]["p"] >= 1:
             return False  # what they came for is finished, and they decide for themselves what comes next

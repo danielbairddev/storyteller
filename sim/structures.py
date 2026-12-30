@@ -11,7 +11,7 @@ from world import BRIDGE, DEEP, SHALLOW
 STRUCTURES = {
     "cottage": dict(words=r"cottage|house|home|\bhut", size=(9, 7), made=("timber", "planks", "thatch")),
     "barn": dict(words=r"\bbarn|storehouse|\bshed", size=(11, 8), made=("timber", "straw earth", "shingle")),
-    "hall": dict(words=r"\bhall|tavern|\binn\b|building", size=(11, 8), made=("timber", "flagstone", "shingle"),
+    "hall": dict(words=r"\bhall|tavern|\binn\b|(?<!keep )(?<!on )(?<!with )(?<!start )(?<!continue )building", size=(11, 8), made=("timber", "flagstone", "shingle"),
                  inside=[("stone hearth with a fire", 0, 0, 2), ("large carved chair", 4, 0, 1), ("shelf with jars", 7, 0, 1), ("feasting table", 2, 3, 4), ("bench", 2, 4, 2), ("bench", 4, 4, 2)]),
     "shrine": dict(words=r"\bshrine|\btemple|church|chapel", size=(7, 6), made=("timber", "flagstone", "shingle"),
                    inside=[("standing lantern", 0, 0, 1), ("stone altar", 1, 0, 2), ("standing lantern", 4, 0, 1), ("bench", 1, 2, 2)]),
@@ -65,9 +65,15 @@ THINGS = {
 }
 
 
+# Any piece of furniture can also stand by itself, such as a chair by the fire. The names in the prompt stay the short list above.
+LOOSE = {k: dict(words=w, size=(wide, deep), thing=thing) for k, (w, thing, wide, deep) in THINGS.items() if k not in STRUCTURES and not any(q.get("thing") == thing for q in STRUCTURES.values())}
+STRUCTURES.update(LOOSE)
+SMALL |= set(LOOSE)
+
+
 def called(text):
     """Which structure somebody means, going by the first one they name. "building" only counts when nothing else is named."""
-    found = sorted((m.start(), k) for k, q in STRUCTURES.items() for m in [re.search(q["words"], text)] if m)
+    found = sorted((m.start(), k) for k, q in STRUCTURES.items() for m in [re.search(rf"(?:{q['words']})\w*\s*$" if k in LOOSE else q["words"], text)] if m)  # a "grain store" is no pile of grain sacks
     plain = [f for f in found if not (f[1] == "hall" and not re.search(r"\bhall|tavern|\binn\b", text))]
     return (plain or found or [(0, None)])[0][1]
 
@@ -147,6 +153,13 @@ class Structures:
         kind, going, room = called(thing), [b for b in self.buildings if b["p"] < 1], None
         fresh = re.match(r"\s*(?:start |build |make |put up )*(?:on )?(?:an?|another|one|new|some|my own)\b", thing)
         bit = not fresh and (self.part_of(thing) or re.search(r"\d+ of\b|\bblocks?\b|\bpieces?\b|missing|section|\brest\b|remaining|unfinished|frame|foundation", thing))
+        if bit and kind and "thing" in STRUCTURES[kind] and not re.search(r"\d", thing):  # "bench by the well" is a bench of its own, unless one belongs in something that is being built
+            has = lambda b: b["kind"] in STRUCTURES and re.search(STRUCTURES[b["kind"]]["words"], where) or b["kind"] not in STRUCTURES and b["kind"] in where
+            if not any(has(b) for b in going) and (where.strip() or not any(j[0] == "item" and re.search(STRUCTURES[kind]["words"], str(j)) for b in going for j in b["todo"])):
+                bit = None
+        if bit and form_of(kind) == "line" and not re.search(r"\d|walls|fences|block|piece|missing|section|\brest\b|remaining|\bthe\b", thing) and where.strip() and not re.search(r"\b(north|south|east|west|side|end|front|back|corner|it)\b", where) \
+                and not any(b["kind"] in STRUCTURES and re.search(STRUCTURES[b["kind"]]["words"], where) or b["kind"] in where for b in going):  # "stone wall near the ruins" is a wall of its own
+            bit = None
         if bit and going:  # part of something that was begun: the one they name, or else theirs, or else the closest
             rest = re.sub("|".join(self.STAGE.values()) + r"|\bwall blocks?", " ", what)
             calls = lambda b: re.search(STRUCTURES[b["kind"]]["words"], rest) if b["kind"] in STRUCTURES else b["kind"] in rest or b["kind"].split()[-1] in rest
@@ -168,6 +181,9 @@ class Structures:
         own = not kind and re.match(r"\s*(?:start |build |make |put up )?(?:an?|another|my|our|one|new|some) (?!thing|building|structure|place|new one)(.+)", thing)
         if own and re.search(r"timber|\bwood|\blogs?\b|frame|foundation|material|\bpile|\bstack|\bpiece|\bpart\b|\bsupport|roof|floor|\bdoor|window|start|\bbit\b|\bboat|\braft|\bplan\b|\bfew\b|village", own[1]):
             own = None
+        if not kind and not own and not bit and re.match(r"(?!(?:the|this|that|these|those|it|its|my|our|your|his|her|their|more|next|same|other|both|all|every|each|any|no|on|up|with|something|anything|nothing|whatever|everything|work\w*|build\w*|help\w*|continu\w*|finish\w*|complet\w*|keep\w*|fix\w*|repair\w*|start\w*|go\w*|lay\w*|put\w*|add\w*|\d+)\b)[a-z][a-z' -]{2,}$", thing.strip()) \
+                and len(thing.split()) < 6 and not re.search(r"timber|\bwood|\blogs?\b|material|\bpile|\bstack|\bpart\b|support|building|structure|\bbit\b|\bboat|\braft|\bplan\b|village", thing):
+            own = [thing, thing.strip()]  # "small round garden" without "a" is a garden all the same, and not whatever happens to stand there half done
         if not kind and not own:
             if going:
                 p.site = min(going, key=lambda b: (b["id"] != p.site, math.hypot(b["x"] + b["w"] / 2 - p.x, b["y"] + b["d"] / 2 - p.y)))["id"]

@@ -126,6 +126,8 @@ Every person always keeps their own mind and is never simulated in less detail. 
 - Everybody keeps up to four goals of their own (`sim/goals.py`). With any decision they can add one, change it, mark it done or drop it with a reason. The list is in every request, so a chat or an interruption doesn't wipe out what they meant to do.
 - Somebody who was just asked for something is reminded to write it down if they mean to do it. Goals older than eight hours come with the question whether they still want them.
 - In the answer the goal comes before the action. When it came at the end, the small model almost never set one.
+- Nothing is marked out unless a villager decided it (`drop_plots`, and no automatic houses in `kin.py`). The old cottage and barn plots pulled people away from what they were asked to do.
+- In test cases and seasons, people may be worked out up to half an hour ahead of somebody who is still thinking, but not while there is a fight nearby (`leeway`).
 - People are only told about unfinished buildings that are close by or their own, and about the fields only when they stand next to them. Before, every request named the cottage and the bare plots, and everybody dropped what they were doing for them.
 
 ## Overpowering somebody
@@ -162,7 +164,10 @@ The rules are in `sim/force.py`, and are the same for the player and for village
 - `sim/scenes.py` holds short scenes: a few villagers in a place, what happens, and what should follow. `python3 sim/scenes.py` runs them all in a few seconds and fails if one does. `--only rally,fight` picks some.
 - With `--real`, Qwen decides for everybody except whoever sets the scene going. Those results vary from run to run, so they show how villagers tend to behave and are not a pass mark for the code.
 - The page keeps a line of tests (`sim/testline.py`): two with Qwen and three scripted ones at a time. Each shows whether it is being played or waiting and in which place. Running one that is being played starts it over. Tests with Qwen wait while somebody is in the village.
-- When a case that Qwen played fails, the larger model reads the run and writes what went wrong, and the page can jump to that moment (`sim/why.py`). In the first ten tries it nearly always picked a sensible moment. Its reasons are an opinion, not a finding.
+- When a case that Qwen played fails, the larger model picks the moment it went wrong, and the page shows what that person was thinking and what came of it (`sim/why.py`). In a trial on seven failures the moment was mostly right and the cause mostly wrong, so it isn't asked for a cause.
+- A case may give villagers facts and a shared past, such as a debt or an earlier beating. It never tells them what to do. If a test only passes when they are told, it proves nothing.
+- Some things are only shown, not required, when Qwen decides: hitting back with fists when holding somebody would do as well, or marking a goal as done.
+- The page shows how many of a case's last five runs passed, because one run says little.
 - http://localhost:8420/viewer/tests.html plays the same scenes. Opening one starts it. Qwen decides unless scripted is picked, and the scene is shown while it is being decided. The latest run of each case is kept in `recordings/`. Qwen's scenes wait while somebody is in the village, because both need the same model.
 
 ## Style B: the look of the village

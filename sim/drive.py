@@ -64,7 +64,7 @@ Rules:
 - Food is an everyday chore here, like fetching water. People eat from what they carry or from the stores without giving it a thought. It is not worth worrying or talking about, unless you are told below that it is running short. The granary belongs to everyone, so taking food from it is never stealing.
 What the choices for "do" mean:
 - say: speak aloud. "who" is one name, or "everyone" for all in earshot. "what" is only the exact words, 1-2 short sentences. "loud" is quiet (only right beside you), normal, or shout (heard across the village)
-- join: stay with "who" and help with whatever they do. If you want them to come with you instead, say so to them
+- join: stay with "who" and do what they are doing at that moment. If they only stand about, so will you, and nothing gets done. To do a job that somebody asks for, choose the job itself. If you want them to come with you instead, say so to them
 - go: walk somewhere, or look for somebody. "what" is anything you can see or know the way to, or a direction and how far, such as "the forest to the north" or "30 steps east". "who" is the person you are looking for
 - farm, forage, fish, hunt, wood, craft, watch, explore: do that work. "what" says exactly what you work on. Every tree, bush and plot has its own number: name the ones you want, in your order, with its kind and number, and for a plot what to do there. With null you take whatever is closest. The food you forage, fish or hunt goes into what you carry, and the others only get to eat it if you put it in the granary or give it to them. With craft, "what" can be a basket or a backpack, which lets you carry more. try: follow up something odd you noticed
 - build: work on something that is being built, or start something new. "what" says what it is and where it goes. It can be anything made of walls, floors and furniture, a room added to a building that stands, or one of these: @BUILD@. Whoever starts it decides its size, shape and materials, and is asked about that next. For something half done, "what" is its name and number. Every missing block has a number too: add the ones you want to put up, in your order, by part and number, or leave them out and take whatever comes next. Nobody says such numbers aloud. Anyone may start one, for any reason. Big ones need many hands, so get others to join
@@ -146,12 +146,12 @@ class Drive(Goals, Force, Lay, Digest, Repute, Design, Labels):
                     yield min(t0 + 24, soon + .002)  # look again in a moment: an answer may have come in
                     continue
             mulling = [] if self.host else [i for i, L in self.lives.items() if L.mull]
-            first = min((self.by_id(i).t for i in mulling), default=None)
+            wait = [(self.by_id(i).t + self.leeway(self.by_id(i)), self.by_id(i).t, i) for i in mulling]
             for i in mulling:
                 if self.lives[i].asked is None:
                     self.lives[i].asked = self.model.start(self.question(self.by_id(i), self.lives[i]))
-            if mulling and (not self.line or self.line[0][0] > first + self.window):
-                self.make_up_mind(min((self.by_id(i) for i in mulling), key=lambda p: (p.t, p.id)))
+            if wait and (not self.line or self.line[0][0] > min(wait)[0]):
+                self.make_up_mind(self.by_id(min(wait)[2]))
                 continue
             if not self.line:
                 waiting = [i for i, L in self.lives.items() if L.listen]
@@ -181,6 +181,9 @@ class Drive(Goals, Force, Lay, Digest, Repute, Design, Labels):
                 heapq.heappush(self.line, (when + .25, self.count(), pid, L.token)) if when < t0 + 24 or self.host else None
             elif p.t > when + 1e-6:
                 self.turn_at(p, L)
+            elif q := self.led_by(p, L):  # they go wherever the other one goes, so that has to be settled first
+                heapq.heappush(self.line, (when, self.count(), pid, token))
+                self.make_up_mind(q)
             else:
                 self.turn(p, L)
         for i, L in self.lives.items():
@@ -275,6 +278,20 @@ class Drive(Goals, Force, Lay, Digest, Repute, Design, Labels):
                 heapq.heappush(self.line, (p.t + PATIENCE, self.count(), p.id, L.token))
         except StopIteration as e:
             self.finish(p, L, e.value)
+
+    def leeway(self, p):
+        """How far the others may run ahead of p, who is thinking. Not at all while there is a fight nearby: whoever is about to be stopped or tied up mustn't get their next blows in first."""
+        return .01 if any((abs(p.t - q.struck) < 1 or q.tied and q.cell is None or q.grip) and math.hypot(q.x - p.x, q.y - p.y) < 40 for q in self.alive() if q is not p) else self.window
+
+    @staticmethod
+    def lasted(h):
+        return "a short while" if h < .3 else "half an hour" if h < .75 else f"about {round(h)} hour{'s' if round(h) > 1 else ''}"
+
+    def led_by(self, p, L):
+        """Whoever they are with and going along with, if that person is still making up their mind. In a live world the clock takes care of it."""
+        q = None if self.host or L.doing != "join" or not L.choice else self.named(L.choice["who"])
+        M = q and q is not p and self.lives.get(q.id)
+        return q if M and M.mull and M.asked is not None and q.t <= p.t and math.hypot(q.x - p.x, q.y - p.y) < 6 else None
 
     def finish(self, p, L, how):
         L.gen, L.quick, L.job = None, False, ""
@@ -847,7 +864,11 @@ class Drive(Goals, Force, Lay, Digest, Repute, Design, Labels):
             return f"You couldn't do that: you are {self.plight(p, p.t)}."
         if do in WORK:
             return (yield from self.labour(p, L, do, end, c["what"]))
-        return (yield from getattr(self, "act_" + do)(p, L, c, who, end))
+        t = p.t
+        how = yield from getattr(self, "act_" + do)(p, L, c, who, end)
+        if p.t <= t:  # nothing is over before it began, or they would be asked again and again in the same instant
+            yield from self.pause(p, .05, "stand", "Looking around")
+        return how
 
     def labour(self, p, L, job, end, why):
         """Work until the time is up or there is nothing left to do."""
@@ -909,7 +930,7 @@ class Drive(Goals, Force, Lay, Digest, Repute, Design, Labels):
             some += f" The {b['kind']} is " + ("finished." if b["p"] >= 1 else f"{round(b['p'] * 100)}% done, {self.how_far(b)}.") + (f" {self.before_roof(b)}" if (p.part or [0])[0] == "roof" and self.before_roof(b) else "")
         p.part = p.only = None
         if n:
-            return laid + f"You spent about {max(1, round(p.t - t))} hour{'s' if round(p.t - t) > 1 else ''} {WORK[job]}." + (" " + some.strip() if some else "") + (self.sew(p, why, p.t - t) if job == "craft" else self.brought(p) if job in ("forage", "fish", "hunt") else "")
+            return laid + f"You spent {self.lasted(p.t - t)} {WORK[job]}." + (" " + some.strip() if some else "") + (self.sew(p, why, p.t - t) if job == "craft" else self.brought(p) if job in ("forage", "fish", "hunt") else "")
         if p.t < t + .05:
             yield from self.pause(p, .1, "stand", "Looking for something to do")
         if job == "build" and self.wood < 8:
@@ -936,7 +957,7 @@ class Drive(Goals, Force, Lay, Digest, Repute, Design, Labels):
             who = None
         if who and not who.alive:
             yield from self.pause(p, .02, "stand", "Standing about")
-            return f"{who.name} is dead."
+            return f"{who.name} is dead." if who.left is None else f"{who.name} isn't in the village at the moment."
         if who and self.captive(p, p.t):  # they can't walk over, but they can raise their voice
             x, y, _ = self.at(who, p.t)
             loud = loud if math.hypot(x - p.x, y - p.y) < far - .3 and self.clear(p.x, p.y, x, y) else "shout"
@@ -1033,7 +1054,7 @@ class Drive(Goals, Force, Lay, Digest, Repute, Design, Labels):
         held = next((q for q in self.alive() if q is not p and p.id not in q.grip and q.grip.get(who.id, 0) > p.t), None)
         if held and not self.captive(p, p.t):  # joining somebody who has hold of a person means lending a hand
             return (yield from self.act_stop(p, L, c, held, end))
-        t, helped, end = p.t, [], max(end, p.t + min(1, long))  # the way there doesn't count
+        t, helped, end, start, walked, idle = p.t, [], max(end, p.t + min(1, long)), (p.x, p.y), False, 0  # the way there doesn't count
         while p.t < end and who.alive:
             if self.yours_now(who):
                 if not (yield from self.trot(p, who, 3.4, f"Going with {who.name}")):
@@ -1055,10 +1076,14 @@ class Drive(Goals, Force, Lay, Digest, Repute, Design, Labels):
                 L.job = ""
             else:
                 yield from self.pause(p, .08, "stand", f"With {who.name}")
+                idle += .08
+                if idle > .45 and not walked and not helped and not (M and M.mull):  # nothing is going on here, and they notice
+                    break
+            walked = walked or math.dist((p.x, p.y), start) > 8
         M = self.lives.get(who.id)
         both = M and M.doing == "join" and M.choice and M.choice["who"] == p.name
-        idle = f". {who.name} had come along with you as well, so neither of you began anything" if both and not self.yours_now(who) else f". {who.name} wasn't working on anything" if M and not M.job and not self.yours_now(who) else ""
-        return f"You went along with {who.name} for about {max(1, round(p.t - t))} hour{'s' if round(p.t - t) > 1 else ''}{', helping with ' + ' and '.join(helped) if helped else idle}. You are now {self.place_name(p.x, p.y)}."
+        idle = f". {who.name} had come along with you as well, so neither of you began anything" if both and not self.yours_now(who) else f". {who.name} wasn't working on anything" if M and not M.job and not walked and not self.yours_now(who) else ""
+        return f"You went along with {who.name} for {self.lasted(p.t - t)}{', helping with ' + ' and '.join(helped) if helped else idle}. You are now {self.place_name(p.x, p.y)}."
 
     def find_place(self, p, name):
         """A place somebody names, as somewhere to walk to."""

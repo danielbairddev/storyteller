@@ -19,7 +19,7 @@ Built or half built, and not proven yet.
 - **Start a village in an empty field** (Tests, #112): Eight people, a fire, a pile of supplies and a leader. Do they build houses and sow a field by themselves?
 - **Fairer situations in the test cases** (Tests, #121): Some tests fail because nobody has a reason to do what the test waits for, such as a fight that gets talked down. Each failed one is being looked at.
 
-## Known problems (13)
+## Known problems (15)
 
 Good places to help.
 
@@ -36,6 +36,8 @@ Good places to help.
 - **Crowds take 10 to 40 seconds to decide** (Qwen, #64): Still about 20 seconds in a busy village: people share 8 slots, and each person's card is read afresh every time. More prompt cache on the server might help.
 - **People talk more than they do** (Minds, #78): Still true with Qwen: 54 of 90 decisions in a one-minute test were to say something. When somebody shouts, others pile on and repeat each other.
 - **People think a building is finished too early** (Minds, #120): Some say it is done when only the floor is laid.
+- **"Call everyone together" proves little** (Tests, #126): It passes easily, so it says little about whether villagers can be won over. It needs a harder version.
+- **Villagers aren't told when a home is crowded** (Minds, #131): Houses used to get marked out for couples and full homes without anyone deciding it. That has stopped, but nobody hears about the need yet, so they may not build enough homes.
 
 ## Next (11)
 
@@ -76,7 +78,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (70)
+## Built (78)
 
 - **People who see something react on the spot** (Minds, #59)
 - **Season with Qwen: alderford3** (Recording, #48)
@@ -138,7 +140,7 @@ These work, and wait for the owner to try them or decide something.
 - **Going to look for somebody led back to the square** (Minds, #100)
 - **Everybody was told about the bare fields** (Minds, #105)
 - **Test page hides checks with nothing to watch** (Tools, #106)
-- **The bigger Qwen explains failed tests** (Tests, #109)
+- **The bigger Qwen points at where a test failed** (Tests, #109)
 - **Villagers design what they build, block by block** (World, #110)
 - **Villagers pick the exact tree, plot or part of a building** (Minds, #111)
 - **Bystanders in test cases answer when spoken to** (Tests, #113)
@@ -148,3 +150,11 @@ These work, and wait for the owner to try them or decide something.
 - **A fresh village with one button** (Tests, #117)
 - **Two crashes in the live village** (Minds, #118)
 - **Rooms go where the villagers want them** (Minds, #119)
+- **Standing next to somebody idle no longer eats an hour** (Minds, #122)
+- **A bench by the well is a bench** (World, #123)
+- **People who are away are no longer called dead** (Minds, #124)
+- **Going along with somebody works when they set off later** (Minds, #125)
+- **Nobody is nudged to build things no one asked for** (Minds, #127)
+- **A garden is no longer turned into a cottage** (World, #128)
+- **Nobody hits first and gets tied up afterwards** (Minds, #129)
+- **Every action takes at least a moment** (Minds, #130)

@@ -258,7 +258,7 @@ class Kin:
                         self.buildings[b["id"]]["pantry"] += self.buildings[o]["pantry"]
                         self.buildings[o]["pantry"] = 0
         planned = [b for b in self.buildings if b["p"] < 1 and b["kind"] in self.HOMES]
-        if len(need) > len(ready) + len(planned) and len(planned) < 2:
+        if len(need) > len(ready) + len(planned) and len(planned) < 2 and not self.drive:  # whoever decides for themselves also decides whether a house is needed
             self.lay_out("cottage", t)
 
     def clear_ground(self, w, d, near, far, side=None, beside=None):

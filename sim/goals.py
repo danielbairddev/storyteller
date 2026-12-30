@@ -38,7 +38,7 @@ class Goals:
             h = t - g["t"]
             when = "just now" if h < .3 else self.back(h) if h < 24 else f"{round(h / 24)} day{'s' if h >= 36 else ''} ago"
             out.append(f"{n}. {g['what']} ({'for ' + g['for'] + ', ' if g['for'] else ''}set {when}{'. Do you still want this?' if t - g['seen'] > STALE else ''})")
-        return "YOUR GOALS:\n" + "\n".join(out) + "\nMark a goal done once it has really happened. Until then, keep it." + ask
+        return "YOUR GOALS:\n" + "\n".join(out) + "\nMark a goal done once it has really happened. Until then, keep it. Drop it when there is no reason left for it." + ask
 
     def set_goal(self, p, c, t):
         """Change the list the way they decided."""
