@@ -1445,9 +1445,9 @@
    "status": "now",
    "area": "World",
    "title": "A second kind of world: climb the floors and beat the bosses",
-   "note": "Inspired by Sword Art Online. Being built from the draft in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Death is final, but newcomers arrive now and then. People only know there is a gate in the north that nobody came back from. No levels or numbers on screen. Done so far: watching a world without being in it, and the first monster. Next: the boss in its hall.",
+   "note": "Inspired by Sword Art Online. Being built from the draft in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Death is final, but newcomers arrive now and then. People only know there is a gate in the north that nobody came back from. No levels or numbers on screen. Done so far: watching a world without being in it, the first monster, and the boss in its hall. Next: the first floor as a world of its own.",
    "stage": 4,
-   "updated": "2026-12-29"
+   "updated": "2026-12-30"
   },
   {
    "id": 162,
@@ -1547,6 +1547,24 @@
    "note": "Choose \"Or just watch\" when you enter. Fly with WASD or by dragging, click somebody to follow them. You have no body, and nobody can see you. Thoughts are shown. Tried in a test world.",
    "stage": 4,
    "updated": "2026-12-29"
+  },
+  {
+   "id": 173,
+   "status": "built",
+   "area": "Combat",
+   "title": "The first boss: a horned giant in its hall",
+   "note": "About three times as tall as a person, with thick skin. It smashes the ground all around it, sweeps its club in front of it, runs people down with its horns (a pillar stops it and leaves it dazed) and calls two wolves once it is hurt. Every move is announced and drawn on the ground. With scripted people two always lose, four win only if they step aside, and six win with few losses. Not played with Qwen yet, because its computer is off.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 174,
+   "status": "built",
+   "area": "Combat",
+   "title": "Joining somebody on guard means standing guard too",
+   "note": "In the test with the alarm somebody ran to help and then only stood beside the archer who was fighting. Whoever joins a person on guard now guards with them and fights whoever comes. Not replayed with Qwen yet.",
+   "stage": 3,
+   "updated": "2026-12-30"
   }
  ]
 }

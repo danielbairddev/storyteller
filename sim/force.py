@@ -319,7 +319,7 @@ class Force:
             self.strike(q, t, f"{p.name} strikes at you{f' with {one(w)}' if w else ''}, but your shield stops it.")
             self.seen_fight(p, q, t, f"{p.name} strike at {q.name}, whose shield stops it")
             return f"You struck at {q.name}, but the shield stopped it."
-        hurt = max(2, min(34 if not w else 60, 13 * (ARMS[w]["hurt"] if w else 1) * (1 + .3 * self.gained(p)) * self.brawn(p) * (BEASTS[q.beast]["hide"] if q.beast else 1 / max(.35, self.brawn(q) ** .5)) * (OPEN if q.beast and q.spent > t else 1) * r.uniform(.5, 1.5)))
+        hurt = max(0 if q.beast else 2, min(34 if not w else 60, 13 * (ARMS[w]["hurt"] if w else 1) * (1 + .3 * self.gained(p)) * self.brawn(p) * (BEASTS[q.beast]["hide"] if q.beast else 1 / max(.35, self.brawn(q) ** .5)) * (BEASTS[q.beast].get("open", OPEN) if q.beast and q.spent > t else 1) * r.uniform(.5, 1.5)))
         if w and w != "club":
             return self.wound(p, q, t, hurt, w, began)
         hurt *= .5 if "armour" in q.arms else 1
@@ -383,7 +383,7 @@ class Force:
         """Run up to them. far: an arm's length and a bit, so that several people fit around somebody."""
         L.quick, p.haste = True, 1.7
         try:
-            return (yield from self.walk_up(p, who, far, why))
+            return (yield from self.walk_up(p, who, far + (BEASTS[who.beast].get("size", 0) if who.beast else 0), why))
         finally:
             p.haste = 1
 
@@ -403,7 +403,7 @@ class Force:
             if self.captive(p, p.t) or p.down > p.t or not who.alive or who.down > p.t:
                 break
             x, y, _ = self.at(who, p.t)
-            if math.hypot(x - p.x, y - p.y) > 2.9 and not (yield from self.close_in(p, L, who, f"Going after {who.name}", 2.6 if self.weapon(p) == "spear" else 1.9)):
+            if math.hypot(x - p.x, y - p.y) > 2.9 + (BEASTS[who.beast].get("size", 0) if who.beast else 0) and not (yield from self.close_in(p, L, who, f"Going after {who.name}", 2.6 if self.weapon(p) == "spear" else 1.9)):
                 return said + f" Then {who.name} got away."
             said, n = self.blow(p, who, p.t), n + 1
         return said if n == 1 else f"You struck at {who.name} {n} times. The last time: {said}"

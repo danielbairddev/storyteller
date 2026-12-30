@@ -17,7 +17,7 @@ Built or half built, and not proven yet.
 - **A castle under siege** (Combat, #134): A test case: archers and warriors inside a castle, and an organised group that attacks it. It passes with Qwen: arrows, a gate that gets hacked down, wounded and dead on both sides.
 - **Build a castle, with one overseer** (Tests, #136): A long test case with one overseer who draws up the castle and hands out the work. With Qwen it reached 99% before time ran out. People lost many hours arguing over a block that was already in place, so now they can see for themselves.
 - **Get every test case green with Qwen** (Tests, #140): Each failed case is looked into, the simulation is improved, and the case is played again. Checks are not made easier.
-- **A second kind of world: climb the floors and beat the bosses** (World, #161): Inspired by Sword Art Online. Being built from the draft in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Death is final, but newcomers arrive now and then. People only know there is a gate in the north that nobody came back from. No levels or numbers on screen. Done so far: watching a world without being in it, and the first monster. Next: the boss in its hall.
+- **A second kind of world: climb the floors and beat the bosses** (World, #161): Inspired by Sword Art Online. Being built from the draft in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Death is final, but newcomers arrive now and then. People only know there is a gate in the north that nobody came back from. No levels or numbers on screen. Done so far: watching a world without being in it, the first monster, and the boss in its hall. Next: the first floor as a world of its own.
 
 ## Known problems (13)
 
@@ -74,7 +74,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (123)
+## Built (125)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -199,3 +199,5 @@ These work, and wait for the owner to try them or decide something.
 - **Saying "here you go" handed nothing over** (Minds, #170)
 - **Ticking off a goal that never happened** (Minds, #171)
 - **Watch the world without being in it** (Player, #172)
+- **The first boss: a horned giant in its hall** (Combat, #173)
+- **Joining somebody on guard means standing guard too** (Combat, #174)

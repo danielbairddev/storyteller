@@ -361,7 +361,7 @@ Design goal for every stage:
 - Composable people and equipment: a plain body for each race, with clothes, armour and tools drawn on top as layers, matching what each person actually owns and wears. Hold off on the elf, dwarf and orc people sheets until then, since they would be redone as layers.
 
 ## The world of floors and bosses: draft of the first floor
-Inspired by Sword Art Online. Being built. Finished so far: step 1 below, and watching a world without being in it.
+Inspired by Sword Art Online. Being built. Finished so far: steps 1 and 2 below, and watching a world without being in it.
 
 **The idea.** A second kind of world on the same engine, beside Alderford. Everybody arrives on the same day at the southern edge with little in their hands. In the far north stands a gate, and behind it waits the boss. When it dies, the way to the next floor opens. The map between the two only becomes safe and useful because people make it so.
 
@@ -389,7 +389,7 @@ Inspired by Sword Art Online. Being built. Finished so far: step 1 below, and wa
 
 **The order of building**, with something to look at after each step:
 1. Done. A test case: one boar, two people, moves that can be seen coming and dodged (`sim/beasts.py`). With Qwen it gets dodged in about half of the fights.
-2. A test case: the boss in its hall against six armed people. It should win against two and lose against six who work together.
+2. Done with scripted people, not with Qwen yet. A test case: the boss in its hall against six armed people. Two always lose, four win only if they step out of the way, six win with few losses. `sim/floors.py` builds the hall, the rule check "boss" holds the balance.
 3. The first floor as a world of its own, with fires that keep monsters away, opened from the start page next to Alderford.
 4. Let it run for a few days and see whether they push north by themselves.
 

@@ -238,6 +238,20 @@ const BEAST = {
   wolf: { w: 31, h: 20, body: "#7b8090", belly: "#c4c6cc", leg: 6, bw: 17, bh: 8, hx: 2, hy: 3, hr: 3.4, snout: 4, ear: 3, tail: "bushy", eye: "#ffd23f" }, dog: { w: 24, h: 17, body: "#c98a4a", belly: "#f0dcb4", leg: 5, bw: 12, bh: 6, hx: 1, hy: 3, hr: 3, snout: 3, tail: "up" }, cow: { w: 42, h: 29, body: "#e9dccb", leg: 7, bw: 26, bh: 13, hx: 3, hy: 2, hr: 4.5, snout: 4, tail: "long", spots: Object.assign([[-8, -4], [-6, -3], [-7, -1], [2, -3], [4, -2], [3, 0]], { c: "#8a4a34" }) },
   pig: { w: 27, h: 17, body: "#eea69a", leg: 4, bw: 17, bh: 10, hx: 1, hy: 0, hr: 3.6, snout: 2 }, horse: { w: 44, h: 36, body: "#9a5a38", leg: 11, bw: 24, bh: 11, hx: 3, hy: 10, hr: 4, snout: 4, ear: 3, tail: "long", mane: "#3a2430" }, boar: { w: 28, h: 18, body: "#6a4e44", leg: 4, bw: 17, bh: 10, hx: 1, hy: 0, hr: 3.8, snout: 4, tail: "stub" }, bear: { w: 40, h: 27, body: "#6e4632", leg: 6, bw: 25, bh: 15, hx: 2, hy: 1, hr: 5, snout: 3 },
 };
+// The horned giant, about three times as tall as a person, facing right. f: 0 to 3 walking, 4 club raised, 5 club on the ground, 6 head thrown back
+function giant(f) {
+  const g = new Pix(74, 78, 91), skin = "#8f8f7a", dark = "#73735f", fur = "#5b4030", horn = "#ece0bf", step = f === 1 ? 3 : f === 3 ? -3 : 0, X = 34, up = f === 4, down = f === 5, cry = f === 6, lean = down ? 5 : up ? -2 : 0, B = X + lean;
+  for (const [x, d, c] of [[X + 7, -step, dark], [X - 8, step, skin]]) { g.line(x, 52, x + d, 70, 9, c); g.oval(x + d + 6, 75, 8, 3, c); g.rect(x + d - 1, 66, 11, 3, fur); } // legs, with fur around the shins
+  const club = (x0, y0, x1, y1) => { g.line(x0, y0, x1, y1, 4, WOOD); const n = 9; for (let i = 0; i <= n; i++) { const k = .45 + i / n * .55; g.oval(x0 + (x1 - x0) * k + 1, y0 + (y1 - y0) * k, 2 + i * .42, 2 + i * .42, WOOD); } for (const [k, o] of [[.72, -4], [.86, 4], [.98, -5]]) g.oval(x0 + (x1 - x0) * k + 1, y0 + (y1 - y0) * k + o, 1.4, 1.4, "#c9c9d2"); };
+  g.line(B + 10, 27, B + (up ? 15 : down ? 20 : 15), up ? 12 : down ? 42 : 44, 6, dark); // the arm behind
+  g.oval(B, 38, 15, 17, skin); g.oval(B + 2, 43, 10, 9, mix(skin, .14)); g.oval(B, 27, 17, 9, skin); // belly and shoulders
+  g.rect(B - 14, 50, 28, 9, fur); for (let i = 0; i < 9; i++) g.rect(B - 14 + i * 3.1, 59, 2, 1 + (i * 7) % 4, fur); g.rect(B - 14, 49, 28, 2, "#c79a4a"); g.line(B - 13, 24, B + 12, 48, 2, fur);
+  const hx = B + (cry ? 1 : 6), hy = cry ? 13 : 16; g.oval(hx, hy, 8, 8, skin); g.oval(hx + 4, hy + 4, 5, 4, mix(skin, .1)); // head
+  g.line(hx - 5, hy - 4, hx - 12, hy - 7, 3, horn).line(hx - 12, hy - 7, hx - 13, hy - 14, 2, horn).line(hx + 4, hy - 6, hx + 10, hy - 9, 3, horn).line(hx + 10, hy - 9, hx + 13, hy - 15, 2, horn);
+  g.rect(hx + 2, hy - 2, 3, 2, "#ffcf3f").rect(hx + 4, hy - 2, 1, 2, "#6a1a14").rect(hx + 1, hy - 4, 6, 1, dark); if (cry) g.oval(hx + 6, hy + 4, 3, 3, "#4a1a1a"); else g.rect(hx + 2, hy + 5, 7, 1, "#4a3a34").rect(hx + 3, hy + 3, 1, 2, "#fff6df").rect(hx + 7, hy + 3, 1, 2, "#fff6df");
+  const [ax, ay] = up ? [B - 12, 9] : down ? [B + 16, 48] : [B - 17, 46]; if (up) club(ax + 1, ay, ax - 6, -14 + 16); else if (down) club(ax, ay, 70, 70); else club(ax + 1, ay + 2, ax - 7, 70);
+  if (up) club(ax - 2, ay + 2, B + 18, 4); g.line(B - 13, 26, ax, ay, 7, skin); g.oval(ax + 3, ay + 1, 4.5, 4, skin); return g; // the arm and hand in front
+}
 const chicken = f => { const g = new Pix(13, 12); g.oval(5, 6, 4.4, 3.4, "#f4ead6"); g.rect(0, 2, 2, 4, "#d8c8b0"); g.oval(9.5, 3.5, 2.2, 2.2, "#f4ead6"); g.rect(9, 0, 2, 1, "#d8473a").set(10, 3, "#241820").set(12, 4, "#f0a23a").set(10, 6, "#d8473a"); g.rect(4 + f % 2, 9, 1, 3, "#f0a23a").rect(7 - f % 2, 9, 1, 3, "#f0a23a"); return g; };
 
 // ---- old ruins ------------------------------------------------------------------------------------------------
@@ -309,9 +323,9 @@ const FRAMES = new Set(["campfire", "stone hearth with a fire", "smith's forge h
 const made = new Map();
 // Any thing that isn't a person. v picks one of a few shapes, f is the moment for flames and legs. Null when there is no drawing.
 export function thing(name, v = 0, f = 0) {
-  const crop = name.match(/^(.*) ([1-4])$/), beastly = BEAST[name] || name === "chicken", fire = FRAMES.has(name); v = NATURE[name] ? v % 3 : 0; f = beastly ? f % 4 : fire ? f % 3 : 0;
+  const crop = name.match(/^(.*) ([1-4])$/), big = name === "giant", beastly = BEAST[name] || name === "chicken", fire = FRAMES.has(name); v = NATURE[name] ? v % 3 : 0; f = big ? f % 7 : beastly ? f % 4 : fire ? f % 3 : 0;
   const key = `${name}|${v}|${f}`; let c = made.get(key); if (c !== undefined) return c;
-  const g = NATURE[name] ? NATURE[name](v) : crop && CROP[crop[1]] ? CROP[crop[1]](+crop[2]) : BEAST[name] ? beast(BEAST[name], f) : name === "chicken" ? chicken(f) : RUINS[name] ? RUINS[name]() : THINGS[name] ? THINGS[name](f) : null;
+  const g = NATURE[name] ? NATURE[name](v) : crop && CROP[crop[1]] ? CROP[crop[1]](+crop[2]) : BEAST[name] ? beast(BEAST[name], f) : name === "chicken" ? chicken(f) : big ? giant(f) : RUINS[name] ? RUINS[name]() : THINGS[name] ? THINGS[name](f) : null;
   c = g && { c: g.bake(!crop || crop[1] === "berry bush"), ax: g.w / 2 + 1, ay: FLAT.test(name) ? g.h + 1 : g.h + 1, tall: g.h, wide: g.w }; made.set(key, c); return c;
 }
 // How broad the shadow under it is, in pixels. 0 for none.

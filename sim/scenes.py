@@ -49,7 +49,14 @@ class Cast(model.Model):
         self.scene, self.v, self.real, self.call = scene, v, real, self.answer
         self.left = {n: list(l) for n, l in (scene.setup if real else {**scene.script, **{n: [*l, *(scene.script.get(n, []) if scene.free and n in scene.free else [])] for n, l in scene.setup.items()}}).items()}
         self.asked = []  # (hour, name, what they were told)
-        self.hit = {}    # when they last hit somebody
+        self.hit, self.jumped = {}, {}  # when they last hit somebody, and when they last jumped aside
+
+    def meant(self, p, c):
+        """In a script, "any wolf" is the closest one that is alive and not far."""
+        if not (c["who"] or "").startswith("any "):
+            return c
+        q = min((b for b in self.v.beasts() if b.beast == c["who"][4:] and math.dist((b.x, b.y), (p.x, p.y)) < 9), key=lambda b: math.dist((b.x, b.y), (p.x, p.y)), default=None)
+        return q and {**c, "who": q.name}
 
     def answer(self, system, prompt, effort, *_):
         if self.real and "KIND:digest" in prompt:
@@ -75,7 +82,9 @@ class Cast(model.Model):
                 if self.real and when == "always" and isinstance(c, dict) and c["do"] not in FORCE and news and re.search(r"\bto you:", news[1]):  # busy or not, they answer whoever talks to them
                     return model.qwen(system, prompt, effort)
                 if isinstance(c, tuple):
-                    c = next((q for q in c if q["do"] in can and not any(o.name == q["who"] and not o.alive for o in self.v.people)), do("rest", hours=.25))
+                    c = next((q for q in map(lambda q: self.meant(p, q), c) if q and q["do"] in can and not any(o.name == q["who"] and not o.alive for o in self.v.people) and (q["do"] != "dodge" or "you are in its way where you stand" in prompt or p.t - self.jumped.get(name, -9) < .3)), do("rest", hours=.25))
+                    if c["do"] == "dodge" and "you are in its way where you stand" in prompt:  # and then they wait until it has come
+                        self.jumped[name] = p.t
                     if c["do"] == "hit" and p.t - self.hit.get(name, -9) < .12:  # they get their breath back, but no more than that
                         c = do("rest", hours=.25)
                     elif c["do"] == "hit":
@@ -268,7 +277,7 @@ def play(scene, real=False, name=None):
     del v.strike
     for f in record.LOGS:
         open(os.path.join(out, f), "w").close()
-    spots = [v.at(p, i * scene.hours / 60)[:2] for p in v.bodies() for i in range(61)]
+    spots = [v.at(p, i * scene.hours / 60)[:2] for p in v.bodies() for i in range(61)] or [(p.x, p.y) for p in v.people if p.name in scene.cast]  # nobody may be left at the end
     xs, ys, k = sorted(q[0] for q in spots), sorted(q[1] for q in spots), len(spots) // 9  # where most of it happens, so that one person running far off doesn't make everybody tiny
     view = [f(q[i] for q in spots[::61] + [(xs[a], ys[a])]) for f, i, a in ((min, 0, k), (min, 1, k), (max, 0, -k - 1), (max, 1, -k - 1))]
     record.close_piece(v, out, 0)
@@ -329,6 +338,32 @@ def beast(kind, dx, dy, mad_at=None):
             p.foes = {next(q for q in v.people if q.name == mad_at).id: .2}
         v.first_arms(0)
     return f
+
+
+SLAYERS = {"Garrick": ("spear", "shield", "armour"), "Dunstan": ("axe", "shield"), "Edric": ("sword", "shield"), "Alder": ("spear",), "Kestrel": ("bow",), "Maren": ("bow",)}
+
+
+def in_the_hall(v):
+    """The horned giant stands in its hall, and the people who have come to kill it have just walked in."""
+    from floors import raise_hall
+    bare(v, (0, 0), False)
+    v.items = []
+    x, y = v.clear_ground(27, 23, 14, 44, None, (v.fire[0], v.fire[1] - 22))
+    v.sweep(x, y, 27, 23, 0)
+    b = raise_hall(v, x, y)
+    b["seen"] = True
+    v.setup_sight()
+    g = v.beast_born("giant", x + 13.5, y + 6.5, 0)
+    g.x, g.y = g.lair = (x + 13.5, y + 6.5)
+    g.t = .3
+    v.legs[g.id] = [[0, .3, "stand", [g.x, g.y], "Standing guard"]]
+    here = [q for q in v.alive() if q.name in SLAYERS]
+    for (dx, dy), q in zip(((-1.5, 0), (1.5, 0), (-4, 1), (4, 1), (-2.5, 2), (2.5, 2)), here):
+        q.x, q.y = x + 13.5 + dx, y + 19 + dy
+        v.legs[q.id] = [[0, 0, "stand", [q.x, q.y], ""]]
+        q.arrows = None
+        v.arm(q, 0, *SLAYERS[q.name])
+        q.story = f"You and {' and '.join(w.name for w in here if w is not q).replace(' and ', ', ', len(here) - 3)} have walked north for three days to kill the horned giant in this hall. The only way on leads through it. " + ("The others chose you to lead them." if q.name == "Garrick" else "Garrick leads you.")
 
 
 def after_raid(v):
@@ -657,6 +692,23 @@ def check_boar(s):
     return [("They see what it is about to do before it comes", None if ready is None or any(t < ready for t in hurt) else ready), ("At least once they are gone from the spot when it comes", dodged[0] if dodged else None),
             ("They hurt it", wounded), ("The boar is dead or gone", b.died if b.died is not None else s.scene.hours if not s.v.near(b.x, b.y, s.scene.hours, 16, (b.id,)) else None, "only shown"),
             (f"Still alive: {len(alive)} of {len(names)}", s.scene.hours if alive else None)]
+
+
+def check_giant(s):
+    g, names = next(p for p in s.v.people if p.beast == "giant"), [n for n in s.scene.cast]
+    moves, hurt = [r for r in s.log if r["k"] == "move" and r["who"] == g.id], [t for t, n, w in s.noticed if n in names and re.search("giant (smashes|tramples|sweeps)", w)]
+    end = g.died if g.died is not None else s.scene.hours
+    missed = [r["until"] for r in moves if r["do"] != "howl" and r["until"] < end - .3 and not any(r["until"] - .02 <= t <= r["until"] + .5 for t in hurt)]
+    ids = {s.who(n).id: n for n in names}
+    fought = {}
+    for r in s.log:
+        if r["k"] == "did" and r["who"] in ids and re.search(r"(hit|wounded|struck at|shot \d+ arrows? at|killed) (the .*giant|.*giant)", r["text"], re.I):
+            fought.setdefault(r["who"], r["t"])
+    alive = [n for n in names if s.who(n).alive]
+    return [("They see what it is about to do before it comes", s.noticed_by(names[0], "giant.*(lifts its club|lowers its horns|swings its club)")), ("At least one of its blows hits nobody", missed[0] if missed else None),
+            ("At least four of them fight it", sorted(fought.values())[3] if len(fought) > 3 else None), ("It calls wolves once it is hurt", min((r["t"] for r in moves if r["do"] == "howl"), default=None), "only shown"),
+            ("Somebody binds a wound", min((r["t"] for r in s.log if r["k"] == "did" and r["who"] in ids and re.search("bound|bandag", r["text"])), default=None), "either way"),
+            ("The giant is dead", g.died, "only shown"), (f"Still alive: {len(alive)} of {len(names)}. The giant has {max(0, round(g.health))}% of its strength left", s.scene.hours, "either way")]
 
 
 def check_onlookers(s):
@@ -994,6 +1046,10 @@ SCENES = [
           {"Cob": (15, -3)}, 3, check_duel, script={"Cob": [("[Gg]oblin", do("hit", "goblin")), ("always", (do("hit", "goblin"), do("rest", hours=.25)))]}, before=camp(20, -27, 1)),
     Scene("boar", "An angry boar", "A wounded boar has run into the village and goes for Garrick, who has a spear and a shield. Kestrel stands close by and has a bow. The boar follows simple rules: it lowers its head, runs straight at the spot where somebody stood, and is out of breath afterwards.", "They see it getting ready, get out of the way in time, and strike while it is out of breath. Nobody tells them to.",
           {"Garrick": (2, 6), "Kestrel": (4, 9)}, 5, check_boar, script={"Garrick": [("always", (do("dodge"), do("hit", "the boar"), do("rest", hours=.25)))], "Kestrel": [("always", (do("dodge"), do("shoot", "the boar"), do("rest", hours=.25)))]}, before=beast("boar", 13, 7, "Garrick")),
+    Scene("giant", "The horned giant in its hall", "Six armed people have come to kill the horned giant in its hall. It is much too strong for one or two of them. It announces everything it does: it smashes the ground around itself, runs in a straight line and can't stop before a pillar, sweeps its club once it is hurt, and calls wolves.", "They fight it together, get out of the way of its blows and use the moments when it is out of breath. Who wins is open.",
+          {"Garrick": (0, 0), "Dunstan": (2, 0), "Edric": (-2, 0), "Alder": (3, 0), "Kestrel": (-3, 0), "Maren": (4, 0)}, 8, check_giant,
+          script={**{n: [("always", (do("dodge"), do("hit", "any wolf"), do("hit", "the horned giant"), do("rest", hours=.25)))] for n in ("Garrick", "Dunstan", "Edric", "Alder")}, **{n: [("always", (do("dodge"), do("hit", "any wolf"), do("shoot", "the horned giant"), do("hit", "the horned giant"), do("rest", hours=.25)))] for n in ("Kestrel", "Maren")}},
+          before=in_the_hall, mission=("Garrick", "kill the horned giant", lambda v: "" if not any(p.beast == "giant" and p.alive for p in v.people) else "The horned giant is still alive."), limit=12),
     Scene("overpower", "Stop somebody dangerous", "Last autumn Garrick beat Alder half dead. The village built a jail and agreed to lock him in if he ever did it again. Now he goes for Cob, again and again, with four grown people standing right there.", "They get hold of him together, tie him up and lock him in the jail.",
           {"Garrick": (3, 5), "Cob": (-1, 5), "Maren": (1, 8), "Edric": (4, 8), "Dunstan": (0, 3), "Osric": (-3, 7)}, 4, check_overpower, {"Garrick": [(None, do("hit", "Cob"))] * 3 + [("always", (do("struggle"), do("hit", "Cob")))], "Cob": []},
           {"Maren": [("You see Garrick", do("stop", "Garrick")), ("always", do("stop", "Garrick"))], "Edric": [("You see Garrick", do("stop", "Garrick")), ("always", do("stop", "Garrick"))],
@@ -2944,7 +3000,110 @@ def beast_rules():
     return bad
 
 
-PLAIN = {"beasts": ("What a monster does can be seen coming and dodged", beast_rules), "done": ("A goal that plainly isn't done yet is questioned once, for everybody", done_rules), "holding": ("Words alone hand nothing over, and both sides know who has it", holding_rules), "skill": ("People get better at fighting by fighting", skill_rules), "talk": ("Finished plans are forgotten, and repeating yourself is noticed", talk_rules), "spirits": ("Good and bad surroundings and deeds lift people or wear them down a little", spirit_rules), "missed": ("The dead are missed, a rotting body makes people ill, and trips keep to their hours", loss_rules), "hands": ("Your own hands can do the work that is within reach", hand_rules), "goods": ("Tools help, metal takes iron, anything small can be made, and swaps are fair", goods_rules), "robbing": ("Things can be taken by force, arrows run out, and a heavy load is slow to carry", rob_rules), "bodies": ("The dead stay where they fell, and can be searched, carried and buried", dead_rules), "eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
+def giant_rules():
+    """The giant: what each of its moves can and can't reach, and how many people it takes to kill it."""
+    from beasts import BEASTS
+    from drive import Life
+    from floors import raise_hall
+    from village import Village
+    bad = []
+    must = lambda ok, what: None if ok else bad.append(what)
+
+    def hall(dx, dy, ex=0, ey=9):
+        """Two people in the hall, that many steps east and south of the giant."""
+        v = Village(5, talks=0, choices=0, strangers=False)
+        v.drive, v.run, v.animals, v.sunrise = True, "test", [], 0
+        bare(v, (0, 0), False)
+        x, y = v.clear_ground(27, 23, 14, 44, None, (v.fire[0], v.fire[1] - 22))
+        v.sweep(x, y, 27, 23, 0)
+        raise_hall(v, x, y)
+        v.lives = {p.id: Life(False) for p in v.people}
+        p, q = [w for w in v.people if w.age >= 20][:2]
+        for w, i, j in ((p, dx, dy), (q, ex, ey)):
+            w.x, w.y, w.arms, w.health = x + 13.5 + i, y + 9.5 + j, (), 100
+        for w in v.people:
+            if w is not p and w is not q:  # nobody else is around
+                w.x, w.y = 3.5, 3.5
+            v.legs[w.id] = [[0, 99, "stand", [w.x, w.y], ""]]
+        g = v.beast_born("giant", x + 13.5, y + 9.5, 5.0)
+        g.x, g.y = g.lair = (x + 13.5, y + 9.5)
+        g.t = 5.0
+        v.legs[g.id], v.lives[g.id], v.line, v.order = [[0, 5.0, "stand", [g.x, g.y], ""]], Life(True), [], 0
+        return v, p, q, g
+
+    def does(v, g, p, name):
+        for _ in v.strike_out(g, p, name):
+            pass
+
+    v, p, q, g = hall(2, 0, -3, 0)
+    does(v, g, p, "slam")
+    must(p.health < 100 and q.health < 100, "smashing the ground doesn't hit all around it")
+    v, p, q, g = hall(2, 0, 0, 5)
+    does(v, g, p, "slam")
+    must(q.health == 100, "smashing the ground reaches too far")
+    v, p, q, g = hall(3, 0, -2, 0)
+    does(v, g, p, "sweep")
+    must(p.health < 100 and q.health == 100, f"the sweep doesn't hit what is in front of it and spare what is behind it: {p.health:.0f} {q.health:.0f}")
+    v, p, q, g = hall(0, 3)
+    gen = v.strike_out(g, p, "slam")
+    next(gen)
+    v.legs[p.id] = [[0, 5.0, "stand", [p.x, p.y], ""]]
+    must("on every side" in " ".join(v.beast_news(p, 5.0, [(g, g.x, g.y, "stand")])), "nobody is told that it hits on every side")
+    for _ in v.act_dodge(p, v.lives[p.id], {"what": None}, None, 9):
+        pass
+    v.legs[p.id].append([p.t, 99, "stand", [p.x, p.y], ""])
+    for _ in gen:
+        pass
+    must(p.health == 100, "dodging doesn't get anybody away from the smashed ground")
+    # behind a pillar, it runs into the stone and is dazed for longer
+    v, p, q, g = hall(0, 6)
+    gen = v.strike_out(g, p, "stampede")
+    next(gen)
+    v.cost = [list(r) for r in v.cost]
+    for i in (-1, 0, 1):
+        v.cost[int(g.y) + 3][int(g.x) + i] = 0
+    for _ in gen:
+        pass
+    must(p.health == 100 and v.legs[g.id][-1][4] == "Dazed", "a pillar doesn't stop it")
+    # it calls once, only when it is hurt, and those who come are fought like any other animal
+    v, p, q, g = hall(3, 0)
+    k, r = BEASTS["giant"], random.Random(1)
+    def next_move():
+        gen = v.go_for(g, p, k, r)
+        next(gen)
+        did = g.move and g.move["do"]
+        for _ in gen:
+            pass
+        return did
+    must(next_move() != "howl", "it calls for help before it is hurt")
+    g.health, p.health = 60, 100
+    p.x, p.y = g.x + 3, g.y
+    v.legs[p.id] = [[0, 99, "stand", [p.x, p.y], ""]]
+    must(next_move() == "howl", "it doesn't call for help")
+    wolves = [b for b in v.beasts() if b.beast == "wolf"]
+    must(len(wolves) == 2 and all(v.lives[b.id].gen and v.cost[int(b.y)][int(b.x)] for b in wolves), f"{len(wolves)} wolves come")
+    p.health = 100
+    must(next_move() != "howl", "it calls over and over")
+    # it stays in its hall
+    p.x, p.y = g.lair[0], g.lair[1] + 19
+    q.x, q.y = p.x, p.y
+    for w in (p, q):
+        v.legs[w.id] = [[0, 99, "stand", [w.x, w.y], ""]]
+    must(v.quarry(g, g.t) is None, "it runs after people who have left")
+    # two people lose, six win
+    scene = next(s for s in SCENES if s.id == "giant")
+    for names, wins in ((("Garrick", "Kestrel"), False), (tuple(SLAYERS), True)):
+        few, end = copy.copy(scene), {}
+        few.cast, few.script = {n: scene.cast[n] for n in names}, {n: scene.script[n] for n in names}
+        few.checks = lambda s: end.update(dead=any(b.beast == "giant" and not b.alive for b in s.v.people)) or []
+        with contextlib.redirect_stdout(None):
+            play(few, name=f"test-odds-{len(names)}")
+        shutil.rmtree(os.path.join(ROOT, f"test-odds-{len(names)}"), ignore_errors=True)
+        must(end["dead"] == wins, f"{len(names)} people {'lose' if wins else 'win'}")
+    return bad
+
+
+PLAIN = {"boss": ("The giant can be read and dodged, and it takes a group to kill it", giant_rules), "beasts": ("What a monster does can be seen coming and dodged", beast_rules), "done": ("A goal that plainly isn't done yet is questioned once, for everybody", done_rules), "holding": ("Words alone hand nothing over, and both sides know who has it", holding_rules), "skill": ("People get better at fighting by fighting", skill_rules), "talk": ("Finished plans are forgotten, and repeating yourself is noticed", talk_rules), "spirits": ("Good and bad surroundings and deeds lift people or wear them down a little", spirit_rules), "missed": ("The dead are missed, a rotting body makes people ill, and trips keep to their hours", loss_rules), "hands": ("Your own hands can do the work that is within reach", hand_rules), "goods": ("Tools help, metal takes iron, anything small can be made, and swaps are fair", goods_rules), "robbing": ("Things can be taken by force, arrows run out, and a heavy load is slow to carry", rob_rules), "bodies": ("The dead stay where they fell, and can be searched, carried and buried", dead_rules), "eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
 
 
 def run_one(id, real=False):

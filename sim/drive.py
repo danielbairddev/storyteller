@@ -1303,6 +1303,8 @@ class Drive(Goals, Eyes, Goblins, Beasts, Remains, Ruins, Arms, Force, Lay, Dige
                 return f"{who.name} is attacking {mark.name}, so going along with {who.name} would mean attacking {mark.name} too. You haven't done anything yet. To attack {mark.name}, choose hit. To get hold of {who.name}, choose stop."
             if does["do"] in ("hit", "shoot") and mark and mark is not p and mark.alive:
                 return (yield from (self.act_shoot if does["do"] == "shoot" and "bow" in p.arms else self.act_hit)(p, L, c, mark, end))
+            if does["do"] == "guard" and p.age >= 13 and self.enemies(p, p.t):  # they stand guard side by side, and fight whoever comes
+                return (yield from self.act_guard(p, L, {**c, "what": ""}, None, end))
             if does["do"] == "bury" and self.corpse(p, does["who"]):
                 return (yield from self.act_bury(p, L, {**c, "who": does["who"], "what": does["what"]}, None, end))
         t, helped, end, start, walked, idle = p.t, [], max(end, p.t + min(1, long)), (p.x, p.y), False, 0  # the way there doesn't count

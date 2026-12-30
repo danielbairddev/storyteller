@@ -52,7 +52,7 @@ class Person:
     marks = {}  # deeds that still lift or weigh on them: kind -> (when, what)
     lost, widow_of = {}, None  # the dead they know of and when they heard, and the husband or wife who died
     wild, mood, felt, blows, goal_spot, foes, last_seen = False, None, None, 0, None, {}, {}  # a goblin, what it is up to, how it was when it last looked, how many it has hit in this raid, where the food is, and who hit or grabbed it when
-    beast, move, spent, lair, saw = None, None, -9.0, None, {}  # which kind of animal, the move it has announced, until when it is out of breath, where it lives, and who has noticed it when. See beasts.py
+    beast, move, spent, lair, saw, told_moves = None, None, -9.0, None, {}, frozenset()  # which kind of animal, the move it has announced, until when it is out of breath, where it lives, and who has noticed it when. See beasts.py
     loot = {}  # what they took from somebody by force and still have: {that person: (what, when)}
     arrows = None  # how many they have. None: nobody has counted yet
     arms, bleed, bled, shot_at, side = (), 0.0, 0.0, -9.0, None  # weapons, how fast they lose blood and since when that was worked out, and which group they belong to

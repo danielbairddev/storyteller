@@ -279,7 +279,7 @@ class Arms:
             q.shot_at = t
             self.seen_fight(p, q, t, f"{p.name} shoot at {q.name} and miss")
             return f"You shot at {q.name} from {round(d)} steps and missed."
-        return self.wound(p, q, t, ARROW * r.uniform(.6, 1.4) * (BEASTS[q.beast]["hide"] * (OPEN if q.spent > t else 1) if q.beast else 1), "arrow", began)
+        return self.wound(p, q, t, ARROW * r.uniform(.6, 1.4) * (BEASTS[q.beast]["hide"] * (BEASTS[q.beast].get("open", OPEN) if q.spent > t else 1) if q.beast else 1), "arrow", began)
 
     def wound(self, p, q, t, hurt, by, began):
         """What a blade or an arrow does."""

@@ -263,16 +263,20 @@ function wearing(p, age, bag, asleep, x = {}) {
   const role = roleOf(p, t), wood = bag?.wood > 0, key = `${p.id}|${age}|${role}|${bag?.bag}|${wood}|${asleep}|${bag?.arms}|${bag?.side}|${x.hurt || 0}${x.tied ? "t" : ""}${x.bandage ? "b" : ""}${x.key || ""}`; let o = looked.get(key); if (o) return o; if (looked.size > 4000) looked.clear();
   o = looksOf({ id: p.id, kin: [root(p, 0), root(p, 1)], race: p.race || "human", sex: p.sex, age, grown: grownAt(p), old: p.old, role, bag: bag ? bag.bag : role === "trader" || role === "traveller" ? "backpack" : null, logs: wood, asleep, step: true, arms: bag?.arms, side: bag?.side, hurt: x.hurt, tied: x.tied, bandage: x.bandage }); looked.set(key, o); return o;
 }
+const POSE = { slam: [4, 5], sweep: [4, 5], howl: [6, 6], stampede: [1, 1] }; // the giant while it gets ready, and while it does it
 function monster(p, a, how, m, left = 1) { // a wild animal: on its feet, or on its back once it is down or dead
   const ready = how && mind.movesAt(t).find(r => r.who === p.id && t < r.until), down = !how || m?.view === "lie" || a.act === "sleep", beat = performance.now(), run = a.act === "walk"; let x = a.x, flip = run && a.dx ? a.dx < 0 : hash(p.id.charCodeAt(1), 3) > .5;
   if (ready) { flip = ready.to[0] < ready.from[0]; x += Math.round(Math.sin(beat / 30)) / Q; } else if (how && !run && !down) { const l = mind.lastMove(p.id, t); if (l) flip = l.to[0] < l.from[0]; }
-  if (m?.hit) x += Math.round(Math.sin(beat / 28) * 1.4) / Q; const c = thing(p.role, 0, run ? Math.floor(a.dist * 3.2) : ready ? Math.floor(beat / 130) % 2 : 0); if (!c) return; const X = Math.round(sx(x)), Y = Math.round(sy(a.y)), up = a.how === "carried" ? 20 : 0;
+  if (m?.hit) x += Math.round(Math.sin(beat / 28) * 1.4) / Q; const did = how && mind.lastMove(p.id, t), now = did && t - did.until < .09 && p.role === "giant" && !down && POSE[did.do];
+  const c = thing(p.role, 0, now ? now[ready ? 0 : 1] : run ? Math.floor(a.dist * (p.role === "giant" ? 1.1 : 3.2)) % 4 : ready ? Math.floor(beat / 130) % 2 : 0); if (!c) return; const X = Math.round(sx(x)), Y = Math.round(sy(a.y)), up = a.how === "carried" ? 20 : 0;
   if (!up) shadow(x, a.y, c.wide * .38); if (sel?.p === p.id) ring(x, a.y, c.wide * .45); ctx.save(); ctx.globalAlpha = left; ctx.translate(X, Y - up); ctx.scale(flip ? -1 : 1, down ? -1 : 1); ctx.drawImage(c.c, -Math.round(c.ax), down ? 0 : -c.ay); ctx.restore();
   if (ready) for (let i = 0; i < 4; i++) { const k = (beat / 420 + i * .25) % 1; dab(X + (flip ? 1 : -1) * (6 + k * 12), Y - k * 7 - hash(i, 2) * 3, 2, 1, "#cdbb93"); }
   if (m?.hit && !m.hit.miss && m.hit.k < .7) { const k = m.hit.k / .7; over.push(() => burst(X, Y - 8, k)); }
   const top = a.y - c.tall / Q, h = [p, { ...a, x }, top, { w: c.wide / Q }]; hits.push(h); if (how && moves.showsBar(p.id, how)) bars.push([X, sy(top) - 7, how, h]);
 }
 function threat(r) { // the ground a monster is about to run over or strike at
+  if (!r.wide) return; // it only calls
+  if (Math.hypot(r.to[0] - r.from[0], r.to[1] - r.from[1]) < .1) { const k = Math.min(1, (t - r.t) / Math.max(.01, r.until - r.t)); ctx.beginPath(); ctx.arc(sx(r.from[0]), sy(r.from[1]), r.wide * Q, 0, 7); ctx.fillStyle = `rgba(196,64,44,${.1 + .16 * k})`; ctx.fill(); ctx.strokeStyle = `rgba(120,30,30,${.25 + .3 * k})`; ctx.lineWidth = 1; ctx.stroke(); return; } // all around it
   const [x0, y0] = r.from, [x1, y1] = r.to, d = Math.hypot(x1 - x0, y1 - y0) || 1, k = Math.min(1, (t - r.t) / Math.max(.01, r.until - r.t)), u = (x1 - x0) / d, v = (y1 - y0) / d, w = r.wide;
   ctx.beginPath(); for (const [a, b] of [[0, -w], [d, -w], [d, w], [0, w]]) ctx.lineTo(sx(x0 + u * a - v * b), sy(y0 + v * a + u * b)); ctx.closePath(); ctx.fillStyle = `rgba(196,64,44,${.1 + .16 * k})`; ctx.fill(); ctx.strokeStyle = `rgba(120,30,30,${.25 + .3 * k})`; ctx.lineWidth = 1; ctx.stroke();
 }
