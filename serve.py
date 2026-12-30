@@ -1,11 +1,12 @@
 """Serves the viewer on this Mac only.  python3 serve.py  then open http://localhost:8420"""
-import json, os, random, re, signal, subprocess, sys, time, urllib.parse, urllib.request
+import json, os, random, re, signal, subprocess, sys, threading, time, urllib.parse, urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, "sim"))
 from drive import DRIVE
 import compare
+import jobs
 import scenes
 import testline
 KINDS = {b"\x89PNG": "png", b"\xff\xd8\xff": "jpeg", b"RIFF": "webp"}
@@ -102,7 +103,7 @@ def recordings():
                 m = json.load(open(os.path.join(base, d, "manifest.json")))
             except (OSError, ValueError):
                 m = {}
-            out.append({"run": d, "going": bool(recording(d)), "place": "floor" if m.get("floor") else "village", "days": round((m.get("goal") or 0) / 24), "hours": m.get("upto") or m.get("end") or 0, "saved": m.get("chunks") or 0, "complete": bool(m.get("complete")), "waiting": bool(m.get("waiting")), "broken": bool(m.get("broken")),
+            out.append({"run": d, "going": bool(recording(d)), "place": "floor" if m.get("floor") else "village", "days": round((m.get("goal") or 0) / 24), "hours": m.get("upto") or m.get("end") or 0, "saved": m.get("chunks") or 0, "complete": bool(m.get("complete")), "waiting": bool(m.get("waiting")), "paused": bool((m.get("waiting") or {}).get("paused")), "broken": bool(m.get("broken")),
                         "alive": sum(p["died"] is None and p["left"] is None and p["race"] not in ("beast", "goblin") for p in m.get("people", []))})
     return sorted(out, key=lambda r: -int(r["run"][6:]))
 
@@ -172,8 +173,39 @@ def cases():
     for q in done.values():
         for r in q.values():
             r["stale"] = r.get("ts", 0) < code_at  # from before the last change to the simulation
-    return {"line": LINE.state(), "error": LINE.error, "cases": [{"id": s.id, "title": s.title, "now": s.now, "should": s.should, "hours": s.hours, "limit": s.limit, "free": bool(s.free), **done.get(s.id, {})} for s in scenes.SCENES]
+    return {"line": LINE.state(), "paused": "tests" in jobs.orders()["paused"], "error": LINE.error, "cases": [{"id": s.id, "title": s.title, "now": s.now, "should": s.should, "hours": s.hours, "limit": s.limit, "free": bool(s.free), **done.get(s.id, {})} for s in scenes.SCENES]
             + [{"id": k, "title": t, **done.get(k, {})} for k, (t, _) in scenes.PLAIN.items()]}
+
+
+SLOTS = {"at": 0.0, "got": None, "lock": threading.Lock()}
+
+
+def slots():
+    """How many slots the two models have on the desktop and how many are busy, whoever is using them. None if it can't be reached."""
+    def count(url):
+        with urllib.request.urlopen(url, timeout=3) as r:
+            d = json.load(r)
+        return [len(d), sum(bool(s.get("is_processing")) for s in d)]
+    with SLOTS["lock"]:
+        if time.time() - SLOTS["at"] > 1.5:  # several open pages ask only once
+            base = compare.model.address().rstrip("/").removesuffix("/v1")
+            try:
+                got = {"quick": count(base + "/slots"), "large": [0, 0]}
+                try:
+                    got["large"] = count(base + "/plan/slots")
+                except (OSError, ValueError, TypeError, AttributeError):  # the larger model isn't loaded
+                    pass
+            except (OSError, ValueError, TypeError, AttributeError):
+                got = None
+            SLOTS.update(got=got, at=time.time())
+        return SLOTS["got"]
+
+
+def board():
+    """The programs that share Qwen, for the start page."""
+    base = os.path.join(ROOT, "recordings")
+    going = [d for d in os.listdir(base) if re.fullmatch(r"record\d+", d) and recording(d)]
+    return jobs.board(slots(), going, sum(not q["on"] for q in LINE.state()))
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -204,6 +236,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply([d for d in sorted(os.listdir(base)) if os.path.exists(os.path.join(base, d, "manifest.json"))])
         if path == "/api/record":
             return self.reply({"recordings": recordings()})
+        if path == "/api/jobs":
+            return self.reply(board())
         if path == "/api/worlds":
             return self.reply(worlds())
         if path == "/api/story":
@@ -227,7 +261,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         """Open the world you live in, or start a new one that branches off a recording."""
-        if self.path not in ("/api/world", "/api/record", "/api/jump", "/api/story", "/api/models", "/api/tests") or not self.from_here():
+        if self.path not in ("/api/world", "/api/record", "/api/jump", "/api/story", "/api/models", "/api/tests", "/api/jobs") or not self.from_here():
             return self.reply({"error": "not found"}, 404)
         try:
             d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 10_000)) or b"{}")
@@ -237,6 +271,12 @@ class Handler(SimpleHTTPRequestHandler):
         base = os.path.join(ROOT, "recordings")
         if self.path == "/api/record":
             return self.reply(record(d))
+        if self.path == "/api/jobs":
+            key = str(d.get("key", ""))
+            if d.get("do") not in ("pause", "resume", "first", "level") or not re.fullmatch(r"[\w.-]{1,60}", key):
+                return self.reply({"error": "That can't be done."}, 400)
+            jobs.order(d["do"], key)
+            return self.reply(board())
         if self.path == "/api/tests":
             only = str(d.get("only", ""))
             if only and only not in [s.id for s in scenes.SCENES] + list(scenes.PLAIN):

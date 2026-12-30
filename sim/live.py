@@ -13,6 +13,7 @@ sys.path[:0] = [HERE, ROOT]
 import numpy as np
 import record
 from floors import first_floor
+import jobs
 from model import KINDS, PLAYING, URGENT, Model, player_is
 from player import LiveVillage
 from serve import Handler
@@ -624,6 +625,7 @@ def main():
     if a.port == PORT:  # this is now the world the front page opens
         with open(os.path.join(RECORDINGS, ".world"), "w") as f:
             f.write(a.name)
+    jobs.i_am("other" if a.behind else "world", a.name)
     Page.host = Host(a)
     signal.signal(signal.SIGTERM, lambda *_: os._exit(0))
     print(f"{a.name}: open http://localhost:{a.port}/play", flush=True)

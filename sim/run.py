@@ -6,7 +6,8 @@ python3 sim/run.py --days 48 --minds qwen --name alderford --resume
 """
 import argparse, signal, os, pickle, sys, time, traceback
 sys.path.insert(0, os.path.dirname(__file__))
-from model import KINDS, Enough, Model
+from model import KINDS, PAUSED, Enough, Model
+import jobs
 import record
 from record import write
 from floors import first_floor
@@ -56,7 +57,7 @@ def main():
     def waiting(why):
         if why and not state.get("waiting"):
             print(f"{time.strftime('%H:%M')} Waiting for {model.label}: {why}. Nothing is lost, and it carries on by itself.", flush=True)
-            state["waiting"] = {"since": time.time(), "for": model.label}
+            state["waiting"] = {"since": time.time(), "for": model.label, **({"paused": True} if why == PAUSED else {})}
             tell()
         elif not why and state.get("waiting"):
             print(f"{time.strftime('%H:%M')} {model.label} is back.", flush=True)
@@ -64,6 +65,7 @@ def main():
             tell()
 
     if a.minds != "none":
+        jobs.i_am("recording", a.name)
         limit = a.limit if a.limit is not None else 800 if a.minds == "haiku" else None
         model = Model(a.minds, out, used, limit, waiting, a.retry, a.slots)
     v.model, v.talks_a_day, v.choices_a_day = model, a.talks, a.choices

@@ -1898,6 +1898,24 @@
    "note": "When the person a test is about gives up, it used to end 3 village hours later. In the smith test the new hoe was already being brought. Now it goes on, up to its time limit, as long as somebody else has a goal for that person. What counts as a pass hasn't changed.",
    "stage": 4,
    "updated": "2026-12-30"
+  },
+  {
+   "id": 212,
+   "status": "built",
+   "area": "Qwen",
+   "title": "See and control what Qwen is working on",
+   "note": "The start page shows how many slots are busy, which jobs use them and how many requests are waiting. Each job can be paused, resumed or put first. Recordings started before this was built can only be stopped.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 213,
+   "status": "now",
+   "area": "Decisions",
+   "title": "Speak and act at the same time",
+   "note": "Talking and working are separate decisions, so somebody who agrees and gets to work looks just like somebody who ignores you. In the smith test Edda gave up on the hoe while Dunstan was already breaking iron for it. Tried on 12 moments: with a place for words, 10 of 14 people who got to work also said something.",
+   "stage": 4,
+   "updated": "2026-12-30"
   }
  ]
 }

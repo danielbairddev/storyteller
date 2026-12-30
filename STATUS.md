@@ -2,7 +2,7 @@
 
 Made from `viewer/tracker.json` by `python3 status.py`, so change the tracker and not this file. "You" means whoever is playing.
 
-## Being worked on (12)
+## Being worked on (13)
 
 Built or half built, and not proven yet.
 
@@ -18,6 +18,7 @@ Built or half built, and not proven yet.
 - **Build a castle, with one overseer** (Tests, #136): A long test case with one overseer who draws up the castle and hands out the work. With Qwen it reached 99% before time ran out. People lost many hours arguing over a block that was already in place, so now they can see for themselves.
 - **Get every test case green with Qwen** (Tests, #140): Each failed case is looked into, the simulation is improved, and the case is played again. Checks are not made easier.
 - **A second kind of world: climb the floors and beat the bosses** (World, #161): Inspired by Sword Art Online. Being built from the draft in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Death is final, but newcomers arrive now and then. People only know there is a gate in the north that nobody came back from. No levels or numbers on screen. Done so far: watching a world without being in it, the first monster, the boss in its hall, and the first floor as a world of its own. Next: let it run with Qwen and see whether people push north. After that, a second floor.
+- **Speak and act at the same time** (Decisions, #213): Talking and working are separate decisions, so somebody who agrees and gets to work looks just like somebody who ignores you. In the smith test Edda gave up on the hoe while Dunstan was already breaking iron for it. Tried on 12 moments: with a place for words, 10 of 14 people who got to work also said something.
 
 ## Known problems (14)
 
@@ -78,7 +79,7 @@ These work, and wait for the owner to try them or decide something.
 - **Adapt the "Most Potent Brew" adventure to Alderford** (World, #51): Playable as a separate season in adventures/potent_brew. No buttons on the page for player deeds yet, and no full season with Qwen. Four decisions wait for you.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 
-## Built (158)
+## Built (159)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -238,3 +239,4 @@ These work, and wait for the owner to try them or decide something.
 - **People trust their eyes over what others shout** (Minds, #208)
 - **People know what they carry themselves** (Minds, #209)
 - **A test goes on while somebody is still helping** (Tests, #211)
+- **See and control what Qwen is working on** (Qwen, #212)

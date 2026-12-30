@@ -1,6 +1,6 @@
 """Where thoughts come from: Qwen, Haiku as a stand-in, or canned replies for testing. Every answer is saved, so nothing is ever asked twice."""
 import queue
-import goals
+import goals, jobs
 import concurrent.futures as cf, contextlib, fcntl, hashlib, http.client, json, os, re, socket, subprocess, tempfile, threading, time, urllib.error, urllib.request
 
 def address():
@@ -128,11 +128,15 @@ def find_seat(folder, spare, my_turn):
     while True:
         while not my_turn():
             time.sleep(.05 if PLAYING["here"] else .2)
+        jobs.HERE.still_waiting()
+        if not getattr(URGENT, "on", False) and jobs.HERE.give_way():
+            time.sleep(.2)
+            continue
         held = []
         n, seats = qwen_slots(), range(qwen_slots())
         if not getattr(URGENT, "on", False):
             if PLAYING["here"]:
-                seats = range(min(n, PLAYING["most"]))
+                seats = range(n if jobs.HERE.first() else min(n, PLAYING["most"]))
             else:  # recordings and tests go on while somebody is playing. They start with the seats the live world leaves alone
                 seats = range(n - 1, -1, -1)
         for i in seats:
@@ -182,6 +186,10 @@ def plan_seat():
                     PLAN_SEATS.update(n=max(1, len(json.load(r))), at=time.time())
             except (OSError, ValueError, TypeError) as e:
                 raise Offline(trouble(e))
+        jobs.HERE.still_waiting()
+        if jobs.HERE.give_way("large"):
+            time.sleep(.2)
+            continue
         for i in range(PLAN_SEATS["n"]):
             f = open(os.path.join(folder, str(i)), "w")
             try:
@@ -243,6 +251,7 @@ def qwen_deep(system, prompt, effort):
 
 
 def qwen(system, prompt, effort, spare=0):
+    jobs.HERE.hold()
     if deep(effort) and (got := qwen_deep(system, prompt, effort)):
         return got
     effort = "none" if effort == "deep" else effort
@@ -259,8 +268,10 @@ def qwen(system, prompt, effort, spare=0):
 def post(host, body, place, timeout):
     req = urllib.request.Request(host + "/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
     try:
-        with place, urllib.request.urlopen(req, timeout=timeout) as r:
-            d = json.load(r)
+        with jobs.HERE.asking("large" if host == PLAN else "quick") as seated, place:
+            seated()
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                d = json.load(r)
     except urllib.error.HTTPError as e:
         SEATS["at"] = PLAN_SEATS["at"] = 0
         if e.code in (408, 429) or e.code >= 500:
@@ -358,6 +369,9 @@ class No(str):
     """Why an answer can't be used. Whoever gave it is told, and answers again."""
 
 
+PAUSED = "it was paused on the start page"  # the reason a recording gives for standing still
+
+
 class Model:
     def __init__(self, kind, folder, used=0, limit=None, on_wait=None, retry=8, slots=None):
         self.call, self.workers, self.label = KINDS[kind]
@@ -382,9 +396,14 @@ class Model:
 
     def one(self, system, prompt, effort, check):
         """Ask until the answer is usable, at most three times. Being offline doesn't count as a try."""
-        t0, tokens, bad, again, no = time.time(), 0, 0, "", []
+        t0, tokens, bad, again, no, held = time.time(), 0, 0, "", [], jobs.HERE.held()
+        took = lambda: max(0.0, time.time() - t0 - (jobs.HERE.held() - held))
         for go in range(3):
             waited = False
+            if self.kind == "qwen" and jobs.HERE.paused():
+                self.wait(1, PAUSED)
+                jobs.HERE.hold()
+                self.wait(-1)
             while True:
                 try:
                     text, k = self.call(system, prompt + again, effort)
@@ -394,18 +413,18 @@ class Model:
                         self.wait(1, str(e))
                     waited = True
                     time.sleep(self.retry)
-                    t0 = time.time()
+                    t0, held = time.time(), jobs.HERE.held()
             if waited:
                 self.wait(-1)
             tokens += k
             got = parse(text)
             got = check(got) if got else None
             if got and not isinstance(got, No):
-                return got, time.time() - t0, tokens, bad, no
+                return got, took(), tokens, bad, no
             bad += 1
             again = "\n\n" + (f"Your last answer did nothing. {got} Choose again. Reply with one JSON object only." if got else "Your last answer could not be read. Reply with one JSON object only, with exactly the keys asked for.")
             no.append(str(got) if got else f"It could not be read: {text[:700]}")
-        return None, time.time() - t0, tokens, bad, no
+        return None, took(), tokens, bad, no
 
     # One request at a time, answered while the world goes on. Whoever sends it picks up the answer at a fixed moment, so the same
     # season always comes out the same however fast the answers arrive.
