@@ -1667,10 +1667,10 @@
   },
   {
    "id": 186,
-   "status": "now",
+   "status": "built",
    "area": "Minds",
    "title": "A page with the speed of the models",
-   "note": "Response times of both models and usable answers a second for each way of asking, at /viewer/speed.html. Still to be measured: both models at once, the answer forms on the same decisions, thinking first, and condensing memories with every slot busy.",
+   "note": "Response times of both models and usable answers a second for each way of asking, at /viewer/speed.html. Everything is measured: how many at once, both models together, four ways to ask for an answer, and condensing memories.",
    "stage": 4,
    "updated": "2026-12-30"
   },
@@ -1734,6 +1734,15 @@
    "area": "Viewer",
    "title": "On a floor, the pages say supply pile",
    "note": "Labels, panels and what people remember showed the granary of the old village. New recordings and worlds use the words of the floor. What somebody said is shown as they said it.",
+   "stage": 4,
+   "updated": "2026-12-30"
+  },
+  {
+   "id": 194,
+   "status": "next",
+   "area": "Recording",
+   "title": "Let the two models take turns",
+   "note": "When both models work at once, only half as many answers come out as from the small one alone. Recordings do that whenever somebody looks back. Try collecting the looking back and doing it in one go, and measure whether a recording gets faster.",
    "stage": 4,
    "updated": "2026-12-30"
   }

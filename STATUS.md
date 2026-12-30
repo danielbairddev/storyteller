@@ -2,7 +2,7 @@
 
 Made from `viewer/tracker.json` by `python3 status.py`, so change the tracker and not this file. "You" means whoever is playing.
 
-## Being worked on (13)
+## Being worked on (12)
 
 Built or half built, and not proven yet.
 
@@ -18,7 +18,6 @@ Built or half built, and not proven yet.
 - **Build a castle, with one overseer** (Tests, #136): A long test case with one overseer who draws up the castle and hands out the work. With Qwen it reached 99% before time ran out. People lost many hours arguing over a block that was already in place, so now they can see for themselves.
 - **Get every test case green with Qwen** (Tests, #140): Each failed case is looked into, the simulation is improved, and the case is played again. Checks are not made easier.
 - **A second kind of world: climb the floors and beat the bosses** (World, #161): Inspired by Sword Art Online. Being built from the draft in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Death is final, but newcomers arrive now and then. People only know there is a gate in the north that nobody came back from. No levels or numbers on screen. Done so far: watching a world without being in it, the first monster, the boss in its hall, and the first floor as a world of its own. Next: let it run with Qwen and see whether people push north. After that, a second floor.
-- **A page with the speed of the models** (Minds, #186): Response times of both models and usable answers a second for each way of asking, at /viewer/speed.html. Still to be measured: both models at once, the answer forms on the same decisions, thinking first, and condensing memories with every slot busy.
 
 ## Known problems (13)
 
@@ -38,7 +37,7 @@ Good places to help.
 - **People think a building is finished too early** (Minds, #120): Better: whoever leads a job is told what is still missing when they call it done too early, and the test page shows both what they said and what really stands. People still say it to each other.
 - **"Call everyone together" proves little** (Tests, #126): It passes easily, so it says little about whether villagers can be won over. It needs a harder version.
 
-## Next (10)
+## Next (11)
 
 Agreed, not started.
 
@@ -52,6 +51,7 @@ Agreed, not started.
 - **Real time for a whole city** (Speed, #84): 100 people need about 6 decisions a second. In order: the fastest sensible model, asking ahead, plans of several steps, a small and a large model together, a faster engine. See PLAN.md.
 - **A second floor behind the gate** (World, #176): The gate opens when the giant dies, but nothing lies behind it yet.
 - **Keep more of Qwen's slots busy** (Recording, #188): A recording uses about a third of what Qwen could do. The next question could go out before somebody finishes what they are doing, and be asked again if something happens in between.
+- **Let the two models take turns** (Recording, #194): When both models work at once, only half as many answers come out as from the small one alone. Recordings do that whenever somebody looks back. Try collecting the looking back and doing it in one go, and measure whether a recording gets faster.
 
 ## Later (9)
 
@@ -78,7 +78,7 @@ These work, and wait for the owner to try them or decide something.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 - **Should recordings go on while you are playing?** (Recording, #191): At the moment a recording stands still as long as somebody is in a live world, because the villagers there always need an answer from Qwen. It could go on slowly with two of the eight slots, but the live world would then get its answers a little later.
 
-## Built (140)
+## Built (141)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -215,6 +215,7 @@ These work, and wait for the owner to try them or decide something.
 - **Two crashes in long runs** (Engine, #183)
 - **Record fights faster** (Recording, #184)
 - **Read Qwen's answers when only the punctuation is wrong** (Decisions, #185)
+- **A page with the speed of the models** (Minds, #186)
 - **No blow without a breather** (Combat, #187)
 - **Looking back on their life starts from what is really there** (Minds, #189)
 - **A recording that was stopped carries on exactly the same** (Recording, #190)

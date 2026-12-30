@@ -59,6 +59,8 @@ Status: approved. Stages 1 to 3 are built. Stage 3 is waiting for feedback; stag
 - Answers are checked. A bad answer is retried, then the person falls back to routine behaviour, and this is logged.
 - Answers with a missing comma or quotation mark, or split into several objects, are read anyway (`parse`). Nothing is guessed: if a field comes twice, they are asked again. In a real recording 1% of the answers had such mistakes, and 9 of the 10 can now be read.
 - http://localhost:8420/viewer/speed.html shows how long both models take and how many answers a second each way of asking gives (`viewer/speed.json`, numbers only).
+- **Both models at once are slow.** With all 8 slots of the 4B and both slots of the 9B busy, 0.67 + 0.27 usable answers a second came out, against 1.86 from the 4B alone (30 December, 45 seconds, 42 answers). One answer from the 9B then costs about as much as four or five decisions. Recordings do this whenever somebody looks back.
+- Of the ways to ask, short answers give 2.20 a second, written freely 1.86, the fixed form 1.69, thinking first 0.50. All 59 answers in the fixed form were usable, and 65 of 67 written freely.
 - If Qwen is unreachable, the simulation pauses, keeps checking, and carries on from the same moment.
 
 ## Watching without being there
