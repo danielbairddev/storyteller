@@ -1727,6 +1727,15 @@
    "note": "The banner says what is wrong, for example that the model isn't running or is still starting up, instead of a raw error text. If the connection breaks in the middle of an answer, the question is asked again. Before, that could have ended a recording.",
    "stage": 4,
    "updated": "2026-12-30"
+  },
+  {
+   "id": 193,
+   "status": "built",
+   "area": "Viewer",
+   "title": "On a floor, the pages say supply pile",
+   "note": "Labels, panels and what people remember showed the granary of the old village. New recordings and worlds use the words of the floor. What somebody said is shown as they said it.",
+   "stage": 4,
+   "updated": "2026-12-30"
   }
  ]
 }

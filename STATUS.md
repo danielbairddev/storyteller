@@ -78,7 +78,7 @@ These work, and wait for the owner to try them or decide something.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 - **Should recordings go on while you are playing?** (Recording, #191): At the moment a recording stands still as long as somebody is in a live world, because the villagers there always need an answer from Qwen. It could go on slowly with two of the eight slots, but the live world would then get its answers a little later.
 
-## Built (139)
+## Built (140)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -219,3 +219,4 @@ These work, and wait for the owner to try them or decide something.
 - **Looking back on their life starts from what is really there** (Minds, #189)
 - **A recording that was stopped carries on exactly the same** (Recording, #190)
 - **Plain words when the model can't be reached** (Live world, #192)
+- **On a floor, the pages say supply pile** (Viewer, #193)

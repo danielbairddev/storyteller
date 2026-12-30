@@ -161,7 +161,7 @@ class Host:
         """Copy whatever is new in the logs, so the page can catch up from wherever it was."""
         for name, attr in record.LOGS.items():
             rows = getattr(self.v, attr)
-            self.all[name] += rows[self.pos[name]:]
+            self.all[name] += [record.row(self.v, e) for e in rows[self.pos[name]:]]
             self.pos[name] = len(rows)
         self.changes += self.v.changes[self.nchanges:]
         self.nchanges = len(self.v.changes)
@@ -299,7 +299,7 @@ class Host:
         for key in self.v.legs:
             if key == self.v.me and not whole and not (self.v.player and self.v.led(self.v.player)):
                 continue
-            t = self.tail(key, whole)
+            t = record.worded(self.v, {key: self.tail(key, whole)})[key]
             mark = json.dumps(t[-4:])
             if whole or sent.get(key) != mark:
                 sent[key], out[key] = mark, t
