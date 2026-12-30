@@ -87,6 +87,7 @@ Rules:
 - Plain, everyday modern English, short and direct, in thoughts too. Nothing old-fashioned or poetic. The words are modern but the world is not: nobody knows of anything invented later.
 - Never invent facts, people, places or past events that are not written below.
 - React to what has just happened before anything else. If somebody spoke to you, you may answer, ignore them, do what they ask or refuse. Don't agree to things this person wouldn't want.
+- You can speak and act at once: with any choice, "words" is what you say as you begin.
 - Saying or thinking that you will do something does nothing. Only what you choose for "do" and "target" happens, so it has to match your thought. To go with someone, choose join. To do a job, choose the job.
 - Under TARGETS you see what each choice can be done to right now. Copy the target word for word. If it isn't on the list, nothing happens, and you are told why.
 - If somebody asks you a question, answer that question. If you didn't understand them, say so.
@@ -108,7 +109,7 @@ What the choices for "do" mean:
 @FORCE@
 - on: carry on with what you were in the middle of
 Reply with one JSON object and nothing else:
-{"thought": what goes through your mind, 1 short sentence, @GOAL@, "do": one of your choices, "target": what you do it to: one from the list under TARGETS, word for word, or null if that choice has none, "what": see above, or null, "loud": "quiet", "normal" or "shout", "hours": how long, 0.25 to 4, "aim": your next step after this, or null if there is none, "remember": null, or one plain sentence in the third person with names if something happened that you will still think about in days, "feel": null, or {"who": name, "by": -2 to 2, "why": a few words} if your feeling about somebody just changed}""".replace("@BUILD@", NAMES).replace("@GOALS@", goals.RULE).replace("@GOAL@", goals.FORM).replace("@FORCE@", FORCE_RULES)
+{"thought": what goes through your mind, 1 short sentence, @GOAL@, "do": one of your choices, "target": what you do it to: one from the list under TARGETS, word for word, or null if that choice has none, "what": see above, or null, "words": what you say out loud while you do it, for example to answer somebody, 1 short sentence, or null if you say nothing or chose say, "loud": "quiet", "normal" or "shout", "hours": how long, 0.25 to 4, "aim": your next step after this, or null if there is none, "remember": null, or one plain sentence in the third person with names if something happened that you will still think about in days, "feel": null, or {"who": name, "by": -2 to 2, "why": a few words} if your feeling about somebody just changed}""".replace("@BUILD@", NAMES).replace("@GOALS@", goals.RULE).replace("@GOAL@", goals.FORM).replace("@FORCE@", FORCE_RULES)
 
 
 class Life:
@@ -116,6 +117,7 @@ class Life:
     past = ()  # what is about to be boiled down
     just = again = ()  # what the last question was about, and what has to be put to them once more because that answer came to nothing
     swap = None  # the swap somebody has offered them
+    heard = None  # who spoke to them last, and when
     shaken = -1.0  # until when a goblin is still taking in what was done to it
     unread, missed = False, 0  # something was said to them that they haven't thought about yet; answers in a row that made no sense
     def __init__(self, auto):
@@ -557,12 +559,13 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
             self.log.append({"k": "miss", "t": round(self.host.now, 2), "who": p.id})
             return
         self.settle(p, L, c, self.host.now)
+        self.aloud(p, L, c, self.host.now)
         self.log.append({"k": "did", "t": round(self.host.now, 3), "who": p.id, "ask": L.mark, "text": "carried on with what they were doing"})
 
     def settle(self, p, L, c, t):
         """Whatever they decide, what went through their mind stays with them."""
         who = self.named(c["who"])
-        self.log.append({"k": "act", "t": round(t, 3), "who": p.id, "ask": L.mark, "do": c["do"], "thought": c["thought"], "args": {k: c[k] for k in ("who", "what", "loud", "hours", "aim", "goal", "remember", "feel") if c.get(k)}})
+        self.log.append({"k": "act", "t": round(t, 3), "who": p.id, "ask": L.mark, "do": c["do"], "thought": c["thought"], "args": {k: c[k] for k in ("who", "what", "words", "loud", "hours", "aim", "goal", "remember", "feel") if c.get(k)}})
         if c["thought"]:
             self.log.append({"k": "thought", "t": round(t, 3), "who": p.id, "kind": "act", "cause": "", "thought": c["thought"], "do": c["do"], "with": who.id if who else None, "about": c["what"]})
         if c["aim"]:
@@ -598,6 +601,7 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
             self.came_of(p, L, p.t, "left it unfinished")
         self.settle(p, L, c, p.t)
         L.act = L.mark
+        self.aloud(p, L, c, p.t)
         if c["do"] not in GRIPS:
             self.loosen_grip(p, p.t, self.named(c["who"]) if c["do"] == "free" else None)
         if (c["do"] == "on" or again) and L.held:
@@ -617,6 +621,19 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
             return
         L.doing, L.gen = c["do"], self.set_out(p, L, c)
         self.turn_at(p, L)
+
+    def aloud(self, p, L, c, t):
+        """What somebody says as they set to work. It goes to whoever waits for their answer, else to the one they are doing it to, else to the one who spoke to them last."""
+        if not c.get("words"):
+            return
+        x, y = self.at(p, t)[:2]
+        near = lambda q: q and q is not p and q.alive and not q.wild and math.dist(self.at(q, t)[:2], (x, y)) < REACH[c["loud"]]
+        waits = next((q for i, M in self.lives.items() if M.listen and p.id in M.listen and near(q := self.by_id(i))), None)
+        to, last = self.named(c["who"]), L.heard and t - L.heard[1] < .5 and self.by_id(L.heard[0])
+        who = waits or (to if near(to) else None) or (last if near(last) else None)
+        holds = self.both_see(p, who, c["words"], t)
+        self.deliver(p, who, c["words"], c["loud"], "", passing=t)
+        self.jot(L, t, f'You said to {who.name if who else "everyone in earshot"}: "{c["words"]}"{self.with_whom(holds, p)}')
 
     def same_again(self, p, L, c):
         """Whether they chose the very thing they were just doing, to the same person, and nothing has moved them since."""
@@ -1024,6 +1041,7 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
             what = text(spoken(d.get("what")), 400)
             if not what:
                 return None
+        words = text(spoken(d.get("words")), 200) if d.get("words") and d["do"] not in ("say", "court") else ""
         who = d["who"] if isinstance(d.get("who"), str) else None
         if d["do"] in NEEDS_WHO and not self.named(who):
             return None
@@ -1032,7 +1050,7 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
         except (TypeError, ValueError, KeyError):
             feel = None
         return {"do": d["do"], "who": who, "what": what, "loud": d.get("loud") if d.get("loud") in REACH else "normal", "hours": hours, "thought": text(d.get("thought"), 300),
-                "aim": text(d.get("aim"), 120), "goal": goals.changes(d)[0], "remember": text(d.get("remember"), 240), "feel": feel, **({"target": d["target"]} if d.get("target") else {}), **({"ref": d["ref"]} if d.get("ref") else {})}
+                "aim": text(d.get("aim"), 120), "goal": goals.changes(d)[0], "remember": text(d.get("remember"), 240), "feel": feel, **({"words": words} if words else {}), **({"target": d["target"]} if d.get("target") else {}), **({"ref": d["ref"]} if d.get("ref") else {})}
 
     # ---- carrying it out ------------------------------------------------------------------------------------------
     def pause(self, p, hours, act, why):
@@ -1344,9 +1362,13 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
         """The sentence that says so, for one of the two."""
         return "".join(f" The {k} is with {'you' if o is me else o.name}." for k, o in holds)
 
-    def deliver(self, p, who, words, loud, thought=""):
-        """The words reach whoever is close enough. Those they are meant for break off and decide what to do."""
+    def deliver(self, p, who, words, loud, thought="", passing=None):
+        """The words reach whoever is close enough. Those they are meant for break off and decide what to do.
+        passing: the moment, if they are said while doing something else. Nobody leaves their work for those, unless they were waiting for an answer or it is a shout."""
         t, x, y = p.t, p.x, p.y
+        if passing is not None:
+            t, (x, y) = passing, self.at(p, passing)[:2]
+        halts = lambda q: passing is None or loud == "shout" or self.yours_now(q) or (M := self.lives.get(q.id)) and bool(M.listen) and p.id in M.listen
         far, holds = REACH[loud], self.both_see(p, who, words, t)
         if loud == "shout":
             heard = [q for q in self.alive() if q is not p and not q.infant and math.hypot((a := self.at(q, t))[0] - x, a[1] - y) < (far if a[2] != "sleep" else 12)]
@@ -1373,10 +1395,12 @@ class Drive(Targets, Goals, Eyes, Goblins, Beasts, Fight, Floors, Remains, Ruins
             verb = {"quiet": "quietly says", "normal": "says", "shout": "shouts"}[loud]
             L = self.lives.get(q.id)
             tired = False
+            if L and q is who:
+                L.heard = p.id, t
             if L and q in asked:
                 L.spoken = [s for s in L.spoken if t - s < 1.5] + ([] if self.yours_now(p) else [t])
                 tired = len(L.spoken) > 9 and not self.yours_now(p)  # nobody talks for ever, but the player is always heard
-            self.strike(q, t, f'{p.name} {verb} to {"you" if q is who else who.name if who else "everyone"}: "{got[q.id]}"' + (self.with_whom(holds, q) if q is who and got[q.id] == words else ""), q in asked and not tired, {"who": p.id, "to": who.id if who else None, "say": got[q.id], "loud": loud, "thought": thought, "in": tongue if got[q.id] != words else None}, stop=q is who)
+            self.strike(q, t, f'{p.name} {verb} to {"you" if q is who else who.name if who else "everyone"}: "{got[q.id]}"' + (self.with_whom(holds, q) if q is who and got[q.id] == words else ""), q in asked and not tired and halts(q), {"who": p.id, "to": who.id if who else None, "say": got[q.id], "loud": loud, "thought": thought, "in": tongue if got[q.id] != words else None}, stop=q is who)
             self.pick_up(q, tongue, .012, t)
             if level >= .7:
                 self.word_of(p, q, got[q.id], t, names)
