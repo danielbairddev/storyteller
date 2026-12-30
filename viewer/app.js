@@ -288,6 +288,7 @@ function arrow(r) {
 }
 function dropped([k, x, y]) {
   const X = Math.round(sx(x)) - 5, Y = Math.round(sy(y)), r = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(X + a, Y + b, w, h); };
+  if (k === "arrow") { r(3, -5, 3, 7, INK); r(4, -4, 1, 5, "#c98d52"); r(3, -5, 3, 2, "#f3ead0"); return; }
   if (k === "shield" || k === "armour") { r(1, -3, 8, 6, INK); r(2, -2, 6, 4, k === "shield" ? "#b34a3a" : "#b9c4d0"); return; }
   r(-1, -1, 13, 3, INK); r(0, 0, 11, 1, "#8a5a34"); if (k === "axe") { r(7, -4, 4, 5, INK); r(8, -3, 3, 4, "#b9c4d0"); } else if (k === "sword") r(3, 0, 8, 1, "#e8f0f6"); else if (k === "spear") r(9, 0, 3, 1, "#e8f0f6"); else if (k === "club") r(6, -1, 5, 2, "#8a5a34"); else if (k === "bow") r(1, 1, 9, 1, "#d9a45a");
 }

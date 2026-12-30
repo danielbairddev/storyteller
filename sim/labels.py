@@ -33,6 +33,18 @@ def numbers(words):
 
 
 class Labels:
+    def right_job(self, do, words):
+        """The number somebody names says what they mean to work on, even if they picked the wrong word for the job: "farm, pine 590" is about a tree."""
+        m = re.search(r"\b(oak|birch|pine|dead tree|berry bush|mushrooms|plot)s? (\d+)", (words or "").lower())
+        if not m or do not in ("farm", "wood", "forage"):
+            return do
+        if m[1] == "plot":
+            return "farm" if 0 < int(m[2]) <= len(self.fields) else do
+        n = int(m[2]) - 1
+        if not 0 <= n < len(self.objects) or self.objects[n]["k"] != m[1]:
+            return do
+        return "forage" if m[1] in ("berry bush", "mushrooms") else do if do == "forage" and m[1] == "oak" else "wood"
+
     # ---- on the ground ---------------------------------------------------------------------------------------------
     def plots_near(self, p):
         """What the fields are like, plot by plot, for somebody who stands there."""
@@ -158,7 +170,7 @@ class Labels:
             if busy:
                 rest = " The others you chose are in place." if len(busy) < len(mine) else ""
                 return f"{' and '.join(busy)}, so there is nothing for you to do there.{rest} The {b['kind']} is {round(b['p'] * 100)}% done, {self.how_far(b)}."
-            return f"{self.blocks_named(b, [jobs[n] for n in mine])} of the {b['kind']} {'is' if len(mine) == 1 else 'are'} in place already, so nothing can be put there. The {b['kind']} is {round(b['p'] * 100)}% done, {self.how_far(b)}."
+            return f"{self.blocks_named(b, [jobs[n] for n in mine])} of the {b['kind']} {'is' if len(mine) == 1 else 'are'} in place already, so nothing can be put there. If you name no number, you put up whichever missing one comes next. The {b['kind']} is {round(b['p'] * 100)}% done, {self.how_far(b)}."
         if any(j[0] == "wall" for j in left if no[j] not in ok) and all(jobs[n][0] == "roof" for n in ok):
             return self.before_roof(b)
         ok.sort(key=lambda n: jobs[n][0] == "roof")  # a roof can only go on last

@@ -733,8 +733,8 @@
    "id": 82,
    "status": "next",
    "area": "World",
-   "title": "More to carry: tools, weapons and trade goods",
-   "note": "Also missing: robbing somebody, walking slower under a heavy load, and drawing the bags on people.",
+   "title": "More to carry: tools and trade goods",
+   "note": "Weapons, arrows, robbing and slower walking under a heavy load are in. Tools and goods to trade are still missing.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -1325,10 +1325,10 @@
   },
   {
    "id": 148,
-   "status": "weak",
+   "status": "built",
    "area": "Combat",
-   "title": "Arrows never run out",
-   "note": "Archers can shoot for ever.",
+   "title": "Arrows run out",
+   "note": "A quiver holds 24. Misses can be picked up again, and the workshop makes new ones.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -1392,6 +1392,42 @@
    "area": "Combat",
    "title": "Everybody can see whether the jail is empty",
    "note": "Somebody shouted that the attacker was locked up when he was only tied, and everyone believed it. Now people see that he is not in the jail yet and that nobody is in it.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 156,
+   "status": "built",
+   "area": "World",
+   "title": "Robbing somebody",
+   "note": "Villagers and you can try to take things from somebody by force. It can fail, others see it, and it hurts the thief's name.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 157,
+   "status": "built",
+   "area": "Talking",
+   "title": "Pointing at a tree while talking",
+   "note": "Whoever says \"that pine\" shows it to the listeners, so they cut the same one. A test case had failed over this.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 158,
+   "status": "built",
+   "area": "World",
+   "title": "\"The north wall\" means the wall",
+   "note": "Builders who wanted to go to a wall were sent north of wherever they stood, and wandered back and forth for hours.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 159,
+   "status": "built",
+   "area": "World",
+   "title": "Things on the dead stay there",
+   "note": "Food on a body was moved to the family's home every night by mistake.",
    "stage": 3,
    "updated": "2026-12-29"
   }

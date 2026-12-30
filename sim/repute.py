@@ -9,9 +9,9 @@ FOLK = 6      # about this many people at a time
 SIGHT = 26    # steps from which a deed can be made out
 
 # Talk that says something about what a person did or is like. "Cob, bring some wood" doesn't.
-TELLING = re.compile(r"\b(hit|hurt|attack|beat|punch|fight|fought|kill|murder|stole|steal|thief|took|taking|lie[ds]?\b|liar|lying|cheat|promis|broke|kept (his|her|their) word|trust|coward|brave|kind|cruel|mean\b|unfair|fair\b|help|sav(e|ed)\b|gave|giv(es|en)|gener|greed|selfish|"
+TELLING = re.compile(r"\b(hit|hurt|attack|beat|punch|fight|fought|kill|murder|stole|steal|thief|rob(s|bed|ber)?\b|took|taking|lie[ds]?\b|liar|lying|cheat|promis|broke|kept (his|her|their) word|trust|coward|brave|kind|cruel|mean\b|unfair|fair\b|help|sav(e|ed)\b|gave|giv(es|en)|gener|greed|selfish|"
                      r"tied|locked|jail|let .* (out|go)|drunk|hid\b|hiding|secret|danger|careful|watch out|stay away|lazy|honest|good (man|woman|person|friend|neighbou?r)|bad (man|woman|person)|threat|blame|sorry|decent|reliable|taught|protect)", re.I)
-WEIGHT = {"kill": 6, "took": 3, "bury": 3, "jail": 4, "hit": 4, "tie": 3, "back": 2, "free": 3, "gift": 3, "teach": 2, "kept": 3, "word": 2, "said": 1}
+WEIGHT = {"kill": 6, "rob": 4, "took": 3, "bury": 3, "jail": 4, "hit": 4, "tie": 3, "back": 2, "regain": 2, "free": 3, "gift": 3, "teach": 2, "kept": 3, "word": 2, "said": 1}
 
 
 class Repute:
@@ -23,6 +23,8 @@ class Repute:
         l = [dict(e) for e in p.known.get(about.id, ())]
         old = next((e for e in l if e["key"] == key or by and e["by"] and alike(e["what"], what)), None)
         if old:
+            if not by and key.startswith("rob"):  # they got it after all, or more of it
+                old["what"] = what if not what.startswith("tried") else old["what"]
             if by:
                 if by in old["by"]:
                     return
@@ -64,13 +66,18 @@ class Repute:
         if not began:
             self.deed(p, t, "back", f"hit {q.name} back", q)
         elif others:
-            self.deed(p, t, "back", f"hit {q.name}, who had been hitting {self.names(others[:2])}", q)
+            self.deed(p, t, "back", f"hit {q.name}, who had {'robbed' if all(self.robbed_by(w, q) for w in others) else 'been hitting'} {self.names(others[:2])}", q)
         else:
             self.deed(p, t, "hit", f"hit {q.name}", q)
 
     @staticmethod
+    def robbed_by(w, q):
+        """Whether what q did to w was robbing and not hitting."""
+        return any(e["key"].startswith("rob ") for e in w.known.get(q.id, ())) and not any(e["key"].startswith("hit ") for e in w.known.get(q.id, ()))
+
+    @staticmethod
     def after_what(q, t):
-        return ", who had been hitting people" if t - q.struck < 3 else ""
+        return ", who had been hitting people" if t - q.struck < 3 else ", who had robbed somebody" if q.loot else ""
 
     def said_of(self, words, names):
         """What a line says about people: {name: the sentences about them}. Questions and calls to somebody by name don't count, and a sentence is about whoever it names first."""
@@ -121,13 +128,15 @@ class Repute:
         out = []
         for q in folk:
             best = sorted(p.known[q.id], key=lambda e: self.matters(e, t), reverse=True)[:SHOWN]
-            out.append(f"- {q.name}: " + "; ".join(self.known_as(e, t, p) for e in best))
+            out.append(f"- {q.name}: " + "; ".join(self.known_as(e, t, p, q) for e in best))
         return ["What you know about people here, seen or heard:\n" + "\n".join(out)] if out else []
 
-    def known_as(self, e, t, p):
+    def known_as(self, e, t, p, about=None):
         when = self.back(t - e["t"])
         if e["by"]:
             return f"{self.names([self.by_id(i) for i in e['by'][:3]])} said {e['what']} ({when})"
         kind = e["key"].split(" ")[0]
         what = re.sub(rf"\b{re.escape(p.name)}\b", "you", e["what"]) if kind not in ("said", "kept") else e["what"]
+        if kind == "rob" and about and what.startswith("took") and self.still_has(about, e["key"].split(" ")[1]):
+            what += ", and still has it"
         return f"{what} ({'you saw it, ' if ' you' not in what else ''}{f'{e['n']} times, ' if e['n'] > 1 else ''}{when})"

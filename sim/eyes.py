@@ -4,7 +4,7 @@ Everything here is a plain fact about what is in front of somebody. None of it s
 import math
 import re
 
-from lay import way
+from lay import heading, way
 
 FORGET = 12           # hours after which it no longer matters where somebody was seen last
 LOST = 3              # the same for a goblin, which doesn't stay anywhere for long
@@ -110,6 +110,33 @@ class Eyes:
             return ""
         sees = math.hypot(spot[0] - a, spot[1] - b) < 24 and self.clear(a, b, *spot)
         return "" if sees else f"{p.name} points {way(spot[0] - p.x, spot[1] - p.y)}, at something you can't see from where you stand."
+
+    def points_out(self, p, words):
+        """The very tree or bush somebody means by "that pine to the west", as they would find it themselves: its name with its number, and where it stands. None if they don't mean one they can see."""
+        from labels import BUSHES, GONE, TREES
+        words = words.lower()
+        m = re.search(r"\b(?:that|this|the)( \w+)? (oak|birch|pine|dead tree|berry bush)( \d+)?\b", words)
+        if not m or p.wild:
+            return None
+        there = lambda o: math.hypot(o["x"] - p.x, o["y"] - p.y) < 30 and self.clear(p.x, p.y, o["x"], o["y"])
+        if m[3]:
+            i = int(m[3]) - 1
+            i = i if 0 <= i < len(self.objects) and self.objects[i]["k"] == m[2] else None
+        else:
+            a = heading(words)
+            if a is None:
+                return None
+            was, p.aimed = p.aimed, {"at": (p.x + math.cos(a) * 14, p.y + math.sin(a) * 14), "kinds": {m[2]}, "far": 60, "way": a}
+            i = next(iter(self.closest(p, (m[2],), 1)), None)
+            p.aimed = was
+        if i is None or self.changed.get(i) in GONE or not there(self.objects[i]):
+            return None
+        return f"{m[2]} {i + 1}", self.objects[i]["x"], self.objects[i]["y"]
+
+    def can_follow(self, p, q, thing, t):
+        """Whether q sees p pointing, and what at."""
+        a, b, _ = self.at(q, t)
+        return q.age >= 4 and math.hypot(a - p.x, b - p.y) < 24 and self.clear(a, b, p.x, p.y) and math.hypot(a - thing[1], b - thing[2]) < 34 and self.clear(a, b, thing[1], thing[2])
 
     # ---- watching ---------------------------------------------------------------------------------------------
     def act_watch(self, p, L, c, who, end):

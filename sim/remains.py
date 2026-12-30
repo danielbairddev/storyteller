@@ -78,9 +78,9 @@ class Remains:
         return " and ".join(w for w in (listed(q.arms) if q.arms else "", f"a {q.bag}" if q.bag and self.pack(q) else "") if w)
 
     def belongings(self, q):
-        from arms import listed
+        from arms import arrows, listed
         food = sum(v for k, v in self.pack(q).items() if k in FOOD)
-        return " and ".join(w for w in (listed(q.arms) if q.arms else "", f"food for {days(food)}" if food > .04 else "", "firewood" if q.pack.get("wood") else "") if w) or "nothing"
+        return " and ".join(w for w in (listed(q.arms) if q.arms else "", f"food for {days(food)}" if food > .04 else "", "firewood" if q.pack.get("wood") else "", arrows(self.quiver(q)) if self.quiver(q) else "") if w) or "nothing"
 
     def corpse(self, p, who, what=""):
         """The body somebody means. None if it isn't clear."""
@@ -119,35 +119,53 @@ class Remains:
 
     def rob(self, p, b, words, t):
         """Take what they named from a body, as far as it is there and they can carry it."""
-        from arms import listed, one
+        from arms import listed
         q, had = self.by_id(b["id"]), self.belongings(self.by_id(b["id"]))
         b["looked"] = [*b.get("looked", ()), p.id]
         if had == "nothing":
             return f"You searched the body of {b['name']}. There is nothing on it."
+        taken, twice, asked = self.strip(p, q, words, t)
+        if not taken:
+            why = f" You have {listed(twice)} already." if twice else " You have no room for more." if asked else " You took nothing." if not words else " What you were looking for isn't there."
+            return f"You searched the body of {b['name']}. On it: {had}.{why}"
+        self.deed(p, t, "took", f"took {' and '.join(taken)} from the dead body of {b['name']}", q)
+        self.log.append({"k": "deed", "t": round(t, 2), "who": p.id, "do": "search", "text": f"{p.name} takes {' and '.join(taken)} from the body of {b['name']}", "seen": []})
+        left = self.belongings(q)
+        return f"You searched the body of {b['name']} and took {' and '.join(taken)}. {'Nothing is left on it' if left == 'nothing' else f'Still on it: {left}'}."
+
+    def asked_for(self, q, words):
+        """Which of somebody's things are meant: (weapons, food and wood, whether the arrows too)."""
+        from arms import ARROWS
         every = re.search(r"\b(everything|all|anything|whatever|things|belongings|stuff)\b", words)
         arms = [k for k in q.arms if every or re.search(rf"\b{k}s?\b", words) or re.search(r"\bweapons?\b", words)]
-        got, twice = [k for k in arms if k not in p.arms], [k for k in arms if k in p.arms]
-        food = {k: v for k, v in self.pack(q).items() if every or (re.search(r"\b(food|bread|grain|meat|fish|berr\w+|roots|cabbages?)\b", words) if k in FOOD else "wood" in words)}
-        taken = []
+        rest = {k: v for k, v in self.pack(q).items() if every or (re.search(r"\b(food|bread|grain|meat|fish|berr\w+|roots|cabbages?)\b", words) if k in FOOD else k in words)}
+        return arms, rest, bool(self.quiver(q) and (every or ARROWS.search(words) or "bow" in arms))
+
+    def strip(self, p, q, words, t):
+        """Take what they named from somebody, as far as it is there and they can carry it: (what they got, weapons they have already, whether anything they named was there)."""
+        from arms import arrows, listed
+        self.quiver(p)
+        arms, rest, quiver = self.asked_for(q, words)
+        got, twice, taken = [k for k in arms if k not in p.arms], [k for k in arms if k in p.arms], []
         if got:
             self.disarm(q, t, *got)
             self.arm(p, t, *got)
             taken.append(listed(got))
-        if food:
-            put = self.put_in(p, t, food)
+        if quiver:
+            n = q.arrows
+            self.count_arrows(q, t, -n)
+            self.count_arrows(p, t, n)
+            taken.append(arrows(n))
+        if rest:
+            put = self.put_in(p, t, rest)
             q.pack = {k: v - put.get(k, 0) for k, v in q.pack.items()}
             self.packed(q, t)
             if (n := sum(v for k, v in put.items() if k in FOOD)) > .04:
                 taken.append(f"food for {days(n)}")
             if put.get("wood"):
                 taken.append("firewood")
-        if not taken:
-            why = f" You have {listed(twice)} already." if twice else " You have no room for more." if food else " You took nothing." if not words else " What you were looking for isn't there." if not arms and not food else ""
-            return f"You searched the body of {b['name']}. On it: {had}.{why}"
-        self.deed(p, t, "took", f"took {' and '.join(taken)} from the dead body of {b['name']}", q)
-        self.log.append({"k": "deed", "t": round(t, 2), "who": p.id, "do": "search", "text": f"{p.name} takes {' and '.join(taken)} from the body of {b['name']}", "seen": []})
-        left = self.belongings(q)
-        return f"You searched the body of {b['name']} and took {' and '.join(taken)}. {'Nothing is left on it' if left == 'nothing' else f'Still on it: {left}'}."
+            taken += [f"a {k}" for k in put if k not in FOOD and k != "wood"]
+        return taken, twice, bool(arms or rest or quiver)
 
     # ---- carrying --------------------------------------------------------------------------------------------
     def lay_down(self, p, t):

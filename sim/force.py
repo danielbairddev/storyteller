@@ -7,18 +7,20 @@ Down:   beaten so badly that they can't get up for a while. Fists alone don't ki
 Nobody who is held, tied, jailed or down can walk or fight, but they can always talk and, unless they are down, try to get loose."""
 import math
 
-from arms import ARMS, one
+from arms import ARMS, listed, one
+from pack import FOOD
 
 GRIP = .35    # village hours a hold lasts without being renewed, so that people can think or speak while holding on
 WORN = 40     # below this health somebody can be tied up by whoever has hold of them
 HURT = 70     # below this, two are enough
 CROWD = 3     # this many hold anybody, however strong
 FLOOR = 18    # fists don't take anybody below this
-FORCE = ("hit", "run", "stop", "tie", "lock", "free", "kill", "struggle", "shoot", "guard", "break", "bar", "open", "tend")  # these can't wait
-GRIPS = {"say", "stop", "tie", "lock", "kill", "hit", "on"}  # what people can do without letting go
+FORCE = ("hit", "run", "stop", "tie", "lock", "free", "kill", "struggle", "shoot", "guard", "break", "bar", "open", "tend", "rob")  # these can't wait
+GRIPS = {"say", "stop", "tie", "lock", "kill", "hit", "rob", "on"}  # what people can do without letting go
 
 RULES = """- hit: attack "who" with your weapon, or with your fists if you have none. It hurts them. run: get away from "who". stop: grab "who" and hold on to them, so that they can't fight or leave. While you hold somebody you can also hit them or tie them up. The more people hold on, the better it works
-- tie: tie up "who". free: let go of "who", untie them, pull others off them or let them out of the jail. lock: take "who", who is tied up, to the jail and lock them in. kill: end the life of "who", who can't defend themselves. struggle: try to get loose"""
+- tie: tie up "who". free: let go of "who", untie them, pull others off them or let them out of the jail. lock: take "who", who is tied up, to the jail and lock them in. kill: end the life of "who", who can't defend themselves. struggle: try to get loose
+- rob: take something away from "who" by force. "what" is what you want, such as "the axe" or "food". Somebody who is held, tied up or beaten can't stop you. Anybody else holds on to it and may keep it, and everybody who sees it knows it was you. The same way something stolen can be taken back"""
 
 
 class Force:
@@ -76,6 +78,8 @@ class Force:
             out.append("free")
         if any(self.helpless(q, t) for q in rest):
             out.append("kill")
+        if any(not q.wild and self.belongings(q) != "nothing" for q in rest):
+            out.append("rob")
         return out if p.age >= 13 else [k for k in out if k == "free"]
 
     def force_news(self, p, t):
@@ -85,7 +89,7 @@ class Force:
             out.append(f"You are {self.plight(p, t)}. You can't walk or fight{'' if how == 'down' else ', but you can talk, or struggle to get loose'}.")
         for q in self.bodies():
             if q.grip.get(p.id, 0) > t:
-                out.append(f"You have hold of {q.name}, who {self.tying(q, t)}. A hold doesn't last: sooner or later they get loose. You let go if you do anything but talk, stop, tie, lock, hit or kill.")
+                out.append(f"You have hold of {q.name}, who {self.tying(q, t)}. A hold doesn't last: sooner or later they get loose. You let go if you do anything but talk, stop, tie, lock, hit, rob or kill.")
         shut = [f"{q.name} (for {max(1, round(t - q.tied['t'])) if q.tied else 1} hours, by {self.by_id(q.tied['by']).name})" for q in self.bodies() if q.cell is not None and q is not p]
         if shut and p.age >= 8:
             out.append("Locked in the jail: " + ", ".join(shut) + ".")
@@ -475,6 +479,74 @@ class Force:
             return f"You couldn't get to {who.name}."
         yield from self.pause(p, .06, "fight" if self.captive(who, p.t) == "held" else "talk", f"Setting {who.name} free")
         return self.release(p, who, p.t) if who.alive and not self.captive(p, p.t) else f"You couldn't free {who.name}."
+
+    def act_rob(self, p, L, c, who, end):
+        if who.wild:
+            yield from self.pause(p, .05, "stand", "Looking around")
+            return f"{who.name} carries nothing you could take. A goblin drops what it has stolen once it is beaten."
+        if not (yield from self.close_in(p, L, who, f"Going up to {who.name}")):
+            return f"You couldn't get to {who.name}."
+        yield from self.pause(p, .04, "fight", f"Taking things from {who.name}")
+        L.quick = False
+        x, y, _ = self.at(who, p.t)
+        if self.captive(p, p.t) or not who.alive or math.hypot(x - p.x, y - p.y) > 3.5:
+            return f"You couldn't get anything from {who.name}."
+        return self.take_away(p, who, (c["what"] or "").lower(), p.t)
+
+    def still_has(self, q, who):
+        """Whether q still carries what they took from somebody."""
+        got = q.loot.get(who, ("",))[0]
+        return any("food" in g and any(q.pack.get(k, 0) > .04 for k in FOOD) or "wood" in g and q.pack.get("wood", 0) > .04 or "arrow" in g and q.arrows or any(re.search(rf"\b{k}\b", g) for k in (*q.arms, *([q.bag] if q.bag else []))) for g in got)
+
+    def take_away(self, p, q, words, t):
+        """p takes things from somebody who is alive. Whoever can still use their hands holds on to them, and loses one thing at a time at most."""
+        had = self.belongings(q)
+        theirs = [i for i in q.loot if self.still_has(q, i)]
+        whose = [w for i in ([p.id] if p.id in theirs else theirs) if (w := self.by_id(i))]  # taking back what was stolen isn't robbing
+        if had == "nothing":
+            return f"{q.name} has nothing on them that you could take."
+        words = words if any(self.asked_for(q, words)) else "" if words else "everything"
+        if not words:
+            return f"{q.name} doesn't have that. What {q.name} has: {had}."
+        free = not self.captive(q, t)
+        self.goes_for(p, q, t)  # hitting back at a robber isn't starting a fight
+        if free:
+            arms, rest, quiver = self.asked_for(q, words)
+            loose = [k for k in arms if k != "armour"]
+            words = loose[0] if loose else "food" if any(k in FOOD for k in rest) else next(iter(rest), "arrows" if quiver else "")
+            if not words:
+                return f"{q.name} is wearing the armour. You can't take it off somebody who can fend you off."
+            it = one(words) if words in ARMS else words
+            if self.r.random() > max(.1, min(.85, .5 * self.brawn(p) / max(.2, self.brawn(q)))):
+                self.strike(q, t, f"{p.name} grabs at what you carry and tries to take {it} from you by force. You hold on to it.")
+                if whose:
+                    self.deed(p, t, "regain", f"tried to get back what {q.name} had stolen from {self.names(whose)}", q)
+                else:
+                    self.deed(p, t, "rob", f"tried to rob {q.name}", q)
+                self.seen_fight(p, q, t, f"{p.name} try to take {it} from {q.name} by force")
+                return f"You tried to take {it} from {q.name}, who held on to it."
+        taken, twice, _ = self.strip(p, q, words, t)
+        if not taken:
+            return f"You have {listed(twice)} already." if twice else "You can't carry any more."
+        got = " and ".join(taken)
+        self.strike(q, t, f"{p.name} takes {got} from you by force.")
+        if whose:
+            stolen = f"that {q.name} had stolen from {self.names(whose)}"
+            for w in (q, p):
+                self.remember(w, t, f"{p.name} took back {got} {stolen}.", 4, about=[p.id if w is q else q.id])
+            self.event(t, f"{p.name} takes back {got} {stolen}.", 3, (q.x, q.y), (p.id, q.id))
+            self.deed(p, t, "regain", f"took back {got} {stolen}", q)
+        else:
+            self.remember(q, t, f"{p.name} robbed {q.name} of {got}.", 5, about=[p.id])
+            self.remember(p, t, f"{p.name} robbed {q.name} of {got}.", 4, about=[q.id])
+            self.event(t, f"{p.name} robs {q.name} of {got}.", 3, (q.x, q.y), (p.id, q.id))
+            p.loot = {**p.loot, q.id: ([*p.loot.get(q.id, ([],))[0], got], round(t, 2))}
+            self.deed(p, t, "rob", f"took {got} from {q.name} by force", q)
+        if whose or self.belongings(q) == "nothing":
+            q.loot = {} if self.belongings(q) == "nothing" else {i: l for i, l in q.loot.items() if i not in {w.id for w in whose}}
+        self.seen_fight(p, q, t, f"{p.name} take {got} from {q.name} by force", first=True)
+        left = self.belongings(q)
+        return f"You took {got} from {q.name}. {'Nothing is left on them' if left == 'nothing' else f'Still on them: {left}'}."
 
     def act_kill(self, p, L, c, who, end):
         if not (yield from self.close_in(p, L, who, f"Going for {who.name}")):

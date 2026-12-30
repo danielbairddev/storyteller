@@ -84,7 +84,9 @@ Every person always keeps their own mind and is never simulated in less detail. 
 - They can load up, unload, hand things to each other, and make baskets and backpacks in the workshop. Hunters, traders and travellers start with a backpack, farmers and foragers with a basket.
 - What people forage, fish or hunt goes into their pack. The others only get to eat it once it is in the granary or handed over. A deer is too big for a pack, so the rest is dragged to the granary.
 - The player has buttons for eating, giving, loading up and unloading, under "What you carry".
-- Not yet: tools, weapons and other goods; taking things from somebody by force; a heavy load slowing people down.
+- A heavy load slows people down: from about half a full load on, down to two thirds of their pace with everything they can carry. They are told so.
+- **Taking things by force** (`rob`): whoever stands next to somebody can try to take what they name. From somebody who is held, tied or down they get all of it. From somebody on their feet they get one thing at most, and it can fail: strength decides. Armour can't be pulled off anybody who stands. Everyone who sees it remembers, and it counts against the thief's name. They can tell as long as the thief still has it. Taking it back the same way doesn't count as robbing.
+- Not yet: tools and trade goods.
 
 ## Food stays in the background
 - People eat along the way from their pack, their shelves or the granary, without having to decide it. They only hear about food when the granary is down to a few days, or when they have gone without.
@@ -109,6 +111,9 @@ Every person always keeps their own mind and is never simulated in less detail. 
 ## Exact targets
 - Every tree, bush, plot, building site and block has a number of its own that never changes (`sim/labels.py`). People are told the numbers with what they see ("oak 900 (14 steps west)", "north wall 36 to 42") and pick by them, in their own order. They get exactly those, nothing else, and choose again when they are done.
 - Before, they chose in words and the code guessed which one was meant. Words still work ("the pine to the west" is the closest one that way), for people who don't use a number.
+- A side of a building can be walked to: "the north wall" or "block 48" means that part of the building they work on. Before, "north wall" sent them a few steps north of wherever they stood, and castle builders walked back and forth for hours.
+- Whoever points at something by number while talking ("cut that one down") shows it to those who listen, so they can act on the same tree.
+- A number decides what a job is about: "farm pine 590" cuts the pine down, it doesn't sow a field.
 - If a block is in place, a tree is gone or a plot is sown already, they are told so.
 - If something has to come first, they are told exactly what ("still missing: door 5"), not just that it does not work.
 - A room goes on the side they chose. If it does not fit there it gets smaller, and they are told. Before, it was quietly moved to another side.
@@ -169,18 +174,19 @@ The rules are in `sim/eyes.py`. They only add facts that anybody standing there 
 A rough first version. The rules are in `sim/arms.py`, the castle layout in `sim/castle.py`.
 - **Weapons:** sword, axe, spear, club, bow, shield and armour. Each has its own damage. They can be made in the workshop, given, taken and picked up from the ground. In a new village only the hunter has a bow and the fighter a spear and shield.
 - **Wounds:** blades and arrows make people bleed for hours unless somebody binds the wound (`tend`). People can bleed to death.
-- **Bows** reach 23 steps and need a clear view. Whoever stands behind an arrow slit or wall is hard to hit. Arrows don't run out yet.
+- **Bows** reach 23 steps and need a clear view. Whoever stands behind an arrow slit or wall is hard to hit.
+- **Arrows are counted.** A full quiver holds 24. Every shot uses one, and about two in three misses lie on the ground, where anybody can pick them up. The workshop makes 20 an hour, and a new bow comes with 10. Archers are told how many they have left.
 - **Gates** can be barred, opened and hacked down. More people with axes are faster.
 - **Fighting goes on:** hitting or shooting an enemy continues until somebody is down, gone or hurt. `guard` means standing ready at a gate, a slit or any spot, and striking or shooting whoever comes close. Blows at anybody who isn't an enemy stay one decision each.
 - **A shorter card in danger:** whoever has enemies close by is told who is on their side, who isn't, what they carry and what can be reached, and nothing about fields, trees or furniture. All everyday choices are still there, but listed last. Nobody is told what to do.
 - **A castle** is drawn up by one person: size, material, towers, gate and keep. Others lay the blocks.
 - **Being attacked** is told plainly: who struck, how often, how badly hurt they are, and that like anybody they want to stay alive. What they do about it is up to them.
 - **What the viewer shows:** the simulation writes a `body` line whenever somebody's health, wounds or bonds change. `viewer/moves.js` turns that into poses, bruises, blood, bandages, ropes and health bars.
-- Missing: arrows are endless, and couples on two sides of a war are a strange mix.
+- Missing: couples on two sides of a war are a strange mix.
 
 ## The dead
 The rules are in `sim/remains.py`, and are the same for the player and for villagers.
-- **A body stays** where somebody died. What they held falls to the ground; armour, pack and food stay on them. It smells after a day, and after ten days only bones are left. Nothing takes it away except people.
+- **A body stays** where somebody died. What they held falls to the ground; armour, pack and food stay on them until somebody takes them. It smells after a day, and after ten days only bones are left. Nothing takes it away except people.
 - **Search:** look through it first, or take what you name. Whoever sees it knows who took what from whom.
 - **Carry:** pick it up and lay it down at any place. Whoever carries walks slowly, and lays it down where they are when they are called away.
 - **Bury:** a grave takes one person two hours, and less with helpers. New graves go beside the old ones unless a place is named. The dead lie in them for good, with a marker.

@@ -33,7 +33,7 @@ export const level = b => b.hp < 30 ? 3 : b.hp < 55 ? 2 : b.hp < 75 || b.hp < 90
 export function spilled(t, far = 6) { const o = []; for (let i = drops.length - 1; i >= 0; i--) { const r = drops[i]; if (r.t > t) continue; if (r.t < t - far) break; if (r.bleed || r.hp < 40) o.push(r); } return o; }
 
 // ---- who is doing what to whom, worked out once for every picture ------------------------------------------------
-const AIMS = /^(Fighting with|Grabbing|Holding|Trying to tie up|Tying up|Standing over|Struggling with|Facing|Snarling at|Aiming at|Binding|Giving something to|Talking with|Shouting to|Teaching|With|Setting) (.+?)(?:'s wounds| free)?$/;
+const AIMS = /^(Fighting with|Grabbing|Taking things from|Holding|Trying to tie up|Tying up|Standing over|Struggling with|Facing|Snarling at|Aiming at|Binding|Giving something to|Talking with|Shouting to|Teaching|With|Setting) (.+?)(?:'s wounds| free)?$/;
 const parsed = new Map(), aimOf = why => { let r = parsed.get(why); if (r === undefined) { const m = AIMS.exec(why); parsed.set(why, r = m ? [m[1], m[2]] : null); if (parsed.size > 3000) parsed.clear(); } return r; };
 let now = { t: -1 };
 export function look(M, events, t, at) { // at(p): where somebody is, or null
@@ -77,7 +77,7 @@ export function pose(id, a, b, c) { // c: { moving: whether hands move at all, g
   if (other) face(other);
   switch (other ? a.verb : "") {
     case "Fighting with": { const g = a.L[a.leg], left = g[1] - now.t; return work("strike", live && left < .045 ? 0 : 2); }
-    case "Grabbing": case "Holding": case "Trying to tie up": return work("hold", tick(380), { to: other, reach: .8 });
+    case "Grabbing": case "Taking things from": case "Holding": case "Trying to tie up": return work("hold", tick(380), { to: other, reach: .8 });
     case "Tying up": return work("bind", tick(260), { to: other, reach: .8 });
     case "Setting": return work("bind", tick(260), { to: other, reach: .8 });
     case "Standing over": return work("strike", live && tick(900) ? 0 : 2, { to: other, reach: 1 });

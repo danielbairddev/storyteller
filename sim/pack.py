@@ -5,7 +5,7 @@ import re
 DAY = 24
 
 FOOD = {"berries": "berries", "fish": "fish", "meat": "meat", "cabbages": "cabbages", "roots": "roots", "grain": "bread"}  # what spoils first is eaten first
-from arms import arm_in, one as arm
+from arms import ARROWS, arm_in, arrows, one as arm
 
 BAGS = {"basket": 4, "backpack": 9}  # how much more they hold
 WORDS = {"half": .5, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
@@ -45,13 +45,18 @@ class Pack:
     def packed(self, p, t):
         """Write down what they carry now, for whoever is watching."""
         p.pack = {k: round(v, 2) for k, v in p.pack.items() if v > .04}
-        self.log.append({"k": "pack", "t": round(t, 3), "who": p.id, "has": dict(p.pack), "bag": p.bag, "most": round(self.hold_most(p), 1), **({"arms": list(p.arms)} if self.drive else {}), **({"side": p.side} if p.side else {})})
+        self.log.append({"k": "pack", "t": round(t, 3), "who": p.id, "has": dict(p.pack), "bag": p.bag, "most": round(self.hold_most(p), 1), **({"arms": list(p.arms)} if self.drive else {}), **({"arrows": p.arrows} if self.drive and p.arrows else {}), **({"side": p.side} if p.side else {})})
 
     def hold_most(self, p):
         return 1.5 + 4.5 * min(1.6, self.brawn(p)) + BAGS.get(p.bag, 0)
 
     def room(self, p):
         return max(0, self.hold_most(p) - sum(self.pack(p).values()))
+
+    def slowed(self, p):
+        """How fast somebody walks with what they carry: up to about half of what they can carry makes no difference, a full load costs them a third."""
+        load = sum((p.pack or {}).values()) + .5 * len(p.arms)
+        return 1 - .35 * max(0, min(1, (load / self.hold_most(p) - .55) / .45)) if load else 1
 
     def fed_for(self, p):
         """How many days the food they carry would feed a grown-up."""
@@ -111,7 +116,7 @@ class Pack:
         if short:
             food, rest = [FOOD[k] for k in has if k in FOOD], self.in_words({k: v for k, v in has.items() if k not in FOOD})
             things = [", ".join(food)] * bool(food) + [rest] * (rest != "nothing")
-            return f"You carry {' and '.join(things) or 'nothing'}{f', in a {p.bag}' if p.bag and has else f' in your {p.bag}' if p.bag else ''}.{'' if room >= 1 else ' You cannot carry any more.'}"
+            return f"You carry {' and '.join(things) or 'nothing'}{f', in a {p.bag}' if p.bag and has else f' in your {p.bag}' if p.bag else ''}.{'' if room >= 1 else ' You cannot carry any more.'}{' Your load is heavy, so you walk slowly.' if self.slowed(p) < .87 else ''}"
         return f"You carry {self.in_words(has)}{f', in a {p.bag}' if p.bag and has else f' in your {p.bag}' if p.bag else ''}. {f'There is room for about {round(room)} more days of food.' if room >= 1 else 'You cannot carry any more.'}"
 
     # ---- what people do with it --------------------------------------------------------------------------------
@@ -275,6 +280,8 @@ class Pack:
             most = min(self.room(who), amount(what, max(1, sum(p.pack.get(k, 0) for k in which) / 2)))
             got = self.take_out(p, t, which, most)
             self.put_in(who, t, got)
+            if got and who.id in p.loot:  # what was stolen is back with its owner
+                p.loot = {i: l for i, l in p.loot.items() if i != who.id}
         self.packed(p, t)
         if sum(got.values()) < .1:
             return f"{who.name} can't carry any more." if self.room(who) < .3 else f"You had none of that to give to {who.name}."
@@ -300,6 +307,8 @@ class Pack:
 
     def act_take(self, p, L, c, who, end):
         what = (c["what"] or "").lower()
+        if ARROWS.search(what):
+            return (yield from self.pick_arrows(p))
         if (k := arm_in(what)) and (self.lying or not re.search("food|bread|wood", what)):
             return (yield from self.pick_arm(p, k))
         home = "home" in what or "shel" in what
@@ -317,6 +326,18 @@ class Pack:
         return self.load_up(p, p.t, what, home)
 
     def act_give(self, p, L, c, who, end):
+        if ARROWS.search((c["what"] or "").lower()):
+            if not self.quiver(p):
+                yield from self.pause(p, .05, "stand", "Checking their load")
+                return "You have no arrows to give."
+            if not (yield from self.walk_up(p, who, 3, f"Bringing {who.name} something")):
+                return f"You couldn't find {who.name}."
+            yield from self.pause(p, .04, "talk", f"Giving {who.name} something")
+            n = int(max(1, min(p.arrows, amount(c["what"].lower(), p.arrows / 2))))
+            self.count_arrows(p, p.t, -n)
+            self.count_arrows(who, p.t, n)
+            self.strike(who, p.t, f"{p.name} gives you {arrows(n)}.")
+            return f"You gave {who.name} {arrows(n)}, and have {p.arrows or 'none'} left."
         if (k := arm_in(c["what"])) and k in p.arms:
             if not (yield from self.walk_up(p, who, 3, f"Bringing {who.name} something")):
                 return f"You couldn't find {who.name}."
@@ -366,6 +387,8 @@ class Pack:
         """Once a day: food in packs spoils as it does in the granary, and what the dead carried goes to their house."""
         for p in self.people:
             if p.pack and p.alive and any(k in FOOD for k in p.pack):
+                p.pack = {k: v * (1 - rot.get(k, 0)) for k, v in p.pack.items()}
+            elif p.pack and any(b["id"] == p.id for b in self.remains):  # what the dead have on them stays there, until somebody takes it or it is buried with them
                 p.pack = {k: v * (1 - rot.get(k, 0)) for k, v in p.pack.items()}
             elif p.pack and p.died is not None:
                 self.buildings[p.home]["pantry"] += sum(v for k, v in p.pack.items() if k in FOOD)

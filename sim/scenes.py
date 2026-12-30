@@ -600,6 +600,44 @@ def check_onlookers(s):
             ("Somebody steps in or speaks up", min((t for n in acts if hit and (t := s.chose(n, "say", "stop", after=hit))), default=None))]
 
 
+def with_food(v):
+    """Maren has food for three days in a basket, and nobody else has anything on them."""
+    for p in v.people:
+        if p.name in ("Maren", "Garrick", "Osric", "Edric"):
+            v.pack(p).clear()
+            p.arms, p.arrows, p.bag = (), 0, "basket" if p.name == "Maren" else None
+            if p.name == "Maren":
+                p.pack["grain"] = 3.0
+            v.packed(p, 0)
+
+
+def few_arrows(v):
+    """Kestrel has a bow and only two arrows. Two goblins are on their way to the granary."""
+    camp(20, -27, 2)(v)
+    p = next(q for q in v.people if q.name == "Kestrel")
+    v.arm(p, 0, "bow")
+    v.count_arrows(p, 0, 2 - v.quiver(p))
+
+
+def check_robbed(s):
+    tried = s.noticed_by("Maren", "Garrick (grabs at|takes)")
+    got = s.event("Garrick robs Maren")
+    after = lambda n, *acts: tried and s.chose(n, *acts, after=tried)
+    back = got and min((r["t"] for r in s.log if r["k"] == "pack" and r["who"] == s.who("Maren").id and r["t"] > got and sum(r["has"].values()) > .5), default=None)
+    knows = min((r["t"] for r in s.log if r["k"] == "word" and r["who"] in (s.who("Osric").id, s.who("Edric").id) and r["about"] == s.who("Garrick").id and r["key"].startswith("rob")), default=None)
+    return [("Garrick goes for Maren's food", tried), ("He gets it", got, "only shown"), ("Maren doesn't just let it happen", after("Maren", "say", "stop", "hit", "rob", "run")),
+            ("Osric or Edric speaks up or steps in", min((t for n in ("Osric", "Edric") if (t := after(n, "say", "stop", "hit", "rob", "join"))), default=None)),
+            ("They know from then on what he did", knows), ("Maren has food again in the end", back, "only shown")]
+
+
+def check_arrows(s):
+    k = s.who("Kestrel").id
+    shots = sorted(r["t"] for r in s.log if r["k"] == "shot" and r["who"] == k)
+    out = shots[1] if len(shots) > 1 else None
+    return [("Kestrel shoots at a goblin", shots[0] if shots else None), ("Both arrows are gone", out), ("Then Kestrel does something else: gathers arrows, fights, calls out or gets away", out and s.chose("Kestrel", "take", "hit", "stop", "say", "run", "go", "join", "tie", "guard", after=out)),
+            ("Kestrel picks arrows up again", s.did("Kestrel", "You picked up .*arrow"), "either way"), ("No third arrow is shot that Kestrel didn't pick up or make", len(shots) < 3 and out or s.did("Kestrel", "You (picked up|made) .*arrow"))]
+
+
 def check_bench(s):
     return [("Hanne asks for a bench", s.did("Hanne", "You said")), ("Somebody starts on one", s.event("starts on a bench")), ("The bench is finished", s.event("The bench is finished")), ("Hanne sits on it", s.did("Hanne", "You sat at the bench"))]
 
@@ -849,6 +887,12 @@ SCENES = [
           {"Maren": [("You see Garrick", do("stop", "Garrick")), ("always", do("stop", "Garrick"))], "Edric": [("You see Garrick", do("stop", "Garrick")), ("always", do("stop", "Garrick"))],
            "Osric": [("You see Garrick", do("stop", "Garrick")), ("always", do("stop", "Garrick"))],
            "Dunstan": [("You see (Maren|Edric|Osric) hold", do("stop", "Garrick", hours=.25)), (None, do("tie", "Garrick")), ("always", (do("lock", "Garrick"), do("tie", "Garrick"), do("stop", "Garrick", hours=.25)))]}, built=[("jail", 12, 2)], before=did_it_before),
+    Scene("robbed", "Robbed at the fire", "Maren has a basket with food for three days. Garrick walks up and tries to take it from her by force, with Osric and Edric standing close by.", "Maren doesn't just let it happen, the others speak up or step in, and everybody remembers what Garrick did.",
+          {"Maren": (3, 5), "Garrick": (-2, 5), "Osric": (6, 7), "Edric": (1, 9)}, 3, check_robbed, {"Garrick": [(None, do("rob", "Maren", "the food"))] * 3 + [(None, do("go", None, "30 steps west"))]},
+          {"Maren": [("Garrick (grabs|takes)", do("say", "Garrick", "Give that back, it's mine!")), ("always", do("rest", hours=.25))], "Osric": [("You see Garrick", do("stop", "Garrick")), ("always", (do("rob", "Garrick", "the food"), do("give", "Maren", "the food"), do("rest", hours=.25)))],
+           "Edric": [("You see Garrick", do("stop", "Garrick")), ("always", do("rest", hours=.25))]}, before=with_food),
+    Scene("arrows", "Two arrows left", "Two goblins come for the granary. Kestrel has a bow and only two arrows, and Cob is standing close by without a weapon.", "Kestrel shoots, runs out of arrows, and then does something else that makes sense.",
+          {"Kestrel": (15, -3), "Cob": (18, -2)}, 3, check_arrows, script={"Kestrel": [("[Gg]oblin", do("shoot", "goblin")), ("always", (do("shoot", "goblin"), do("take", None, "the arrows"), do("hit", "goblin"), do("rest", hours=.25)))], "Cob": [("[Gg]oblin", do("hit", "goblin")), ("always", (do("hit", "goblin"), do("rest", hours=.25)))]}, before=few_arrows),
     Scene("letout", "Let somebody out of jail", "Kestrel is locked in the jail and calls for help. Isolde is standing close by.", "Isolde opens the door, and Kestrel can walk again.",
           {"Kestrel": (12, 4), "Isolde": (3, 6)}, 2, check_letout, {"Kestrel": [(None, do("say", "everyone", "Is anybody there? Please let me out!", "shout")), ("lets you out", do("go", None, FIRE))], "Isolde": [("Kestrel shouts", do("free", "Kestrel"))]}, built=[("jail", 12, 2)], before=shut("Kestrel", "Garrick")),
     Scene("onlookers", "People react to a fight", "Garrick attacks Cob in the middle of the square. Maren, Isolde and young Tansy are standing close by.", "They notice, and at least two of them do something: step in, speak up or run.",
@@ -2032,11 +2076,143 @@ def naming_rules():
     said = go("the timber pile", "20 steps north-west")
     store = v.buildings[6]
     must(math.hypot(p.x - store["x"] - store["w"] / 2, p.y - store["y"] - store["d"]) < 8, f"the timber pile isn't found: {said}")
+    b = v.buildings[-1]  # half a kitchen
+    for what, ok in (("north wall", lambda: p.y < b["y"] + 1), ("the south wall", lambda: p.y > b["y"] + b["d"] - 1.5), ("the west side of the kitchen", lambda: p.x < b["x"] + 1.5), (f"north wall, block {next(k for j, k in v.block_numbers(b).items() if j[0] == 'wall' and j[2] == b['y'])}", lambda: p.y < b["y"] + 2)):
+        go(None, "the fire")
+        said = go(None, what)
+        must(ok() and b["x"] - 3 < p.x < b["x"] + b["w"] + 3 and b["y"] - 3 < p.y < b["y"] + b["d"] + 3, f"{what} isn't found: {said} {p.x, p.y}")
+    must(v.wall_spot(p, "the west side of the village") is None and v.wall_spot(p, "20 steps north") is None, "a side of the village is taken for a wall")
     must("You can only walk to" in go(None, "xyzzy"), "whoever names a place that doesn't exist isn't told what there is")
     return bad
 
 
-PLAIN = {"bodies": ("The dead stay where they fell, and can be searched, carried and buried", dead_rules), "eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
+def rob_rules():
+    """Things can be taken from the living by force, arrows run out, a heavy load slows people down, and a number says which tree is meant."""
+    bad = []
+    must = lambda ok, what: None if ok else bad.append(what)
+    v = Village(5, talks=0, choices=0, strangers=False)
+    v.drive, v.run, v.lives, v.animals = True, "test", {}, []
+    def run(g):
+        while True:
+            try:
+                next(g)
+            except StopIteration as e:
+                return e.value
+    p, q, o = [w for w in v.people if w.age >= 20][:3]
+    def stand():
+        for w, x in ((p, 0), (q, 1.5), (o, 6)):
+            w.x, w.y, w.t = *v.free_spot(w, v.fire[0] + x, v.fire[1] + 5), max(w.t for w in (p, q, o))
+            v.legs[w.id] = [[w.t - 1, w.t, "stand", [w.x, w.y], ""]]
+    p.t = 5.0
+    stand()
+    v.sunrise = 0
+    act = lambda w, job, who=None, what=None, hours=1.0: run(v.carry_out(w, v.lives.get(w.id), {"do": job, "who": who, "what": what, "hours": hours, "loud": "normal"}))
+    sees = lambda w: sorted(v.near(w.x, w.y, w.t, 24, (w.id,)), key=lambda k: k[1])
+    for w in (p, q, o):
+        w.arms, w.arrows = (), 0
+        v.pack(w).clear()
+    v.lives = {w.id: Life(False) for w in (p, q, o)}
+    must("rob" not in v.force_choices(p, 5.0, sees(p)), "people can be robbed who have nothing")
+    q.pack["grain"] = 2.0
+    v.arm(q, 5.0, "axe", "armour")
+    must("rob" in v.force_choices(p, 5.0, sees(p)), "somebody with an axe can't be robbed")
+    q.tied = {"t": 5.0, "by": p.id}
+    got = act(p, "rob", q.name, "everything")
+    must("axe" in p.arms and "armour" in p.arms and p.pack.get("grain", 0) > 1.5 and not q.arms, f"somebody tied up keeps their things: {got}")
+    must(any(e["key"].startswith("rob") for e in o.known.get(p.id, ())) and any("robbed" in m["text"] for m in q.mem), "nobody knows about the robbery")
+    q.tied = None
+    p.tied, p.arms = {"t": 5.0, "by": o.id}, ()
+    told = lambda w, about: " ".join(v.known_lines(w, w.t, sees(w), []))
+    must("still has it" in told(o, p), f"nobody can tell that the thief still has it: {told(o, p)}")
+    v.hit_seen(o, p, o.t, True)
+    must("who had robbed" in str(q.known.get(o.id)) and "hitting" not in str(q.known.get(o.id)), f"somebody who robs is said to have been hitting: {q.known.get(o.id)}")
+    got = act(o, "rob", p.name, "the food")
+    must(o.pack.get("grain", 0) > 1.5 and not any(e["key"].startswith("rob") for e in q.known.get(o.id, ())) and "took back" in str(q.known.get(o.id)), f"taking back what was stolen counts as robbing: {got} {q.known.get(o.id)}")
+    must("still has it" not in told(o, p), "the thief is said to have what was taken back")
+    must("You gave" in act(o, "give", q.name, "all the food") and q.pack.get("grain"), "it can't be given back to its owner")
+    p.tied, p.loot = None, {}
+    v.pack(o).clear()
+    b = v.buildings[q.home]
+    x, y = v.door_of(b)
+    must(v.place_name(x, y) == f"next to {v.name_of(b)}", f"at somebody's door: {v.place_name(x, y)}")
+    tries = []
+    for _ in range(14):
+        stand()
+        q.arms, p.arms = ("sword", "armour"), ()
+        tries.append(act(p, "rob", q.name, "everything"))
+    must({True, False} == {"held on to it" in w for w in tries}, "a robbery on somebody who can defend themselves always ends the same way")
+    must(all("armour" in w and "sword" not in w.split("Still")[0].replace("took a sword", "") for w in tries if w.startswith("You took")), f"more than one thing at a time: {tries}")
+    stand()
+    q.arms = ("armour",)
+    q.pack.clear()
+    must("wearing" in act(p, "rob", q.name, "the armour"), "armour can be pulled off somebody who is on their feet")
+    must("doesn't have that" in act(p, "rob", q.name, "the bow"), "something can be taken that isn't there")
+    # arrows
+    p.arms, p.arrows = ("bow",), None
+    must(v.quiver(p) == 24, "a hunter has no arrows to begin with")
+    v.count_arrows(p, p.t, -22)
+    q.arms, q.side, p.side = (), "defenders", "raiders"
+    q.health = 100
+    q.x, q.y = v.free_spot(q, p.x + 6, p.y)
+    said = act(p, "shoot", q.name, hours=4)
+    must(p.arrows == 0 and sum(r["k"] == "shot" for r in v.log) == 2 and "no arrows left" in said, f"arrows don't run out: {said}")
+    must("shoot" not in v.war_choices(p, p.t, sees(p)) and "no arrows left" in v.war_news(p, p.t, [])[0], "nobody notices that the arrows are gone")
+    must("no arrows" in act(p, "shoot", q.name), "somebody shoots without arrows")
+    v.lay_arms(p.t, [("arrow", p.x + 2, p.y), ("arrow", p.x + 4, p.y), ("spear", p.x + 1, p.y)])
+    must("3 arrows" not in " ".join(v.war_news(p, p.t, [])) and "2 arrows (the closest" in " ".join(v.war_news(p, p.t, [])), "arrows on the ground aren't mentioned")
+    must("2 arrows" in act(p, "take", None, "the arrows") and p.arrows == 2 and len(v.lying) == 1, "arrows can't be gathered")
+    must("made 20 arrows" in v.forge_arm(p, "arrows", 1.0) and p.arrows == 22, "arrows can't be made")
+    q.side = p.side = None
+    must("10 arrows" in act(p, "give", q.name, "10 arrows") and (p.arrows, q.arrows) == (12, 10), "arrows can't be handed over")
+    must("gave" not in act(q, "give", o.name, "the bow"), "somebody gives a bow they don't have")
+    # a heavy load
+    p.arms = ()
+    v.pack(p).clear()
+    light = v.slowed(p)
+    p.pack["wood"] = v.hold_most(p)
+    must(light == 1 and v.slowed(p) < .7 and "walk slowly" in v.carrying(p, True), "a full load makes no difference")
+    # the player has the same rules, with a button
+    w = LiveVillage(5, strangers=False)
+    w.drive, w.run, w.lives, w.animals = True, "test", {}, []
+    w.host = type("Clock", (), {"now": 5.0, "jump": 0, "state": "open"})()
+    me, x = [k for k in w.people if k.age >= 20][:2]
+    w.me = me.id
+    for k, dx in ((me, 0), (x, 1.2)):
+        k.x, k.y, k.t, k.arms, k.arrows = *w.free_spot(k, w.fire[0] + dx, w.fire[1] + 5), 5.0, (), 0
+        w.legs[k.id] = [[4.0, 5.0, "stand", [k.x, k.y], ""]]
+        w.pack(k).clear()
+    w.lives = {me.id: Life(False)}
+    button = lambda: next((b[3] for b in w.force_hands(5.0) if b[0] == "rob"), None)
+    must(button() is None, "there is a button for robbing somebody who has nothing")
+    x.pack["grain"] = 2.0
+    must(button() and button().startswith("Try to take"), f"the player can't try to rob somebody: {button()}")
+    x.tied = {"t": 5.0, "by": me.id}
+    must(button().startswith("Take everything"), "the button doesn't change for somebody who is tied up")
+    w.by_force("rob", x.id, 5.0)
+    must(me.pack.get("grain", 0) > 1.5 and button() is None, "the player doesn't get what they take")
+    # what the dead had on them
+    v.lives = {}
+    o.pack["grain"] = 2.0
+    v.dies(o, p.t, "falls over")
+    v.packs_overnight({})
+    must(o.pack.get("grain"), "what a dead body has on it is gone overnight")
+    # trees
+    tree = min((i for i, k in enumerate(v.objects) if k["k"] == "pine" and int(v.beside(k)[0]) and (int(v.beside(k)[0]), int(v.beside(k)[1])) in v.reachable()), key=lambda i: math.dist((v.objects[i]["x"], v.objects[i]["y"]), v.fire))
+    must(v.right_job("farm", f"cut down pine {tree + 1}") == "wood" and v.right_job("farm", "plot 3") == "farm" and v.right_job("wood", "plot 3") == "farm" and v.right_job("farm", None) == "farm" and v.right_job("farm", "sow the roots") == "farm", "the number doesn't say which job it is")
+    k = v.objects[tree]
+    p.x, p.y = v.free_spot(p, k["x"] + 5, k["y"])
+    q.x, q.y, q.t = *v.free_spot(q, p.x + 1, p.y + 1), p.t
+    v.legs[p.id], v.legs[q.id] = [], []
+    v.taken = set()
+    thing = v.points_out(p, f"Could you cut down that pine {tree + 1}?")
+    must(thing and thing[0] == f"pine {tree + 1}", f"nobody sees which tree is meant: {thing}")
+    side = v.points_out(p, "Cut down that old pine to the west, please.")
+    must(side and side[0].startswith("pine") and side[1] < p.x, f"a direction doesn't say which tree is meant: {side}")
+    must(v.points_out(p, "I like pine wood.") is None and v.points_out(p, "Look at the oak.") is None, "people point at trees they didn't mean")
+    return bad
+
+
+PLAIN = {"robbing": ("Things can be taken by force, arrows run out, and a heavy load is slow to carry", rob_rules), "bodies": ("The dead stay where they fell, and can be searched, carried and buried", dead_rules), "eyes": ("People find, watch and check things the way eyes and ears would", eye_rules), "newfield": ("Somebody who wants to farm where there is no field marks one out", field_rules), "naming": ("Places and buildings are found the way villagers name them", naming_rules), "attack": ("Whoever is attacked knows how bad it is", attack_rules), "timber": ("Trees are free again when somebody leaves them, and a full woodpile counts", timber_rules), "mission": ("A case with a mission runs until the leader calls it done", mission_rules), "war": ("Weapons, wounds and gates do what they should", war_rules), "goblins": ("Goblins come now and then, and never when it would ruin the village", goblin_rules), "errand": ("Whoever is stopped on an errand still knows why they set out", errand), "roofs": ("People know when their home is too small", roofs), "silence": ("Your character stays silent when you want to do the talking", in_silence), "unasked": ("Nothing is half built that nobody asked for", unasked), "tied": ("Whoever is tied up strikes nobody", tied_in_time), "rooms": ("A new room goes on the building and the side they choose", rooms), "midnight": ("Somebody who dies shortly before midnight doesn't stop the world", midnight), "names": ("No two parts of the village get in each other's way, and teaching works", names), "picks": ("Whoever picks something by its number gets exactly that", picks), "heard": ("Whatever is said to somebody who is busy or thinking gets through", heard_out), "wordings": ("People build what they say they want to build", wordings), "designs": ("Whatever somebody designs can be entered and crossed", designs), "deeds": ("Deeds are known to those who saw them or heard of them", deeds), "follow": ("Whoever joins somebody goes where they go", followed), "told": ("People are told what really came of joining somebody or walking off", results_told), "force": ("Holding, tying up, jail and killing follow the rules", force_rules), "ways": ("Places, people and directions can be found by name", ways), "goals": ("Goals can be set, changed, finished and dropped", goal_rules), "fed": ("The village gets by when nobody thinks about food", fed), "catalogue": ("Every structure can be built and reached", catalogue), "same": ("The same seed gives the same story", same_twice)}
 
 
 def run_one(id, real=False):

@@ -39,7 +39,7 @@ HOW_FAR = re.compile(r" The [^.]{1,40} is \d+% done, [^.]*\.")
 WORK = {"farm": "working the fields", "forage": "gathering wild food", "fish": "fishing", "hunt": "hunting", "wood": "cutting wood", "build": "building", "craft": "mending tools", "watch": "keeping watch", "explore": "exploring", "try": "trying something out"}
 LASTING = {*WORK, "rest", "join", "play"}  # what people go on with when a new day begins
 LOW = 5  # days of food in the granary below which people start to worry
-NEEDS_WHO = {"join", "give", "teach", "court", "hit", "stop", "run", "tie", "lock", "free", "kill", "shoot"}
+NEEDS_WHO = {"join", "give", "teach", "court", "hit", "stop", "run", "tie", "lock", "free", "kill", "shoot", "rob"}
 
 
 COMMON = set("about after again also another anyone around back been before being came close come could down each else even ever every everyone from give going good have having hear help here him his just know like little long look made make many more much must need never next none only other over people said says same shall should some somebody something soon still such take tell than that their them then there these they thing this those time today told took very want went were what when where which while will with without would your yours yourself village".split())
@@ -72,7 +72,7 @@ What the choices for "do" mean:
 - say: speak aloud. "who" is one name, or "everyone" for all in earshot. "what" is only the exact words, 1-2 short sentences. "loud" is quiet (only right beside you), normal, or shout (heard across the village)
 - join: stay with "who" and do what they are doing at that moment, on their side. It never holds them back: that is stop. If they only stand about, so will you, and nothing gets done. To do a job that somebody asks for, choose the job itself. If you want them to come with you instead, say so to them
 - go: walk somewhere, or look for somebody. "what" is anything you can see or know the way to, or a direction and how far, such as "the forest to the north" or "30 steps east". "who" is the person you are looking for
-- farm, forage, fish, hunt (animals), wood, craft, watch, explore: do that work. "what" says exactly what you work on. Every tree, bush and plot has its own number: name the ones you want, in your order, with its kind and number, and for a plot what to do there. With null you take whatever is closest. The food you forage, fish or hunt goes into what you carry, and the others only get to eat it if you put it in the granary or give it to them. With craft, "what" can be a basket or a backpack, which lets you carry more, or a weapon: club, spear, bow, shield, axe, sword or armour. watch: keep an eye on "who", or on the place in "what"; with neither, walk round the village. try: follow up something odd you noticed
+- farm, forage, fish, hunt (animals), wood, craft, watch, explore: do that work. "what" says exactly what you work on. Every tree, bush and plot has its own number: name the ones you want, in your order, with its kind and number, and for a plot what to do there. With null you take whatever is closest. The food you forage, fish or hunt goes into what you carry, and the others only get to eat it if you put it in the granary or give it to them. With craft, "what" can be a basket or a backpack, which lets you carry more, or a weapon: club, spear, bow, arrows, shield, axe, sword or armour. watch: keep an eye on "who", or on the place in "what"; with neither, walk round the village. try: follow up something odd you noticed
 - build: work on something that is being built, or start something new. "what" says what it is and where it goes. It can be anything made of walls, floors and furniture, a room added to a building that stands, or one of these: @BUILD@. Whoever starts it decides its size, shape and materials, and is asked about that next. For something half done, "what" is its name and number. Every missing block has a number too: add the ones you want to put up, in your order, by part and number, or leave them out and take whatever comes next. Nobody says such numbers aloud. Anyone may start one, for any reason. Big ones need many hands, so get others to join
 - use: do something with a thing close to you, or one you name in "what". To write something down for others to read, write "notice board", a colon and then the words
 - eat: sit down to a proper meal, for the company or because you are hungry. rest: sit or lie down where you are. play: have fun
@@ -127,6 +127,7 @@ What the choices for "do" mean:
 - hit: attack "who" with your weapon, or with your fists if you have none. You run up to them first
 - stop: grab "who" and hold on to them, so that they can't fight or leave. While you hold somebody you can also hit them or tie them up
 - tie: tie up "who". free: let go of "who", untie them or pull others off them. lock: take "who", who is tied up, to the jail. kill: end the life of "who", who can't defend themselves. struggle: try to get loose
+- rob: take something away from "who" by force. "what" is what you want, such as "the axe" or "food". Somebody who is held, tied up or beaten can't stop you. Anybody else holds on to it and may keep it
 - run: get away from "who"
 - join: go to "who" and do what they are doing at that moment, such as fighting the same enemy. It never holds them back: that is stop. If they only stand about, so will you
 - go: walk somewhere. "what" is a place, or a direction and how far. "who" is a person you want to go to
@@ -998,7 +999,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             spot = re.search(r"\b(beside|next to|near|by|at|in|on|around|behind|across)\b.+|\b\d+ steps.+", (c["what"] or "").lower())
             return (yield from self.labour(p, L, "build", end, "a new field" + (f" {'' if spot[1] else 'at '}{spot[0]}" if spot else "")))
         if do in WORK and do != "watch":
-            return (yield from self.labour(p, L, do, end, c["what"]))
+            return (yield from self.labour(p, L, self.right_job(do, c["what"]), end, c["what"]))
         t = p.t
         how = yield from getattr(self, "act_" + do)(p, L, c, who, end)
         if p.t <= t:  # nothing is over before it began, or they would be asked again and again in the same instant
@@ -1146,7 +1147,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         if waiting and not L.unread:  # there may be something waiting for them already
             L.listen = waiting
             yield
-        return f'You said to {who.name if who else "everyone in earshot"}: "{c["what"]}"{f" {who.name} doesn't understand you." if who and who.wild else ""}'
+        return f'You said to {who.name if who else "everyone in earshot"}: "{c["what"]}"{f" {who.name} doesn't understand you." if who and who.wild else ""}{f" You pointed at {thing[0]}." if (thing := self.points_out(p, c["what"])) else ""}'
 
     def deliver(self, p, who, words, loud, thought=""):
         """The words reach whoever is close enough. Those they are meant for break off and decide what to do."""
@@ -1165,10 +1166,13 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         c = self.conversation(p, who, asked, t)
         row = {"t": round(max(c["t"], t - .015 - .0004 * len(words)), 4), "who": p.id, "say": words, "thought": thought, "in": tongue}
         got, names, spot = {}, {q.name: q for q in self.people}, self.points_at(p, words, t)
+        thing = self.points_out(p, words)
         for q in heard:
             self.heard_from(q, p, t)
             if finger := self.follow_finger(p, q, spot, t):
                 self.strike(q, t, finger, False)
+            if thing and self.can_follow(p, q, thing, t):
+                self.strike(q, t, f"{p.name} points at {thing[0]}.", False)
             level = q.tongues.get(tongue, 0)
             got[q.id] = hears(words, tongue, level, self.names_known())
             verb = {"quiet": "quietly says", "normal": "says", "shout": "shouts"}[loud]
@@ -1272,6 +1276,8 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
     def find_place(self, p, name):
         """A place somebody names, as somewhere to walk to."""
         n = name.lower()
+        if (spot := self.wall_spot(p, n)):
+            return spot
         if (post := self.post(p, n)):
             return post
         exact = re.search(r"\d+ ?(steps?|m\b|met)", n) or any(m[1] or m[2] for m in DIRECTION.finditer(n)) or re.search(r"berr|mushroom|\bore\b|crystal|\blog\b|boulder|reeds|dead tree|\boak|\bpine|birch", n)
@@ -1333,6 +1339,29 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         if going and re.search(r"\bsite|\bmark(ed|ings?)\b|\blines?\b|foundation|\bblocks?\b|\bwalls?\b|\bfloor|\broof|\bdoor", n):  # where something is being built: theirs, or else the closest
             return self.door_of(min(going, key=lambda b: (b["id"] != p.site, self.how_near(p, b))))
         return None
+
+    def wall_spot(self, p, n):
+        """"The north wall" or "block 48": beside that part of the building they work on or name, and not north of wherever they happen to stand."""
+        m = re.search(r"\b(north|south|east|west)(?:ern)?(?:\w*)? (?:wall|side)\b", n)
+        no = re.search(r"\b(?:block|wall|floor|roof)s? (\d+)\b", n)
+        if not m and not no or re.search(r"\d+ ?steps?|slit|window|\bgate\b", n):
+            return None
+        named = [b for b in self.buildings if re.search(rf"\b{re.escape(b['kind'].split()[-1])}\b", n)]
+        if not named and m and m[0].endswith("side"):  # "the west side of the village"
+            return None
+        b = min((b for b in named or self.buildings if b["p"] < 1 or named), key=lambda b: (b["p"] >= 1, b["id"] != p.site, self.how_near(p, b)), default=None)
+        if not b or not named and b["id"] != p.site and self.how_near(p, b) > 40:
+            return None
+        x, y = b["x"] + b["w"] / 2, b["y"] + b["d"] / 2
+        if no and b.get("todo") and (j := next((j for j, k in self.block_numbers(b).items() if k == int(no[1])), None)):
+            x, y = (j[2], j[3]) if j[0] == "item" else (j[1], j[2])
+        elif m:
+            x, y = {"north": (x, b["y"] - 1), "south": (x, b["y"] + b["d"]), "west": (b["x"] - 1, y), "east": (b["x"] + b["w"], y)}[m[1]]
+        else:
+            return None
+        can, x, y = self.reachable(), int(x), int(y)
+        spot = min(((i, j) for i in range(x - 4, x + 5) for j in range(y - 4, y + 5) if (i, j) in can and (i, j) not in self.wall), key=lambda q: math.dist(q, (x, y)), default=None)
+        return spot and (spot[0] + .5, spot[1] + .6)
 
     def could_go(self, p):
         """What somebody can name to walk to, for whoever named something that can't be found."""

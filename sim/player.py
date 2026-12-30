@@ -342,6 +342,9 @@ class LiveVillage(Village):
             if self.helpless(q, t):
                 armed = self.armed and self.armed[0] == q.id and t - self.armed[1] < 1
                 out.append(["kill", "", q.id, f"Kill {name} now" if armed else f"Kill {name}"])
+        x = next((q for q in near[:1] if q not in mine or self.helpless(q, t)), None) or next((q for q in mine if self.captive(q, t)), None)
+        if x and not x.wild and (has := self.belongings(x)) != "nothing":
+            out.append(["rob", "", x.id, f"Take everything from {x.name}: {has}" if self.captive(x, t) else f"Try to take something from {x.name}: {has}"])
         load = next((b for b in self.remains if b["by"] == me.id), None)
         for d, b in [(0, load)] if load else self.dead_here(me, 3)[:1]:
             if d < 3 and not mine:
@@ -388,6 +391,10 @@ class LiveVillage(Village):
             how = self.shut_in(me, q, t)
         elif do == "free":
             how = self.release(me, q, t)
+        elif do == "rob" and q.alive:
+            if t - getattr(self, "tugged", -9) < .08:
+                return "You need a moment before you can try again."
+            self.tugged, how = t, self.take_away(me, q, "everything", t)
         elif do in ("look", "rob"):
             how = self.rob(me, next(b for b in self.remains if b["id"] == to), "everything" if do == "rob" else "", t)
         elif do == "lift":
@@ -611,7 +618,7 @@ class LiveVillage(Village):
         if c["do"] in work:
             return f"{work[c['do']]} for about {c['hours']:g} hour{'' if c['hours'] == 1 else 's'}"
         return {"say": f'{"Shout" if c["loud"] == "shout" else "Say"} to {to}: "{what}"', "go": f"Go to {what or who or 'your home'}", "eat": "Eat something", "rest": "Sit down for a while", "join": f"Go along with {who}", "give": f"Give {who} {what or 'some food'}",
-                "take": f"Load up: {what or 'food from the granary'}", "put": f"Unload {what or 'at the granary'}", "count": "Count what's in the granary", "teach": f"Teach {who}", "hit": f"Hit {who}", "stop": f"Grab {who} and hold on", "tie": f"Tie {who} up", "lock": f"Take {who} to the jail", "free": f"Set {who} free", "search": f"Search {who + chr(39) + 's body' if who else what or 'the ruins'}", "carry": f"Carry {who}'s body to {what}", "bury": f"Bury {who}", "kill": f"Kill {who}", "struggle": "Try to get loose", "run": f"Get away from {who}"}.get(c["do"], c["do"].capitalize())
+                "take": f"Load up: {what or 'food from the granary'}", "put": f"Unload {what or 'at the granary'}", "count": "Count what's in the granary", "teach": f"Teach {who}", "hit": f"Hit {who}", "stop": f"Grab {who} and hold on", "tie": f"Tie {who} up", "lock": f"Take {who} to the jail", "free": f"Set {who} free", "search": f"Search {who + chr(39) + 's body' if who else what or 'the ruins'}", "carry": f"Carry {who}'s body to {what}", "bury": f"Bury {who}", "kill": f"Kill {who}", "rob": f"Take {what or 'everything'} from {who} by force", "struggle": "Try to get loose", "run": f"Get away from {who}"}.get(c["do"], c["do"].capitalize())
 
     def plan_seen(self):
         """The plan, for the page."""

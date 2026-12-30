@@ -2,6 +2,7 @@
 
 Weapons:  whoever has one hits with the best they carry. Blades and arrows make wounds that bleed and can kill. A shield stops some blows and arrows, armour takes half the harm.
 Arrows:   need a clear line. An arrow slit lets an archer shoot out and covers them from most of what comes back.
+          Everybody has so many and no more. Those that miss often stay whole, and lie where they fell until somebody gathers them. New ones are made in the workshop.
 Wounds:   bleed for some hours, less and less, unless somebody binds them.
 Gates:    a castle gate can be barred from inside. From outside it has to be hacked to pieces, for which an axe is best.
 What somebody drops when they fall lies on the ground until it is picked up."""
@@ -13,12 +14,15 @@ ARMS = {  # hurt: compared with a bare fist. gate: how fast it gets through one.
     "axe": dict(words=r"\baxes?\b|hatchet", hurt=2.3, gate=12, work=2, forge=True),
     "spear": dict(words=r"\bspears?\b|\bpikes?\b", hurt=2.1, gate=2, work=1.5, forge=False),
     "club": dict(words=r"\bclubs?\b|cudgel", hurt=1.6, gate=4, work=1, forge=False),
-    "bow": dict(words=r"\bbows?\b|\barrows?\b", hurt=0, gate=0, work=2, forge=False),
+    "bow": dict(words=r"\bbows?\b", hurt=0, gate=0, work=2, forge=False),
     "shield": dict(words=r"\bshields?\b", hurt=0, gate=0, work=1.5, forge=False),
     "armour": dict(words=r"\barmou?r\b|\bhelmets?\b|chain ?mail", hurt=0, gate=0, work=4, forge=True)}
 FIRST = {"hunter": ("bow",), "fighter": ("spear", "shield")}  # what people have from their trade
 RANGE = 23    # steps an arrow flies
 ARROW = 24    # what an arrow does, before luck and armour
+QUIVER = 24   # arrows somebody has with a bow of their own
+FLETCH = 20   # arrows somebody makes in an hour
+ARROWS = re.compile(r"\barrows?\b(?! slit)")
 GATE = 400    # what a gate stands
 CLOT = 1.5    # hours in which a wound bleeds half as fast
 WAR = ("shoot", "guard", "break", "bar", "open", "tend")
@@ -42,6 +46,10 @@ def one(k):
     return k if k == "armour" else f"{'an' if k[0] in 'aeio' else 'a'} {k}"
 
 
+def arrows(n):
+    return "one arrow" if n == 1 else f"{n} arrows"
+
+
 def listed(ks):
     w = [one(k) for k in ks]
     return " and ".join(([", ".join(w[:-1])] if w[:-1] else []) + w[-1:])
@@ -55,12 +63,49 @@ class Arms:
         self.equipped = True
         for p in self.alive():
             if p.role in FIRST and not p.arms and p.age >= 13:
+                p.arrows = None
                 self.arm(p, t, *FIRST[p.role])
 
     def lay_arms(self, t, lying):
         """Weapons come to lie on the ground, or are picked up."""
         self.lying = tuple(lying)
         self.log.append({"k": "lying", "t": round(t, 2), "list": [[k, round(x, 1), round(y, 1)] for k, x, y in self.lying]})
+
+    # ---- arrows, by number ----------------------------------------------------------------------------------
+    def quiver(self, p):
+        """How many arrows they have. Whoever has had a bow all along has a full quiver."""
+        if p.arrows is None:
+            p.arrows = QUIVER if "bow" in p.arms else 0
+        return p.arrows
+
+    def count_arrows(self, p, t, n):
+        p.arrows = max(0, self.quiver(p) + n)
+        self.pack(p)
+        self.packed(p, t)
+
+    def kit(self, p):
+        """Their weapons, as they know them themselves."""
+        n = self.quiver(p)
+        return listed(p.arms) + (f", with {arrows(n) if n else 'no arrows left'}" if "bow" in p.arms else f"{' and ' if p.arms else ''}{arrows(n)}" if n else "")
+
+    def pick_arrows(self, p):
+        """Gather the arrows that lie around, one after the other."""
+        n = 0
+        while not self.captive(p, p.t) and n < 60:
+            near = min((q for q in self.lying if q[0] == "arrow" and math.hypot(q[1] - p.x, q[2] - p.y) < (16 if n else 40)), key=lambda q: math.hypot(q[1] - p.x, q[2] - p.y), default=None)
+            if not near or not (yield from self.go(p, *(self.beside_person(near[1], near[2]) if math.hypot(near[1] - p.x, near[2] - p.y) > 1.6 else (p.x, p.y)), "Gathering arrows")):
+                break
+            yield from self.pause(p, .01, "fetch", "Gathering arrows")
+            got = [q for q in self.lying if q[0] == "arrow" and math.hypot(q[1] - p.x, q[2] - p.y) < 1.8]
+            if not got:
+                break
+            self.lay_arms(p.t, [q for q in self.lying if q not in got])
+            self.count_arrows(p, p.t, len(got))
+            n += len(got)
+        if not n:
+            yield from self.pause(p, .05, "stand", "Looking around")
+            return "There are no arrows lying around here that you can get to."
+        return f"You picked up {arrows(n)}, and have {p.arrows} now."
 
     # ---- carrying them --------------------------------------------------------------------------------------
     def arm(self, p, t, *what):
@@ -88,6 +133,7 @@ class Arms:
 
     def pick_arm(self, p, k):
         """Fetch a weapon that lies on the ground or in a rack."""
+        self.quiver(p)
         near = sorted((math.hypot(x - p.x, y - p.y), n) for n, (w, x, y) in enumerate(self.lying) if w == k)
         if not near or near[0][0] > 40:
             yield from self.pause(p, .05, "stand", "Looking around")
@@ -107,6 +153,11 @@ class Arms:
 
     def forge_arm(self, p, words, hours):
         """Making a weapon, as part of working in the workshop."""
+        self.quiver(p)
+        if ARROWS.search((words or "").lower()) and not arm_in(words):
+            n = min(60, int(hours * FLETCH))
+            self.count_arrows(p, p.t, n)
+            return f" You made {arrows(n)}, and have {p.arrows} now." if n else ""
         k = arm_in(words)
         if not k:
             return ""
@@ -117,8 +168,10 @@ class Arms:
             self.lay_arms(p.t, (*self.lying, (k, p.x, p.y)))
             return f" You made {one(k)}. You have one already, so you left it lying in the workshop for somebody else."
         self.arm(p, p.t, k)
+        if k == "bow":
+            self.count_arrows(p, p.t, FLETCH // 2)
         self.log.append({"k": "deed", "t": round(p.t, 2), "who": p.id, "do": "craft", "text": f"{p.name} makes {one(k)}", "seen": []})
-        return f" You made {one(k)}, and have it with you."
+        return f" You made {one(k)}{f' and {FLETCH // 2} arrows' if k == 'bow' else ''}, and have {'them' if k == 'bow' else 'it'} with you."
 
     # ---- wounds ------------------------------------------------------------------------------------------------
     def bleed(self, q, t, hurt):
@@ -182,7 +235,12 @@ class Arms:
         d, began = math.hypot(x - p.x, y - p.y), self.goes_for(p, q, t)
         odds = (.95 - .02 * d) * (.75 if act == "walk" else 1) * (.35 if self.covered((x, y, 0), p.x, p.y) else 1) * (.7 if "shield" in q.arms else 1) * (1.1 if p.role in ("hunter", "fighter") else .9)
         hit = r.random() < odds
-        self.log.append({"k": "shot", "t": round(t, 3), "who": p.id, "at": q.id, "from": [round(p.x, 2), round(p.y, 2)], "to": [round(x + (0 if hit else r.uniform(-1.5, 1.5)), 2), round(y + (0 if hit else r.uniform(-1.5, 1.5)), 2)], "hit": hit})
+        self.count_arrows(p, t, -1)
+        ax, ay = round(x + (0 if hit else r.uniform(-1.5, 1.5)), 2), round(y + (0 if hit else r.uniform(-1.5, 1.5)), 2)
+        self.log.append({"k": "shot", "t": round(t, 3), "who": p.id, "at": q.id, "from": [round(p.x, 2), round(p.y, 2)], "to": [ax, ay], "hit": hit})
+        if not hit and r.random() < .65 and self.cost[int(ay)][int(ax)]:  # the rest break
+            old = [q for q in self.lying if q[0] == "arrow"]
+            self.lay_arms(t, [*(q for q in self.lying if len(old) < 60 or q is not old[0]), ("arrow", ax, ay)])
         if q.wild:
             q.foes = {**q.foes, p.id: t}
         self.under_attack(p, q, t)
@@ -328,6 +386,9 @@ class Arms:
         if "bow" not in p.arms:
             yield from self.pause(p, .05, "stand", "Looking around")
             return "You have no bow."
+        if not self.quiver(p):
+            yield from self.pause(p, .05, "stand", "Reaching for an arrow")
+            return "You have no arrows left."
         L.quick = True
         x, y, _ = self.at(who, p.t)
         if not (math.hypot(x - p.x, y - p.y) <= RANGE and self.clear(p.x, p.y, x, y)):
@@ -342,10 +403,10 @@ class Arms:
                 break
             said, n = self.loose(p, who, p.t), n + 1
             hit += "missed" not in said
-            if p.t >= end or n >= 6 or who not in self.enemies(p, p.t) or who.down > p.t:
+            if not p.arrows or p.t >= end or n >= 6 or who not in self.enemies(p, p.t) or who.down > p.t:
                 break
             yield from self.pause(p, .1, "hunt", f"Aiming at {who.name}")
-        return f"{who.name} was out of sight before you could shoot." if not n else said if n == 1 else f"You shot {n} arrows at {who.name} and hit {'none' if not hit else hit}. The last one: {said}"
+        return f"{who.name} was out of sight before you could shoot." if not n else said if n == 1 else f"You shot {n} arrows at {who.name} and hit {'none' if not hit else hit}. The last one: {said}" + ("" if p.arrows > 3 else f" You have {arrows(p.arrows) if p.arrows else 'no arrows'} left.")
 
     def post(self, p, words):
         """Where a gate or an arrow slit somebody names can be stood at."""
@@ -385,7 +446,7 @@ class Arms:
                 yield from self.pause(p, .02, "fight", f"Fighting with {near.name}")
                 did.append(self.blow(p, near, p.t))
                 yield from self.pause(p, .1, "fight", f"Fighting with {near.name}")
-            elif "bow" in p.arms and foes and foes[0][0] <= RANGE:
+            elif "bow" in p.arms and self.quiver(p) and foes and foes[0][0] <= RANGE:
                 yield from self.pause(p, .1, "hunt", f"Aiming at {foes[0][1].name}")
                 x, y, _ = self.at(foes[0][1], p.t)
                 if foes[0][1].alive and self.clear(p.x, p.y, x, y):
@@ -434,7 +495,7 @@ class Arms:
     # ---- what they are told --------------------------------------------------------------------------------------------
     def war_choices(self, p, t, sees):
         out, b = [], self.gate_near(p) if p.age >= 13 else None
-        if "bow" in p.arms and p.age >= 13 and (sees or self.enemies(p, t)):
+        if "bow" in p.arms and self.quiver(p) and p.age >= 13 and (sees or self.enemies(p, t)):
             out.append("shoot")
         if b and b.get("stands", GATE) > 0:
             inner = self.in_walls(b, p.x, p.y)
@@ -448,9 +509,9 @@ class Arms:
     def war_news(self, p, t, do):
         """Only what matters where they are, so that nobody is told about weapons on a quiet day without any."""
         out = []
-        if p.arms:
+        if p.arms or self.quiver(p):
             w = self.weapon(p)
-            out.append(f"In your hands or on you: {listed(p.arms)}." + (f" You hit with your {w}{', which wounds and can kill' if w != 'club' else ''}." if w else ""))
+            out.append(f"In your hands or on you: {self.kit(p)}." + (f" You hit with your {w}{', which wounds and can kill' if w != 'club' else ''}." if w else ""))
         if "shoot" in do:
             now, soon = [], []
             for q in self.enemies(p, t)[:5]:
@@ -469,9 +530,10 @@ class Arms:
             gx, gy = self.gate_at(b)
             from lay import way
             out.append(f"You are {p.side + ', ' if p.side else ''}{'inside' if self.in_walls(b, p.x, p.y) else 'outside'} the {b['kind']}. Its gate is {self.gate_state(b)}, {max(1, round(math.dist((gx, gy), (p.x, p.y))))} steps {way(gx - p.x, gy - p.y)}.")
-        near = sorted((math.hypot(x - p.x, y - p.y), k) for k, x, y in self.lying if math.hypot(x - p.x, y - p.y) < 16 and self.clear(p.x, p.y, x, y))[:6]
-        if near:
-            out.append("Weapons lying around, for anybody to take: " + ", ".join(f"{one(k)} ({max(1, round(d))} steps)" for d, k in near) + ".")
+        near = sorted((math.hypot(x - p.x, y - p.y), k) for k, x, y in self.lying if math.hypot(x - p.x, y - p.y) < 16 and self.clear(p.x, p.y, x, y))
+        shot, near = [d for d, k in near if k == "arrow"], [q for q in near if q[1] != "arrow"][:6]
+        if near or shot:
+            out.append("Weapons lying around, for anybody to take: " + ", ".join([f"{one(k)} ({max(1, round(d))} steps)" for d, k in near] + ([f"{arrows(len(shot))} (the closest {max(1, round(shot[0]))} steps)"] if shot else [])) + ".")
         also = [ABOUT[k] for k in WAR if k in do]
         if also:
             out.append("You can also choose:\n" + "\n".join("- " + w for w in also))

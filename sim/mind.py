@@ -212,6 +212,11 @@ class Minds:
                     return "on the bridge"
                 who = [q.name for q in self.alive() if q.home == b["id"] and not q.child]
                 return f"in the {b['kind']}" + (f" where {' and '.join(who[:2])} live{'s' if len(who) == 1 else ''}" if who else "")
+        off = lambda b: math.hypot(max(b["x"] - x, 0, x - b["x"] - b["w"]), max(b["y"] - y, 0, y - b["y"] - b["d"]))
+        if self.drive and math.hypot(x - self.fire[0], y - self.fire[1]) > 3:  # at somebody's door, even if the fire isn't far
+            b = min((b for b in self.buildings if b["w"] * b["d"] > 12 and b["kind"] != "bridge" and b["p"] >= 1), key=off, default=None)
+            if b and off(b) < 2:
+                return f"next to {self.name_of(b)}"
         if math.hypot(x - self.fire[0], y - self.fire[1]) < 9:
             return "by the village fire"
         if any(abs(f["x"] - x) < 3 and abs(f["y"] - y) < 3 for f in self.fields):
@@ -219,10 +224,9 @@ class Minds:
         if self.drive and self.in_ruins(x, y):
             return "in the old ruins across the river"
         if self.drive:  # right in front of a building isn't "outside the village"
-            off = lambda b: math.hypot(max(b["x"] - x, 0, x - b["x"] - b["w"]), max(b["y"] - y, 0, y - b["y"] - b["d"]))
             b = min((b for b in self.buildings if b["w"] * b["d"] > 12 and b["kind"] != "bridge" and b["p"] >= 1), key=off, default=None)
             if b and off(b) < 5:
-                return f"next to the {b['kind']}"
+                return f"next to {self.name_of(b)}"
             if math.hypot(x - self.fire[0], y - self.fire[1]) < 26:
                 return "in the village"
         return "by the river" if abs(x - self.world["river"][int(y)]) < 9 else "across the river" if x > self.world["river"][int(y)] else "outside the village"

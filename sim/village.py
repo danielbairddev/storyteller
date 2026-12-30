@@ -46,6 +46,8 @@ class Person:
     shown, shown_at, struck_at = None, 0, -9.0  # their state as last written down for whoever is watching, and when they were last struck
     hurt_by = {}  # who has gone for them: since when, when last, and how often
     wild, mood, felt, blows, goal_spot, foes, last_seen = False, None, None, 0, None, {}, {}  # a goblin, what it is up to, how it was when it last looked, how many it has hit in this raid, where the food is, and who hit or grabbed it when
+    loot = {}  # what they took from somebody by force and still have: {that person: (what, when)}
+    arrows = None  # how many they have. None: nobody has counted yet
     arms, bleed, bled, shot_at, side = (), 0.0, 0.0, -9.0, None  # weapons, how fast they lose blood and since when that was worked out, and which group they belong to
     player, left = False, None  # someone at the keyboard, and when they left
 
@@ -374,7 +376,7 @@ class Village(Pack, Structures, Drive, Sight, Minds, Kin, Knowhow):
             return False
         pts = [(p.x, p.y)] + [(q[0] + .5, q[1] + .6) for q in mid[1:-1]] + [(x, y)]
         length = sum(math.hypot(q[0] - w[0], q[1] - w[1]) for w, q in zip(pts, pts[1:]))
-        dt = length / (SPEED * (.85 if p.child or p.frail else 1) * p.haste * self.hurry(p))
+        dt = length / (SPEED * (.85 if p.child or p.frail else 1) * p.haste * self.hurry(p) * (self.slowed(p) if self.drive else 1))
         t0 = p.t
         self.legs[p.id].append([round(p.t, 3), round(p.t + dt, 3), "walk", [round(c, 2) for q in pts for c in q], why])
         p.t, p.x, p.y = p.t + dt, x, y
