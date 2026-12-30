@@ -1358,6 +1358,24 @@
    "note": "People who go along with somebody now keep to the time they chose, and two people who follow each other are told so at once.",
    "stage": 3,
    "updated": "2026-12-29"
+  },
+  {
+   "id": 152,
+   "status": "built",
+   "area": "Minds",
+   "title": "People know how a large building is coming along",
+   "note": "Anybody standing in front of a castle now hears how much is done, what is missing and that the timber and stone for it are ready. Before, the distance was measured to its far side, so nobody was told and they all went off to cut wood.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 153,
+   "status": "built",
+   "area": "Minds",
+   "title": "Nobody is ordered to make up a goal",
+   "note": "Whoever had no goal was told to decide on one now, so people who had just been called to the fire invented a building job and left. Now they are only told that they can set one.",
+   "stage": 3,
+   "updated": "2026-12-29"
   }
  ]
 }

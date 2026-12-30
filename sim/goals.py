@@ -40,7 +40,7 @@ class Goals:
         """The list, as they are told it. asked: who has just spoken to them, since that is when most things are taken on, and forgotten."""
         ask = f"\nIf {' or '.join(asked[:3])} just asked you for something and you will do it, add it as a new goal now." if asked else ""
         if not p.goals:
-            return "YOUR GOALS: none yet." + (ask or " Decide on one now.")
+            return "YOUR GOALS: none yet." + (ask or " You can set one at any time.")
         out = []
         for n, g in enumerate(p.goals, 1):
             h = t - g["t"]

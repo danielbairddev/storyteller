@@ -130,6 +130,8 @@ Every person always keeps their own mind and is never simulated in less detail. 
 - In the answer the goal comes before the action. When it came at the end, the small model almost never set one.
 - Nothing is marked out unless a villager decided it (`drop_plots`, and no automatic houses in `kin.py`). The old cottage and barn plots pulled people away from what they were asked to do.
 - In test cases and seasons, people may be worked out up to half an hour ahead of somebody who is still thinking, but not while there is a fight nearby (`leeway`).
+- Whoever has no goal is told that they can set one, not that they must. The order to "decide on one now" made people invent building jobs in the middle of something else.
+- How close a building is counts from its nearest edge. Whoever stands in front of a building site is told how much is done, what is missing and whether the materials are ready.
 - People are only told about unfinished buildings that are close by or their own, and about the fields only when they stand next to them. Before, every request named the cottage and the bare plots, and everybody dropped what they were doing for them.
 
 ## Overpowering somebody

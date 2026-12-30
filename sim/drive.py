@@ -817,13 +817,13 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         out = [self.brief(p, t, [q for q, *_ in sees[:9]], " ".join(just)), ""]
         land = [w for ok, w in ((3 in stages, f"{stages.count(3)} ripe plots to harvest"), (se == 0 and 0 in stages, f"{stages.count(0)} bare plots to sow"), (1 in stages or 2 in stages, "crops growing"), (5 in stages, f"{stages.count(5)} plots of stubble to clear")) if ok]
         # Only the work right in front of them, or it reads like an order and everybody drops what they are doing for it
-        off = lambda b: math.hypot(b["x"] + b["w"] / 2 - p.x, b["y"] + b["d"] - p.y)
-        sites = [b for b in self.buildings if b["p"] < 1 and (b["id"] == p.site or off(b) < 14)]
+        off = lambda b: math.hypot(max(b["x"] - p.x, 0, p.x - b["x"] - b["w"]), max(b["y"] - p.y, 0, p.y - b["y"] - b["d"]))  # to its closest edge, since a castle is large
+        sites = [b for b in self.buildings if b["p"] < 1 and (b["id"] == p.site or off(b) < 10)]
         if all(math.hypot(f["x"] - p.x, f["y"] - p.y) > 14 for f in self.fields):
             land = [] if self.fields or p.age < 13 else ["none yet. Anybody can mark one out on open ground (farm)"]
         elif self.fields:
             land = self.plots_near(p)
-        building = "Being built: " + "; ".join(f"{b['kind']} {b['id']}{' (designed by ' + ('you' if b['by'] == p.id else self.by_id(b['by']).name) + ')' if b.get('plan') else ''}, {round(b['p'] * 100)}% done, {self.how_far(b)}, {self.timber_for(b)}, {round(off(b))} steps from you" for b in sites) + "." if sites else ""
+        building = "Being built: " + "; ".join(f"{b['kind']} {b['id']}{' (designed by ' + ('you' if b['by'] == p.id else self.by_id(b['by']).name) + ')' if b.get('plan') else ''}, {round(b['p'] * 100)}% done, {self.how_far(b)}, {self.timber_for(b)}, {max(1, round(off(b)))} steps from you" for b in sites) + "." if sites else ""
         out.append(f"NOW: day {d} of 24 of {SEASONS[se]}. {self.weather['sky'].capitalize()}, {self.weather['temp']} degrees. {'The fields: ' + '; '.join(land) + '. ' if land else ''}Firewood and timber: {'almost none' if self.wood < 12 else 'some' if self.wood < 50 else 'plenty'}. {building}"
                    + (f" Food is running short: the granary was down to {p.stores[0]} days of it when you last heard." if p.stores and p.stores[0] < LOW else ""))
         fed = self.last_meal(p, t)
@@ -1006,7 +1006,8 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         """Whether anybody has to cut wood for it. Builders fetch from the woodpile by themselves."""
         need = sum({"wall": 1.0, "floor": .4, "roof": .5, "item": 3.0}[j[0]] for j in b["todo"])
         have = self.wood + b.get("stock", 0)
-        return "with enough timber cut already for all of it, which the builders carry over as they go" if have >= need * 1.2 + 6 else f"with timber cut already for about {int(have / need * 100)}% of what is missing" if have > 8 else "with no timber left for it"
+        both = "timber and stone" if (b.get("plan") or {}).get("form") == "castle" else "timber cut"
+        return f"with enough {both} already for all of it, which the builders carry over as they go" if have >= need * 1.2 + 6 else f"with timber cut already for about {int(have / need * 100)}% of what is missing" if have > 8 else "with no timber left for it"
 
     def labour(self, p, L, job, end, why):
         """Work until the time is up or there is nothing left to do."""

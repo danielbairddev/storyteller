@@ -1763,6 +1763,19 @@ def timber_rules():
     must("enough timber" in v.timber_for(site), "a full woodpile doesn't count")
     v.wood = 0
     must("no timber" in v.timber_for(site), "an empty woodpile isn't mentioned")
+    w = LiveVillage(5, strangers=False)  # whoever stands in front of a building site knows how it is coming along, however large it is
+    quarry(w)
+    w.drive, w.run, w.lives, w.host = True, "test", {}, None
+    p, big = w.people[0], w.put_down("castle", design.read("castle")({"wide": 23, "deep": 15, "gate": "south"}), 0, (w.fire[0], w.fire[1] - 19))
+    big["by"] = p.id
+    L = w.lives[p.id] = Life(False)
+    for x, y, near in ((big["x"] + 11, big["y"] - 4, True), (big["x"] - 5, big["y"] + 7, True), (big["x"] + 11, big["y"] - 30, False)):
+        p.x, p.y, p.t, p.site = x, y, 1.0, None
+        said = w.act_job(p, L)[1]
+        must(("Being built: castle" in said) == near, f"{'nothing about the castle right in front of them' if near else 'told about work on a castle far away'}")
+        must(not near or "enough timber and stone already for all of it" in said, "nobody can tell that the timber and stone for it are ready")
+    p.goals = []
+    must("Decide on" not in w.aims_of(p, 1.0), "whoever has no goal is ordered to make one up")
     bare(v, story=False)
     for n in ("the field", "plot 3", "the crops", "the well", "the bridge", "the river", "the ruins", "the granary", "the workshop", "home", "the forest", "the castle", "the hall", "north", "the fire"):
         for q in v.alive():
