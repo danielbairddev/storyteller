@@ -57,6 +57,23 @@ def alike(a, b):
     return bool(a and b) and len(a & b) / min(len(a), len(b)) >= .7 and max(len(a), len(b)) < 2.2 * min(len(a), len(b))
 
 
+SAID = re.compile(r'(\w+)[^"]*? to ([^":]+): "(.+?)"')
+
+
+def said_before(lines):
+    """The same lines, where whoever says much the same to somebody once more has that pointed out. Exact repeats are counted elsewhere."""
+    out, told = [], {}
+    for w in lines:
+        if m := SAID.match(w):
+            mine = told.setdefault((m[1], m[2]), [])
+            n = sum(q != m[3] and alike(q, m[3]) for q in mine)
+            mine.append(m[3])
+            if n:
+                w += f" {'You have' if m[1] == 'You' else m[1] + ' has'} said much the same {'once' if n == 1 else f'{n} times'} before."
+        out.append(w)
+    return out
+
+
 DRIVE = """You are one person in a small village long ago, living your life. You decide everything you do. You know only what is written below, which may be wrong or incomplete. Act as this one person would, with your own faults, moods and interests. People may help, lie, joke, sulk, fall in love, start trouble, change their mind or do nothing at all.
 Rules:
 - Plain, everyday modern English, short and direct, in thoughts too. Nothing old-fashioned or poetic. The words are modern but the world is not: nobody knows of anything invented later.
@@ -77,12 +94,12 @@ What the choices for "do" mean:
 - build: work on something that is being built, or start something new. "what" says what it is and where it goes. It can be anything made of walls, floors and furniture, a room added to a building that stands, or one of these: @BUILD@. Whoever starts it decides its size, shape and materials, and is asked about that next. For something half done, "what" is its name and number. Every missing block has a number too: add the ones you want to put up, in your order, by part and number, or leave them out and take whatever comes next. Nobody says such numbers aloud. Anyone may start one, for any reason. Big ones need many hands, so get others to join
 - use: do something with a thing close to you, or one you name in "what". To write something down for others to read, write "notice board", a colon and then the words
 - eat: sit down to a proper meal, for the company or because you are hungry. rest: sit or lie down where you are. play: have fun
-- give: hand "who" something you carry. take: load up from the granary to carry with you. put: leave what you carry in the granary. Tools, iron and other things can lie there too. For these "what" says what and how much, such as "two days of food" or "firewood", and "at home" if you mean your own shelves. count: see how full the granary is. teach: teach "who"
+- give: hand "who" something you carry. take: load up from the granary to carry with you. put: leave what you carry in the granary. Tools, iron and other things can lie there too. For these "what" says what and how much, such as "two days of food" or "firewood", and "at home" if you mean your own shelves. count: see how full the granary is. teach: show "who" something you are good at, which you name in "what"
 - court: ask "who" to share a home and a life with you, in the words of "what". accept: say yes to somebody who asked you that
 @FORCE@
 - on: carry on with what you were in the middle of
 Reply with one JSON object and nothing else:
-{"thought": what goes through your mind, 1 short sentence, @GOAL@, "do": one of your choices, "who": a name, "everyone" or null, "what": see above, or null, "loud": "quiet", "normal" or "shout", "hours": how long, 0.25 to 4, "aim": your next step after this, or null if unchanged, "remember": null, or one plain sentence in the third person with names if something happened that you will still think about in days, "feel": null, or {"who": name, "by": -2 to 2, "why": a few words} if your feeling about somebody just changed}""".replace("@BUILD@", NAMES).replace("@GOALS@", goals.RULE).replace("@GOAL@", goals.FORM).replace("@FORCE@", FORCE_RULES)
+{"thought": what goes through your mind, 1 short sentence, @GOAL@, "do": one of your choices, "who": a name, "everyone" or null, "what": see above, or null, "loud": "quiet", "normal" or "shout", "hours": how long, 0.25 to 4, "aim": your next step after this, or null if there is none, "remember": null, or one plain sentence in the third person with names if something happened that you will still think about in days, "feel": null, or {"who": name, "by": -2 to 2, "why": a few words} if your feeling about somebody just changed}""".replace("@BUILD@", NAMES).replace("@GOALS@", goals.RULE).replace("@GOAL@", goals.FORM).replace("@FORCE@", FORCE_RULES)
 
 
 class Life:
@@ -372,6 +389,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         """What happened, oldest first. What happened several times in the same words is told once, where it happened last.
         How far a building was hours ago is left out: they are told how far it is now, and two lists of what is missing contradict each other."""
         old = [(a, HOW_FAR.sub("", w) if t - a > .5 and '"' not in w else w) for a, w in old]
+        old = list(zip([a for a, _ in old], said_before([w for _, w in old])))
         times, last = {}, {}
         for i, (a, w) in enumerate(old):
             times[w], last[w] = times.get(w, 0) + 1, i
@@ -386,6 +404,11 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
     def wonder_what(self, p, L):
         L.asks += 1
         self.host.spawn(self.ask_one, p, L, L.asks)
+
+    @staticmethod
+    def passing(c):
+        """Whether this is only a word or a grip in between, after which they go on with what they had in mind."""
+        return c["do"] in ("say", "on", *FORCE)
 
     def at_once(self, p, c):
         """Whether what they chose is over in a moment, so that whatever else has happened can wait for it."""
@@ -479,6 +502,8 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             self.log.append({"k": "thought", "t": round(t, 3), "who": p.id, "kind": "act", "cause": "", "thought": c["thought"], "do": c["do"], "with": who.id if who else None, "about": c["what"]})
         if c["aim"]:
             p.aim = c["aim"].rstrip(".")
+        elif p.aim and (not self.passing(c) or c["who"] and re.search(rf"\b{re.escape(c['who'])}\b", p.aim)):
+            p.aim = ""  # they have moved on. Left standing, it sends them back to ask what has long been answered
         self.set_goal(p, c.get("goal"), t)
         if c["remember"] and not any(alike(c["remember"], m["text"]) for m in p.mem[-12:]):
             self.remember(p, t, c["remember"], 3)
@@ -682,9 +707,11 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             out.append(f"Your life: {p.story}")
         if p.want:
             out.append(self.wish(p, OWN_SECRET.get(p.name, p.secret) if p.secret else ""))
-        good = sorted((k for k in p.skills if p.skills[k] >= .45), key=lambda k: -p.skills[k])
+        good = [k for k in ("fighting", "shooting with a bow") if self.fights(p, k) >= .45] + [SKILLS[k] for k in sorted((k for k in p.skills if p.skills[k] >= .45), key=lambda k: -p.skills[k])[:3]]
         if good:
-            out.append("You are good at " + ", ".join(SKILLS[k] for k in good[:3]) + ".")
+            out.append("You are good at " + ", ".join(good) + ".")
+        if some := [k for k in p.trained if .15 <= self.fights(p, k) < .45]:
+            out.append("You have some practice in " + " and ".join(some) + ".")
         if p.knows:
             out.append("You know how to: " + "; ".join(TREE[k]["what"] for k in p.knows) + ".")
         if p.clues:
@@ -766,7 +793,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             do.append("search")
         do += [k for k in self.dead_choices(p) if k not in do]
         if p.age >= 13:
-            if p.knows or max(p.skills.values()) >= .5:
+            if p.knows or max(p.skills.values()) >= .5 or self.fights(p) >= .45:
                 do.append("teach")
             if self.free_to_court(p) and any(self.suits(p, q) for q, *_ in sees):
                 do.append("court")
@@ -807,7 +834,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         if old:
             out.append("TODAY SO FAR:\n" + "\n".join(self.once_each(old, t)))
         if just:
-            out.append("JUST NOW:\n" + "\n".join(f"- {w}" for w in just))
+            out.append("JUST NOW:\n" + "\n".join(f"- {w}" for w in said_before([w for _, w in old] + just)[len(old):]))
         if L.held:
             out.append(f"You were in the middle of {self.short(L.held['why'])}.{self.reason(L.held)}")
         if p.goals:  # nobody makes plans for the week with an enemy in front of them
@@ -868,7 +895,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         if old:
             out.append("TODAY SO FAR:\n" + "\n".join(self.once_each(old, t)))
         if just:
-            out.append("JUST NOW:\n" + "\n".join(f"- {w}" for w in just))
+            out.append("JUST NOW:\n" + "\n".join(f"- {w}" for w in said_before([w for _, w in old] + just)[len(old):]))
         if L.held:
             out.append(f"You were in the middle of {self.short(L.held['why'])}.{self.reason(L.held)}")
         if L.offer:
@@ -1158,6 +1185,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         long, how = .015 + .0004 * len(c["what"]), ("Shouting to " if loud == "shout" else "Talking with " if who else "Speaking to ") + (who.name if who else "everyone in earshot")
         now = min(long, self.beat() * .3) if self.host else long  # with somebody watching, the words are heard as soon as they start speaking
         yield from self.pause(p, now, "talk", how)
+        holds = self.both_see(p, who, c["what"], p.t)
         asked = self.deliver(p, who, c["what"], loud, c["thought"])
         g = p.goals[-1] if p.goals and c.get("goal") and c["goal"]["change"] == "new" else None
         if g and g["for"] and (q := self.named(g["for"])) in asked and not c["what"].endswith("?"):
@@ -1167,12 +1195,21 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
         if waiting and not L.unread:  # there may be something waiting for them already
             L.listen = waiting
             yield
-        return f'You said to {who.name if who else "everyone in earshot"}: "{c["what"]}"{f" {who.name} doesn't understand you." if who and who.wild else ""}{f" You pointed at {thing[0]}." if (thing := self.points_out(p, c["what"])) else ""}'
+        return f'You said to {who.name if who else "everyone in earshot"}: "{c["what"]}"{f" {who.name} doesn't understand you." if who and who.wild else ""}{self.with_whom(holds, p)}{f" You pointed at {thing[0]}." if (thing := self.points_out(p, c["what"])) else ""}'
+
+    def both_see(self, p, who, words, t):
+        """Who has the thing they talk about, if they are close enough to see it on each other."""
+        return self.who_holds(p, who, words) if who and not who.wild and math.dist(self.at(who, t)[:2], (p.x, p.y)) < 12 else []
+
+    @staticmethod
+    def with_whom(holds, me):
+        """The sentence that says so, for one of the two."""
+        return "".join(f" The {k} is with {'you' if o is me else o.name}." for k, o in holds)
 
     def deliver(self, p, who, words, loud, thought=""):
         """The words reach whoever is close enough. Those they are meant for break off and decide what to do."""
         t, x, y = p.t, p.x, p.y
-        far = REACH[loud]
+        far, holds = REACH[loud], self.both_see(p, who, words, t)
         if loud == "shout":
             heard = [q for q in self.alive() if q is not p and not q.infant and math.hypot((a := self.at(q, t))[0] - x, a[1] - y) < (far if a[2] != "sleep" else 12)]
         else:
@@ -1201,7 +1238,7 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             if L and q in asked:
                 L.spoken = [s for s in L.spoken if t - s < 1.5] + ([] if self.yours_now(p) else [t])
                 tired = len(L.spoken) > 9 and not self.yours_now(p)  # nobody talks for ever, but the player is always heard
-            self.strike(q, t, f'{p.name} {verb} to {"you" if q is who else who.name if who else "everyone"}: "{got[q.id]}"', q in asked and not tired, {"who": p.id, "to": who.id if who else None, "say": got[q.id], "loud": loud, "thought": thought, "in": tongue if got[q.id] != words else None}, stop=q is who)
+            self.strike(q, t, f'{p.name} {verb} to {"you" if q is who else who.name if who else "everyone"}: "{got[q.id]}"' + (self.with_whom(holds, q) if q is who and got[q.id] == words else ""), q in asked and not tired, {"who": p.id, "to": who.id if who else None, "say": got[q.id], "loud": loud, "thought": thought, "in": tongue if got[q.id] != words else None}, stop=q is who)
             self.pick_up(q, tongue, .012, t)
             if level >= .7:
                 self.word_of(p, q, got[q.id], t, names)
@@ -1478,12 +1515,18 @@ class Drive(Goals, Eyes, Goblins, Remains, Ruins, Arms, Force, Lay, Digest, Repu
             yield from self.pause(p, .2, "craft", f"Teaching {who.name}")
         if p.t < t + 1:
             return f"{who.name} didn't stay to learn."
-        got = self.pass_on(p, who, p.t)
         about = (c["what"] or "").lower()
-        if not got:
+        how = "shooting with a bow" if re.search(r"\b(bow|archery|arrows?|shoot\w*)\b", about) else "fighting" if re.search(r"\b(fight\w*|defend\w*|swords?|spears?|clubs?|shields?|weapons?|combat)\b", about) else ""
+        lead = self.fights(p, how) - self.fights(who, how) if how else 0
+        if lead > 0:  # it is the lesson that was asked for, so nothing else is taught instead
+            who.trained = {**who.trained, how: round(self.fights(who, how) + .25 * lead * self.understands(p, who), 4)}
+        got = None if lead > 0 else self.pass_on(p, who, p.t)
+        if lead > 0:
+            k = None
+        elif not got:
             k = max(p.skills, key=lambda k: (SKILLS[k].split()[0] in about, p.skills[k]))
             self.raise_skill(who, k, .12 * max(0, p.skills[k] - who.skills[k]) * self.understands(p, who), p.t)
-        what = TREE[got]["what"] if got else SKILLS[k]
+        what = how if lead > 0 else TREE[got]["what"] if got else SKILLS[k]
         self.remember(who, p.t, f"{p.name} spent time teaching {who.name}: {what}.", 3, about=[p.id])
         self.deed(p, p.t, "teach", f"taught {who.name} {what}", who)
         self.log.append({"k": "deed", "t": round(p.t, 2), "who": p.id, "do": "teach", "text": f"{p.name} teaches {who.name}: {what}", "seen": []})

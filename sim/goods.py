@@ -166,6 +166,17 @@ class Goods:
         pack, arms, n = side
         return " and ".join(w for w in ([self.in_words(pack)] if pack else []) + ([listed(arms)] if arms else []) + ([arrows(n)] if n else []))
 
+    def who_holds(self, p, q, words):
+        """A thing two people talk about, and which of them has it: [(thing, who)]. "Here is your hoe" hands nothing over, and both of them should know that."""
+        from pack import BAGS
+        w, out = words.lower(), []
+
+        def named(o):
+            has = {**{k: n for k, n in (o.pack or {}).items() if n > .04}, **({o.bag: 1} if o.bag else {})}
+            return {*([k] if (k := self.thing_in(w, has)) else []), *(b for b in BAGS if b in has and re.search(rf"\b{b}\b", w)), *([a] if (a := arm_in(w)) and a in o.arms and not tool_in(w) else [])}
+        mine, theirs = named(p), named(q)
+        return [(k, p) for k in sorted(mine - theirs)] + [(k, q) for k in sorted(theirs - mine)]
+
     def in_sight(self, q):
         """The tools and other things anybody can see on them."""
         from pack import BAGS, FOOD

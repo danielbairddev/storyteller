@@ -698,7 +698,7 @@
    "status": "weak",
    "area": "Minds",
    "title": "People talk more than they do",
-   "note": "Measured over 40 Qwen test runs: 14% of decisions are talk, and about one saying in nine repeats the speaker. One cause was a finished plan that stayed in their prompt and sent them back to ask again. A fix is written and passes the scripted checks, but Qwen hasn't played it yet. Still open: people mix up who has what when they argue.",
+   "note": "Finished plans no longer stay in their prompt, and people are told when they repeat themselves. In six Qwen cases played before and after, talk went from 30% to about 24% of decisions, and sayings that repeat the speaker from 16% to about 10%. That is one run of each, so only a rough picture. In one case people repeated each other more than before.",
    "stage": 3,
    "updated": "2026-12-29"
   },
@@ -1514,10 +1514,28 @@
   },
   {
    "id": 169,
-   "status": "now",
+   "status": "built",
    "area": "Combat",
    "title": "People get better at fighting",
-   "note": "Blows and shots against somebody who can fight back teach a little, up to a limit. A fighter can give lessons, and people know how good they are. Written and past the scripted checks. It goes live once Qwen is back and has played it. New test case: A lesson in fighting.",
+   "note": "Blows and shots against somebody who can fight back teach a little, up to a limit. Practice makes blows land more often and hit harder. A fighter can give lessons, and people know roughly how good they are. The lesson case passed with Qwen. Whether practice decides real battles hasn't been measured. Test case: A lesson in fighting.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 170,
+   "status": "built",
+   "area": "Minds",
+   "title": "Saying \"here you go\" handed nothing over",
+   "note": "Both sides believed a thing had changed hands when it had only been talked about. When they talk about a thing one of them carries, both are now told who has it. Also fixed: whoever wanted to take a basket from somebody came back from the granary with fish.",
+   "stage": 3,
+   "updated": "2026-12-29"
+  },
+  {
+   "id": 171,
+   "status": "built",
+   "area": "Minds",
+   "title": "Ticking off a goal that never happened",
+   "note": "Villagers called things done that weren't, such as a hoe nobody had handed over. They now hear once what speaks against it, if they could see it for themselves. Whoever insists has it their way. It covers having or handing over a thing, killing somebody close by, and whole buildings. For anything else their word still counts.",
    "stage": 3,
    "updated": "2026-12-29"
   }

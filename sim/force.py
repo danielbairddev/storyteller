@@ -298,7 +298,10 @@ class Force:
             q.foes = {**q.foes, p.id: t}
         self.under_attack(p, q, t)
         fighting, began = M is not None and M.doing in ("hit", "run"), self.goes_for(p, q, t)
-        if not self.captive(q, t) and r.random() < (.32 if fighting else .12) * min(1.5, self.brawn(q) / max(.2, self.brawn(p))):
+        self.toughen(p, q)
+        if fighting:
+            self.toughen(q, p)
+        if not self.captive(q, t) and r.random() < (.32 if fighting else .12) * min(1.5, self.brawn(q) / max(.2, self.brawn(p))) * (1 + self.gained(q)) / (1 + self.gained(p)):
             self.strike(q, t, f"{p.name} swings at you and misses.")
             self.seen_fight(p, q, t, f"{p.name} swing at {q.name} and miss")
             return f"You swung at {q.name} and missed."
@@ -307,7 +310,7 @@ class Force:
             self.strike(q, t, f"{p.name} strikes at you{f' with {one(w)}' if w else ''}, but your shield stops it.")
             self.seen_fight(p, q, t, f"{p.name} strike at {q.name}, whose shield stops it")
             return f"You struck at {q.name}, but the shield stopped it."
-        hurt = max(2, min(34 if not w else 60, 13 * (ARMS[w]["hurt"] if w else 1) * self.brawn(p) / max(.35, self.brawn(q) ** .5) * r.uniform(.5, 1.5)))
+        hurt = max(2, min(34 if not w else 60, 13 * (ARMS[w]["hurt"] if w else 1) * (1 + .3 * self.gained(p)) * self.brawn(p) / max(.35, self.brawn(q) ** .5) * r.uniform(.5, 1.5)))
         if w and w != "club":
             return self.wound(p, q, t, hurt, w, began)
         hurt *= .5 if "armour" in q.arms else 1

@@ -47,6 +47,7 @@ class Person:
     diary, news = (), ()  # what they did and noticed lately
     shown, shown_at, struck_at = None, 0, -9.0  # their state as last written down for whoever is watching, and when they were last struck
     hurt_by = {}  # who has gone for them: since when, when last, and how often
+    trained = {}  # what fights and lessons have taught them: "fighting" or "shooting with a bow" -> 0 to 1
     marks = {}  # deeds that still lift or weigh on them: kind -> (when, what)
     lost, widow_of = {}, None  # the dead they know of and when they heard, and the husband or wife who died
     wild, mood, felt, blows, goal_spot, foes, last_seen = False, None, None, 0, None, {}, {}  # a goblin, what it is up to, how it was when it last looked, how many it has hit in this raid, where the food is, and who hit or grabbed it when

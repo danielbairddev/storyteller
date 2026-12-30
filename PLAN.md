@@ -113,6 +113,8 @@ The rules are in `sim/goods.py`.
 - **Swaps** (`trade`, `agree`): somebody names what they give and what they want. Nothing moves until the other agrees, then both sides change hands at once. An offer lasts an hour and a half.
 - Tools and things can be stored, given, robbed and taken from the dead. Others can see what somebody carries.
 - What the prompt tells them: that these things are possible, what takes iron, and which ore they know of. It doesn't say they should make or trade anything.
+- **Words hand nothing over.** "Here is your hoe" used to leave both sides sure that it had changed hands. When somebody names a thing that one of the two carries, both are now told who has it: "The hoe is with Dunstan." This is all they are told, not that somebody should hand it over.
+- **`take` fetches only what is there.** Whoever wanted to take a basket from somebody walked to the granary and came back with fish. Now they are told who has it, and that it changes hands by giving, in a trade or by force.
 - Not yet: tools wear out, prices, a use for made-up things, and drawing what people hold.
 
 ## Food stays in the background
@@ -160,10 +162,13 @@ The rules are in `sim/goods.py`.
 - Somebody who was just asked for something is reminded to write it down if they mean to do it. Goals older than eight hours come with the question whether they still want them.
 - A goal is only dropped with a reason. Without one it stays, and they are told so. Only the field meant for the reason counts ("no one" in another field once ended a whole bridge). Rewording a leader's mission keeps its original text.
 - When somebody works on a building without naming a part, the part in their own goal counts ("the north wall").
+- **Calling something done too early.** The engine compares it with what the villager could see for themselves, and says so once: "You thought this was done: make a hoe for Edda. You still have the hoe with you." It stays on their list, and whoever calls it done again has it their way. This holds for everybody, not only in test cases, and only for what can be told for certain: having a thing, handing it over, killing somebody close by, and a whole building. For everything else their word counts (`still_open` in `sim/goals.py`).
 - In the answer the goal comes before the action. When it came at the end, the small model almost never set one.
 - Nothing is marked out unless a villager decided it (`drop_plots`, and no automatic houses in `kin.py`). The old cottage and barn plots pulled people away from what they were asked to do.
 - In test cases and seasons, people may be worked out up to half an hour ahead of somebody who is still thinking, but not while there is a fight nearby (`leeway`).
 - Whoever has no goal is told that they can set one, not that they must. The order to "decide on one now" made people invent building jobs in the middle of something else.
+- **A finished plan is forgotten.** "Your next step was going to be ..." used to stay in the prompt after it was done, so people went back and asked the same question again. The answer form now says "or null if there is none", and null clears it.
+- **Repeating yourself is pointed out.** Whoever says much the same thing again reads "You have said much the same 2 times before." It is a count, not a request to stop.
 - How close a building is counts from its nearest edge. Whoever stands in front of a building site is told how much is done, what is missing and whether the materials are ready.
 - People are only told about unfinished buildings that are close by or their own, and about the fields only when they stand next to them. Before, every request named the cottage and the bare plots, and everybody dropped what they were doing for them.
 
@@ -210,6 +215,8 @@ A rough first version. The rules are in `sim/arms.py`, the castle layout in `sim
 - **A shorter card in danger:** whoever has enemies close by is told who is on their side, who isn't, what they carry and what can be reached, and nothing about fields, trees or furniture. All everyday choices are still there, but listed last. Nobody is told what to do.
 - **A castle** is drawn up by one person: size, material, towers, gate and keep. Others lay the blocks.
 - **Being attacked** is told plainly: who struck, how often, how badly hurt they are, and that like anybody they want to stay alive. What they do about it is up to them.
+- **People get better by fighting.** Every blow or shot against somebody who can fight back teaches a little, more against a better fighter, and less the better they already are. Practice makes blows land more often and hit up to 30% harder. Goblins never learn. A fighter can also give lessons (`teach`).
+- What the prompt tells them about it: "You are good at fighting." or "You have some practice in fighting." There are no numbers and no advice to go and practise.
 - **What the viewer shows:** the simulation writes a `body` line whenever somebody's health, wounds or bonds change. `viewer/moves.js` turns that into poses, bruises, blood, bandages, ropes and health bars.
 - Missing: couples on two sides of a war are a strange mix.
 
@@ -264,8 +271,9 @@ The rules are in `sim/ruins.py`. Villagers used to wonder about the humming for 
 ### Missions
 - A case can give its leader a mission (`mission=(who, what)`). It is the first goal on that person's list. With Qwen the case runs until they mark it done or give up, and only then is it checked. The page shows both what they said and what really stands.
 - What the leader believes and what is true are kept apart: whoever calls it done too early is told what is missing, and the job stays on their list.
+- **Tests may not carry the solution.** A test holds facts, history and one mission. If a case fails, the fix goes into the engine, where it works for everybody.
 - `limit` caps it in village hours, and 45 minutes of real time cap it in any case. Scripted runs keep their fixed length.
-- Used by the castle, the new village, the hall, the kitchen, the bridge, the garden and the humming.
+- Used by the castle, the new village, the hall, the kitchen, the bridge, the garden, the humming and the smith.
 
 ## Style B: the look of the village
 Approved from `samples/style-b.html`, and used by the viewer since 29 December. `viewer/pixel.js` draws everything in code, and no sheets are used any more.

@@ -354,6 +354,20 @@ class Pack(Goods):
         p.ate, p.fed = self.day, t
         return f"You ate some {' and '.join(FOOD[k] for k in list(ate)[:2])}."
 
+    def not_to_take(self, p, who, what, home):
+        """Why this is nothing to fetch from the granary or from home. Without it, whoever wants a basket from somebody walks off and comes back with fish."""
+        rule = "Take is only for loading up from the granary or at home, and for what lies on the ground. What somebody carries changes hands when they give it, in a trade, or by force with rob."
+        if who and not who.alive:
+            return f"{who.name} is dead, and you haven't taken anything. What is on a dead body can only be had with search."
+        if who and who is not p:
+            has = [k for k, o in self.who_holds(p, who, what) if o is who]
+            return f"{f'The {has[0]} is' if has else 'What you want is'} with {who.name}, so you haven't taken anything. {rule}"
+        store = self.buildings[p.home if home else 6].get("goods", {})
+        if not what or is_food(what) or is_wood(what) or tool_in(what) or re.search(r"\biron\b|suppl|provision|ration|\bload\b|days?\b|^(from )?(the |our )?(granary|stores?)$", what) or self.things_named(what, store):
+            return ""
+        near = next((q for q, *_ in self.near(p.x, p.y, p.t, 12, (p.id,)) if any(o is q for _, o in self.who_holds(p, q, what))), None)
+        return f"You found no {what[:40]} to take.{f' {near.name} has one.' if near else ''} {rule}"
+
     def act_take(self, p, L, c, who, end):
         what = (c["what"] or "").lower()
         if ARROWS.search(what):
@@ -361,6 +375,9 @@ class Pack(Goods):
         if (k := arm_in(what)) and not tool_in(what) and (self.lying or not re.search("food|bread|wood", what)):
             return (yield from self.pick_arm(p, k))
         home = "home" in what or "shel" in what
+        if no := self.not_to_take(p, who, what, home):
+            yield from self.pause(p, .02, "stand", "Looking for it")
+            return no
         if self.room(p) >= .3:
             b = self.buildings[p.home if home else 6]
             if is_wood(what):

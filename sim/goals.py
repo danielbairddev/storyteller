@@ -1,5 +1,6 @@
 """What people have set out to do. Everyone keeps a short list of goals of their own. They set, change, finish and drop them as part of
 any decision, and are shown the list every time, so that one chat doesn't wipe out what they meant to do."""
+import math
 import re
 from mind import text
 
@@ -31,6 +32,10 @@ def reason(c, old):
     """Whether somebody says why they give a goal up, and doesn't only name it again."""
     words = lambda q: set(re.findall(r"[a-z]{3,}|\d+", q.lower()))
     return bool(words(c["what"]) - words(old["what"]) - {"drop", "goal", "the", "none", "null", "nobody", "reason"})
+
+
+A = r"\s+(?:(?:a|an|the|my|our|her|his|their|new|another|one|own|iron|good|proper|sturdy|small|simple|second|wooden|stone)\s+)*"  # little words in front of the thing itself
+END = r"\s*(?:$|[,.;(]|\b(?:by|near|at|in|on|with|so|before|from|back|of|and|for|to|next|beside)\b)"  # after it. "Build a hall floor" is about the floor, and nothing is said about that
 
 
 class Goals:
@@ -78,6 +83,12 @@ class Goals:
                 self.jot(L, t, f"You thought this was done: {old['what']}. But it isn't yet. {left}")
             self.note_goal(p, old, "early", t, left)
             return
+        elif how == "done" and not old.get("doubt") and (left := self.still_open(p, old)):  # told once. Whoever still calls it done after that has it their way
+            old["seen"], old["doubt"] = t, True
+            if L := (self.lives or {}).get(p.id):
+                self.jot(L, t, f"You thought this was done: {old['what']}. {left}")
+            self.note_goal(p, old, "early", t, left)
+            return
         elif how == "drop" and not reason(c, old):  # nobody gives something up without a reason. Small models say "drop" when they are only cross about it
             old["seen"] = t
             if L := (self.lives or {}).get(p.id):
@@ -93,6 +104,39 @@ class Goals:
         else:
             p.goals.remove(old)
         self.note_goal(p, old, how, t, c["what"] if how == "drop" and not same(c["what"], old["what"]) else "")
+
+    def still_open(self, p, g):
+        """What anybody in their place could see speaks against it being done, as a plain fact, or "". Only for goals that can be checked for certain: having a thing, handing it over, killing somebody, a building. For everything else their word counts."""
+        from arms import ARMS, arm_in
+        from goods import TOOLS, tool_in
+        from pack import BAGS
+        w = g["what"].lower()
+        close = lambda q, far=12: math.dist(self.at(q, p.t)[:2], (p.x, p.y)) < far
+        has = lambda q, k: (q.pack or {}).get(k, 0) > .04 or k in q.arms or q.bag == k
+        thing = "(" + "|".join([o["words"] for o in (*TOOLS.values(), *ARMS.values())] + [rf"\b{b}s?\b" for b in BAGS]) + ")"
+        kind = lambda m: tool_in(m) or arm_in(m) or next((b for b in BAGS if b in m), None)
+        whom = next((q for q in self.people if q is not p and re.search(rf"\b{re.escape(q.name.lower())}\b", w)), None) or next((q for q in self.people if q is not p and q.name == g["for"]), None)
+
+        if (m := re.match(rf"(?:kill|slay|finish off){A}(.+)", w.replace("kill ", "kill the ", 1))) and whom and whom.name.lower() in m[1] and re.search(rf"^(?:goblin )?{re.escape(whom.name.lower())}\W*$", m[1]):
+            return f"{whom.name} is still alive." if whom.alive and close(whom) else ""
+        if (m := re.match(rf"(?:make|craft|forge|give|bring|hand|take|deliver|get)\b(?:\s+{re.escape(whom.name.lower())})?{A}{thing}{END}", w)) if whom and whom.alive else None:
+            k = kind(m[1])
+            if has(whom, k) or not re.search(rf"\bfrom {re.escape(whom.name.lower())}\b", w) is None:
+                return ""
+            if has(p, k):
+                return f"You still have the {k} with you."
+            return f"There is no {k} with you or with {whom.name}." if close(whom) and re.match("make|craft|forge", w) else ""
+        if not whom and (m := re.match(rf"(?:get|fetch|find|obtain|buy|pick up){A}{thing}\s*(?:$|[,.;(]|\b(?:from|back)\b)", w)):
+            return "" if has(p, kind(m[1])) else f"You have no {kind(m[1])} with you."
+        off = lambda b: math.hypot(max(b["x"] - p.x, 0, p.x - b["x"] - b["w"]), max(b["y"] - p.y, 0, p.y - b["y"] - b["d"]))
+        for k in {b["kind"] for b in self.buildings}:
+            if re.match(rf"(?:build|finish|complete|put up|get)(?: building)?{A}{re.escape(k)}(?: \d+)?(?: built| finished| done)?{END}", w):
+                mine = [b for b in self.buildings if b["kind"] == k and (b.get("by") == p.id or off(b) < 10)]
+                no = re.search(rf"{re.escape(k)} (\d+)", w)
+                mine = [b for b in mine if not no or b["id"] == int(no[1])]
+                if len(mine) == 1 and mine[0]["p"] < 1:  # with two of them nobody can say which one they meant
+                    return f"The {k} is {round(mine[0]['p'] * 100)}% done."
+        return ""
 
     def note_goal(self, p, g, how, t, why=""):
         if how == "done" and g["for"]:

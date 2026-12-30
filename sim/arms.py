@@ -24,6 +24,8 @@ QUIVER = 24   # arrows somebody has with a bow of their own
 FLETCH = 20   # arrows somebody makes in an hour
 ARROWS = re.compile(r"\barrows?\b(?! slit)")
 GATE = 400    # what a gate stands
+TRADE = {"fighter": {"fighting": .6, "shooting with a bow": .5}, "hunter": {"fighting": .2, "shooting with a bow": .6}}  # how well people fight from their trade
+LESSON = .02  # what one blow teaches
 CLOT = 1.5    # hours in which a wound bleeds half as fast
 WAR = ("shoot", "guard", "break", "bar", "open", "tend")
 
@@ -236,11 +238,28 @@ class Arms:
                 return i + .5, j + .6
         return None
 
+    # ---- getting better at it ------------------------------------------------------------------------------------
+    def fights(self, p, how="fighting"):
+        """How well somebody fights, from 0 to 1: from their trade, and from the fights they have been in."""
+        return max(p.trained.get(how, 0), TRADE.get(p.role, {}).get(how, 0))
+
+    def gained(self, p, how="fighting"):
+        """What practice has added to their trade. Their trade itself already counts in brawn() and in the odds of an arrow."""
+        return max(0, self.fights(p, how) - TRADE.get(p.role, {}).get(how, 0))
+
+    def toughen(self, p, q, how="fighting"):
+        """A blow or a shot against somebody who can fight back teaches a little, and more if the other one is better. Goblins never learn."""
+        if p.wild or p.age < 9 or self.captive(q, p.t):
+            return
+        old = self.fights(p, how)
+        p.trained = {**p.trained, how: round(old + LESSON * (1 - old) * (1.6 if self.fights(q) > old else 1), 4)}
+
     def loose(self, p, q, t):
         """One arrow."""
         r, (x, y, act), p.struck = self.r, self.at(q, t), t
         d, began = math.hypot(x - p.x, y - p.y), self.goes_for(p, q, t)
-        odds = (.95 - .02 * d) * (.75 if act == "walk" else 1) * (.35 if self.covered((x, y, 0), p.x, p.y) else 1) * (.7 if "shield" in q.arms else 1) * (1.1 if p.role in ("hunter", "fighter") else .9)
+        odds = (.95 - .02 * d) * (.75 if act == "walk" else 1) * (.35 if self.covered((x, y, 0), p.x, p.y) else 1) * (.7 if "shield" in q.arms else 1) * (1.1 if p.role in ("hunter", "fighter") else .9) * (1 + .3 * self.gained(p, "shooting with a bow"))
+        self.toughen(p, q, "shooting with a bow")
         hit = r.random() < odds
         self.count_arrows(p, t, -1)
         ax, ay = round(x + (0 if hit else r.uniform(-1.5, 1.5)), 2), round(y + (0 if hit else r.uniform(-1.5, 1.5)), 2)

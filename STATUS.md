@@ -2,7 +2,7 @@
 
 Made from `viewer/tracker.json` by `python3 status.py`, so change the tracker and not this file. "You" means whoever is playing.
 
-## Being worked on (12)
+## Being worked on (11)
 
 Built or half built, and not proven yet.
 
@@ -17,7 +17,6 @@ Built or half built, and not proven yet.
 - **A castle under siege** (Combat, #134): A test case: archers and warriors inside a castle, and an organised group that attacks it. It passes with Qwen: arrows, a gate that gets hacked down, wounded and dead on both sides.
 - **Build a castle, with one overseer** (Tests, #136): A long test case with one overseer who draws up the castle and hands out the work. With Qwen it reached 99% before time ran out. People lost many hours arguing over a block that was already in place, so now they can see for themselves.
 - **Get every test case green with Qwen** (Tests, #140): Each failed case is looked into, the simulation is improved, and the case is played again. Checks are not made easier.
-- **People get better at fighting** (Combat, #169): Blows and shots against somebody who can fight back teach a little, up to a limit. A fighter can give lessons, and people know how good they are. Written and past the scripted checks. It goes live once Qwen is back and has played it. New test case: A lesson in fighting.
 
 ## Known problems (13)
 
@@ -33,7 +32,7 @@ Good places to help.
 - **Some old-fashioned phrases still slip through** (Wording, #42): "Don't fret", and private thoughts can get poetic. Rule tightened for the next recording; not checked yet.
 - **Newcomers not yet seen talking with Qwen** (Races, #46): Tested only with canned replies so far. The dwarves arrive on day 6 of alderford3.
 - **Crowds take 10 to 40 seconds to decide** (Qwen, #64): Still about 20 seconds in a busy village: people share 8 slots, and each person's card is read afresh every time. More prompt cache on the server might help.
-- **People talk more than they do** (Minds, #78): Measured over 40 Qwen test runs: 14% of decisions are talk, and about one saying in nine repeats the speaker. One cause was a finished plan that stayed in their prompt and sent them back to ask again. A fix is written and passes the scripted checks, but Qwen hasn't played it yet. Still open: people mix up who has what when they argue.
+- **People talk more than they do** (Minds, #78): Finished plans no longer stay in their prompt, and people are told when they repeat themselves. In six Qwen cases played before and after, talk went from 30% to about 24% of decisions, and sayings that repeat the speaker from 16% to about 10%. That is one run of each, so only a rough picture. In one case people repeated each other more than before.
 - **People think a building is finished too early** (Minds, #120): Better: whoever leads a job is told what is still missing when they call it done too early, and the test page shows both what they said and what really stands. People still say it to each other.
 - **"Call everyone together" proves little** (Tests, #126): It passes easily, so it says little about whether villagers can be won over. It needs a harder version.
 
@@ -76,7 +75,7 @@ These work, and wait for the owner to try them or decide something.
 - **Choose how Qwen answers** (Qwen, #94): Letting the server only allow answers in a fixed form gives 1.9 decisions a second instead of 1.2, with fewer mistakes. A second, bigger model for plans makes everybody else half as fast. Waiting for your decision.
 - **A second kind of world: climb the floors and beat the bosses** (World, #161): Inspired by Sword Art Online. A draft of the first floor is in PLAN.md: a landing in the south, wilds that get more dangerous, and a boss in the north whose moves can be seen coming. Nothing is built. It waits for your answers on death, what people know, and levels.
 
-## Built (118)
+## Built (121)
 
 - **Pick a fight with someone who fights back** (Minds, #58)
 - **People who see something react on the spot** (Minds, #59)
@@ -196,3 +195,6 @@ These work, and wait for the owner to try them or decide something.
 - **Fishing lasts as long as somebody chose** (Minds, #164)
 - **Hunting and exploring last as long as somebody chose** (Minds, #165)
 - **Good and bad deeds and surroundings lift people or wear them down** (Minds, #166)
+- **People get better at fighting** (Combat, #169)
+- **Saying "here you go" handed nothing over** (Minds, #170)
+- **Ticking off a goal that never happened** (Minds, #171)
